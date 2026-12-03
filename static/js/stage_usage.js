@@ -11,7 +11,7 @@
   }
   window.fbUsageFlush = function () { return Promise.all(pending.slice()); };
 
-  // برگه‌ی ارسال: دانلود ← «دانلود شد»؛ هر تغییر مصرف ← «دانلود نشده»
+  // حواله انبار: دانلود ← «دانلود شد»؛ هر تغییر مصرف ← «دانلود نشده»
   function slipSet(stage, on) {
     var box = stage && stage.querySelector('[data-slip-box]');
     if (!box) return;

@@ -10,7 +10,7 @@ from core.models import Party, Specialty
 from catalog.models import Service, Item, ItemCategory, MarginRule
 from inventory.models import Warehouse
 from inventory.services import receive_stock
-from projects.models import Project, ProjectStage, StageKind, ProjectFile, ProjectService, ProjectServiceMaterial
+from projects.models import Project, ProjectStage, StageKind, ProjectFile, ProjectService, StageUsage, ProjectServiceMaterial
 from projects.workflow_v3 import build_workflow_v3
 from projects.services import create_project_from_technician_intake, advance_stage, client_preview_files
 from projects.proforma import parse_service_rows, save_proforma, issue_proforma
@@ -154,8 +154,15 @@ class StageOpsDetailedTests(TestCase):
         self.stage.save()
         self.assertIsNone(stage_completion_problem(self.stage))
 
-        # Shipping stage requires image
+        # Shipping stage requires usage, warehouse+carrier, slip download, and image
         ship_st = self.project.stages.get(kind=StageKind.SHIPPING)
+        wh = Warehouse.objects.create(name="انبار تست تکمیل", is_default=True)
+        item = Item.objects.create(name="کالای تست تکمیل", item_type=Item.ItemType.MATERIAL, unit=Item.Unit.PIECE)
+        StageUsage.objects.create(stage=ship_st, item=item, qty=Decimal("1"))
+        ship_st.warehouse = wh
+        ship_st.carrier_name = "اسنپ"
+        ship_st.slip_downloaded_at = timezone.now()
+        ship_st.save(update_fields=["warehouse", "carrier_name", "slip_downloaded_at"])
         self.assertEqual(upload_requirement(ship_st), "image")
         self.assertIn("عکس", stage_completion_problem(ship_st))
         ProjectFile.objects.create(

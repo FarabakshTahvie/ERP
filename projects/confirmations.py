@@ -6,8 +6,8 @@ from .models import Project, ProjectFile, ProjectStage, StageConfirmation, Stage
 from .services import resolve_billing_party
 
 D = StageConfirmation.Decision
-CONFIRM_KINDS = (StageKind.SHIPPING, StageKind.INSTALL)
-ALLOWED = {StageKind.SHIPPING: (D.RECEIVED, D.NOT_RECEIVED), StageKind.INSTALL: (D.CONFIRMED,)}
+CONFIRM_KINDS = (StageKind.DELIVERY, StageKind.INSTALL)
+ALLOWED = {StageKind.DELIVERY: (D.RECEIVED, D.NOT_RECEIVED), StageKind.INSTALL: (D.CONFIRMED,)}
 
 
 def confirmation_path(stage_id):
@@ -34,7 +34,7 @@ def open_confirmation(stage):
     conf, created = StageConfirmation.objects.get_or_create(stage=stage, defaults={"recipient": user})
     if not created or user is None:
         return conf
-    if stage.kind == StageKind.SHIPPING:
+    if stage.kind == StageKind.DELIVERY:
         kind, title = NotificationType.SHIPMENT_SENT, "اقلام پروژه ارسال شد"
         body = f"اقلام پروژه «{project.name}» به محل ارسال شد. لطفا دریافت آن را تایید کنید."
     else:

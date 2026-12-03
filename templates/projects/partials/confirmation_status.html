@@ -1,7 +1,7 @@
 {% load custom_tags %}
 <div class="fb-inset mt-1.5 flex flex-col gap-1">
     <div class="flex items-center justify-between gap-2">
-        <span class="font-semibold">{% if kind == 'shipping' %}تایید دریافت اقلام{% else %}تایید نصب{% endif %} توسط مشتری</span>
+        <span class="font-semibold">{% if kind == 'delivery' %}تایید دریافت اقلام{% else %}تایید نصب{% endif %} توسط مشتری</span>
         <span class="fb-badge fb-badge-{{ c.variant }}">{{ c.get_decision_display }}</span>
     </div>
     <div class="fb-muted">

@@ -7,13 +7,14 @@ from utils.jalali import jalali_str
 from .models import ProjectStage, StageKind, StageUsage
 from .ops import can_edit_ops
 from .services import resolve_billing_party
+from .usage import carrier_label
 
 BLANK = "---"
 _SHOWN = (ProjectStage.Status.IN_PROGRESS, ProjectStage.Status.DONE)
 
 
 def can_view_slip(user, stage):
-    """برگه‌ی ارسال: مسئول مرحله، ثبت‌کننده و مدیر (can_edit_ops) و مدیر یا حسابدار (accounting.access)."""
+    """حواله انبار: مسئول مرحله، ثبت‌کننده و مدیر (can_edit_ops) و مدیر یا حسابدار (accounting.access)."""
     if stage.kind != StageKind.SHIPPING or stage.status not in _SHOWN:
         return False
     return bool(user.is_authenticated and (
@@ -33,13 +34,18 @@ def mark_downloaded(stage, user, when=None):
 
 
 def slip_date(stage, when=None):
-    """تاریخ برگه: لحظه‌ی همین دانلود (when)، وگرنه آخرین دانلود تکنسین، وگرنه زمان تکمیل مرحله، وگرنه الان."""
+    """تاریخ حواله: لحظه‌ی همین دانلود (when)، وگرنه آخرین دانلود تکنسین، وگرنه زمان تکمیل مرحله، وگرنه الان."""
     value = when or stage.slip_downloaded_at or stage.completed_at or timezone.now()
     return jalali_str(value, fmt="%Y/%m/%d")
 
 
+def shipping_stage(project):
+    """مرحله‌ی حواله انبار پروژه (جای انبار و تحویل‌دهنده)."""
+    return project.stages.filter(kind=StageKind.SHIPPING).select_related("carrier_user", "warehouse").first()
+
+
 def slip_data(stage, when=None):
-    """تنها منبع محتوای برگه (PDF، مودال و صفحه‌ی مشتری). فقط اقلام ثبت‌شده در همین مرحله."""
+    """تنها منبع محتوای حواله (PDF، مودال و صفحه‌ی مشتری). stage همیشه مرحله‌ی حواله انبار است؛ فقط اقلام ثبت‌شده در همین مرحله."""
     project = stage.project
     party = resolve_billing_party(project)
     location = project.location
@@ -47,11 +53,13 @@ def slip_data(stage, when=None):
     rows = [{"name": u.item.name, "qty": u.qty, "unit": u.item.get_unit_display()}
             for u in StageUsage.objects.filter(stage=stage).select_related("item").order_by("item__name", "pk")]
     return {"party_name": party.name if party else BLANK, "project_code": project.code,
-            "address": address or BLANK, "rows": rows, "date": slip_date(stage, when)}
+            "address": address or BLANK, "rows": rows, "date": slip_date(stage, when),
+            "warehouse": stage.warehouse.name if stage.warehouse_id else BLANK,
+            "carrier": carrier_label(stage) or BLANK}
 
 
 def stage_context(user, stage):
-    """برای نمای پروژه؛ None یعنی این کاربر برگه نمی‌بیند."""
+    """برای نمای پروژه؛ None یعنی این کاربر حواله نمی‌بیند."""
     if not can_view_slip(user, stage):
         return None
     ctx = slip_data(stage)

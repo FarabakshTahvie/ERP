@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load static custom_tags %}
+{% block title %}ارسال به مشتری | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--sm">
+    <div>
+        <h1 class="fb-page-title">ارسال به مشتری</h1>
+        <p class="fb-page-sub">{{ project.name }}</p>
+    </div>
+
+    <section class="fb-card fb-pad flex flex-col gap-3 text-sm">
+        <div class="flex justify-between gap-2"><span class="fb-muted">مشتری</span><span class="font-semibold">{{ party_name }}</span></div>
+        {% if party_phone %}
+        <div class="flex justify-between gap-2 items-center">
+            <span class="fb-muted">تلفن</span>
+            <a href="tel:{{ party_phone }}" dir="ltr" class="btn btn-soft btn-sm font-technical">{% icon "phone" "w-4 h-4" %} {{ party_phone|fa_digits }}</a>
+        </div>
+        {% endif %}
+        {% if slip %}<div><span class="fb-muted">آدرس:</span> <span class="break-words whitespace-pre-line">{{ slip.address }}</span></div>{% endif %}
+        {% if project.location.has_exact_coordinates %}{% include "projects/partials/map_actions.html" with location=project.location %}{% endif %}
+    </section>
+
+    <section class="fb-card fb-pad flex flex-col gap-2">
+        <h2 class="fb-section-title">اقلام</h2>
+        <div class="overflow-x-auto">
+            <table class="table table-sm text-xs">
+                <thead><tr class="fb-muted"><th>نام</th><th class="w-28">تعداد</th></tr></thead>
+                <tbody>
+                {% for r in slip.rows %}
+                    <tr><td class="font-semibold">{{ r.name }}</td><td><span class="font-technical">{{ r.qty|floatformat:"-4"|fa_digits }}</span> {{ r.unit }}</td></tr>
+                {% empty %}
+                    <tr><td colspan="2" class="fb-empty">اقلامی ثبت نشده است.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {% if blocked_reason %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">{{ blocked_reason }}</span>
+    </div>
+    {% elif can_report %}
+    {% if last_failed %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-circle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">آخرین تحویل ناموفق: {{ last_failed }}</span>
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'projects:delivery_done' stage.id %}" enctype="multipart/form-data" data-fb-once data-upload-progress class="fb-card fb-pad flex flex-col gap-3">
+        {% csrf_token %}
+        <div class="fb-field">
+            <label class="fb-label" for="dl-photo">عکس (در صورت نیاز)</label>
+            <input type="file" id="dl-photo" name="photo" accept="image/*" class="file-input w-full">
+        </div>
+        <div class="fb-field">
+            <label class="fb-label" for="dl-note">توضیح (در صورت نیاز)</label>
+            <textarea id="dl-note" name="note" rows="2" class="textarea w-full"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">{% icon "check-circle" "w-4 h-4" %} تحویل داده شد</button>
+    </form>
+
+    <div class="collapse collapse-arrow bg-base-100 border border-base-300">
+        <input type="checkbox" aria-label="تحویل نشد">
+        <div class="collapse-title text-sm font-semibold">تحویل نشد</div>
+        <div class="collapse-content">
+            <form method="post" action="{% url 'projects:delivery_failed' stage.id %}" enctype="multipart/form-data" data-fb-once data-upload-progress class="flex flex-col gap-3">
+                {% csrf_token %}
+                <div class="fb-field">
+                    <label class="fb-label" for="df-note">دلیل (اجباری)</label>
+                    <textarea id="df-note" name="note" rows="2" required class="textarea w-full"></textarea>
+                </div>
+                <div class="fb-field">
+                    <label class="fb-label" for="df-photo">عکس (در صورت نیاز)</label>
+                    <input type="file" id="df-photo" name="photo" accept="image/*" class="file-input w-full">
+                </div>
+                <button type="submit" class="btn btn-soft btn-error w-full">{% icon "x-circle" "w-4 h-4" %} ثبت عدم تحویل</button>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div role="alert" class="alert alert-soft alert-success">
+        {% icon "check-circle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">این ارسال بسته شده است.</span>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static_v 'js/route_link.js' %}"></script>
+{% endblock %}

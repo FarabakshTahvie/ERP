@@ -28,16 +28,32 @@ def _movable_kind(stage):
                 or t.approval_by in EXTERNAL_APPROVAL_TYPES)
 
 
+def _delivery_block(stages, stage):
+    """دلیل بسته‌بودن مرحله‌ی «ارسال به مشتری» برای انتقال؛ خالی = باز است."""
+    if stage.kind != StageKind.DELIVERY:
+        return ""
+    ship = next((s for s in stages if s.kind == StageKind.SHIPPING), None)
+    if ship is None or ship.status != ProjectStage.Status.DONE:
+        return "اول حواله انبار باید تمام شود"
+    if not ship.carrier_user_id:
+        return "تحویل‌دهنده‌ی حواله بیرونی است؛ این مرحله لازم نیست"
+    return ""
+
+
 def move_options(project):
     """(مرحله‌ی فعلی، [{stage, allowed}]) برای مودال و اعتبارسنجی سرور."""
     stages = list(project.stages.select_related("step_template").order_by("order"))
     parked = {s.return_to_id for s in stages if s.return_to_id}
     current = next((s for s in stages if s.status in _ACTIVE), None)
-    options = [{
-        "stage": s,
-        "allowed": bool(current) and s.pk != current.pk and s.pk not in parked
-                   and s.status in (ProjectStage.Status.DONE, ProjectStage.Status.PENDING) and _movable_kind(s),
-    } for s in stages]
+    options = []
+    for s in stages:
+        reason = _delivery_block(stages, s)
+        options.append({
+            "stage": s, "reason": reason,
+            "allowed": bool(current) and s.pk != current.pk and s.pk not in parked
+                       and s.status in (ProjectStage.Status.DONE, ProjectStage.Status.PENDING)
+                       and _movable_kind(s) and not reason,
+        })
     return current, options
 
 
@@ -66,7 +82,7 @@ def move_to_stage(*, project, target_id, actor, comment, return_to_current=True)
     current, options = move_options(project)
     option = next((o for o in options if str(o["stage"].pk) == str(target_id)), None)
     if current is None or option is None or not option["allowed"]:
-        raise ValueError("این مرحله قابل انتخاب نیست.")
+        raise ValueError((option or {}).get("reason") or "این مرحله قابل انتخاب نیست.")
 
     now = timezone.now()
     origin = ProjectStage.objects.select_for_update().get(pk=current.pk)

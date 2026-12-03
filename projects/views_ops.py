@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from inventory.services import record_manual_stock_change, stockable_items
 from . import ops, shipping_slip, usage
 from .models import Project, ProjectStage, StageKind, StageUsage
-from .stage_ops import complete_stage
+from .stage_ops import complete_stage, report_delivery
 from .stage_move import move_to_stage
 
 
@@ -165,12 +165,15 @@ def move_stage(request, project_id):
 
 @login_required
 def shipping_slip_pdf(request, stage_id):
-    """برگه‌ی ارسال به‌صورت PDF؛ همان لحظه ساخته می‌شود و جایی ذخیره نمی‌شود."""
+    """حواله انبار به‌صورت PDF؛ همان لحظه ساخته می‌شود و جایی ذخیره نمی‌شود."""
     stage = _obj(ProjectStage.objects.select_related("project"), stage_id)
     if not shipping_slip.can_view_slip(request.user, stage):
         raise Http404
     if not StageUsage.objects.filter(stage=stage).exists():
         messages.error(request, "برای این مرحله هنوز مصرفی ثبت نشده است.")
+        return redirect(reverse("projects:staff_project_overview", args=[stage.project_id]) + f"#stage-{stage.id}")
+    if not stage.warehouse_id or not (stage.carrier_user_id or stage.carrier_name):
+        messages.error(request, "ابتدا انبار و تحویل‌دهنده را ثبت کنید.")
         return redirect(reverse("projects:staff_project_overview", args=[stage.project_id]) + f"#stage-{stage.id}")
     when = timezone.now() if shipping_slip.tracks_download(request.user, stage) else None
     pdf = shipping_slip.render_pdf(request, stage, when=when)
@@ -179,4 +182,37 @@ def shipping_slip_pdf(request, stage_id):
                             filename=f"shipping-slip-{stage.project.code}.pdf")
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+@login_required
+@require_POST
+def carrier_set(request, stage_id):
+    stage = _obj(ProjectStage.objects.select_related("project"), stage_id)
+    return _json(lambda: usage.set_carrier(
+        stage=stage, warehouse_id=request.POST.get("warehouse_id"), driver_id=request.POST.get("driver_id"),
+        external_name=request.POST.get("external_name"), actor=request.user))
+
+
+def _delivery(request, stage_id, delivered):
+    stage = _obj(ProjectStage.objects.select_related("project"), stage_id)
+    try:
+        report_delivery(stage=stage, actor=request.user, delivered=delivered,
+                        note=request.POST.get("note", ""), photo=request.FILES.get("photo"))
+    except ValueError as e:
+        messages.error(request, str(e))
+        return redirect("projects:my_task_detail", stage_id=stage.id)
+    messages.success(request, "تحویل ثبت شد." if delivered else "عدم تحویل ثبت شد و مدیر خبردار شد.")
+    return redirect("home")
+
+
+@login_required
+@require_POST
+def delivery_done(request, stage_id):
+    return _delivery(request, stage_id, True)
+
+
+@login_required
+@require_POST
+def delivery_failed(request, stage_id):
+    return _delivery(request, stage_id, False)
 
