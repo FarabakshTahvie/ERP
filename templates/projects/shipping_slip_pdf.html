@@ -13,7 +13,7 @@
         }
         @page {
             size: A5;
-            margin: 12mm 12mm 14mm 12mm;
+            margin: 7mm 12mm 14mm 12mm;
             @bottom-center {
                 content: "صفحه " counter(page, persian) " از " counter(pages, persian);
                 font-family: 'Vazirmatn', sans-serif;
@@ -25,7 +25,7 @@
         table { width: 100%; border-collapse: collapse; }
         td, th { padding: 0; vertical-align: middle; }
 
-        .head { table-layout: fixed; border-bottom: 0.5mm solid #111827; margin-bottom: 5mm; }
+        .head { table-layout: fixed; border-bottom: 0.5mm solid #111827; margin-bottom: 3mm; }
         .head td { width: 33.33%; padding-bottom: 3mm; font-size: 9.5pt; }
         .hd-code { text-align: right; }
         .hd-title { text-align: center; font-size: 15pt; font-weight: 800; }
@@ -33,10 +33,10 @@
 
         .lbl { color: #6b7280; }
         .val { font-weight: 600; }
-        .info { margin-bottom: 5mm; }
-        .info td { padding: 1mm 0; }
+        .info { margin-bottom: 3mm; }
+        .info td { padding: 0.5mm 0; }
 
-        .items { margin-bottom: 5mm; }
+        .items { margin-bottom: 3mm; }
         .items thead { display: table-header-group; }
         .items tr { page-break-inside: avoid; }
         .items th { padding: 1.6mm 1mm; font-size: 9pt; font-weight: 700; color: #374151; text-align: right; border-bottom: 0.4mm solid #111827; }
@@ -45,10 +45,10 @@
         .items .nm { font-weight: 700; }
 
         .note { margin: 0; font-size: 8.5pt; color: #6b7280; }
-        .sign { margin-top: 12mm; page-break-inside: avoid; }
+        .sign { margin-top: 6mm; page-break-inside: avoid; }
         .sign td { width: 50%; padding: 0 7mm; }
-        .sign .line { height: 16mm; border-bottom: 0.3mm solid #6b7280; }
-        .sign .cap { padding-top: 1.5mm; text-align: center; font-size: 9pt; color: #4b5563; }
+        .sign .line { height: 14mm; }
+        .sign .cap { text-align: center; font-size: 9pt; color: #4b5563; }
     </style>
 </head>
 <body>

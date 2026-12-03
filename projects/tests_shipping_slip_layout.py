@@ -43,6 +43,12 @@ class ShippingSlipLayoutTests(SimpleTestCase):
         doc = weasyprint.HTML(string=html, base_url=str(settings.BASE_DIR) + "/").render()
         self.assertEqual(len(doc.pages), 1)
 
+    def test_signature_has_no_line_and_top_margin_is_tight(self):
+        html = render_to_string("projects/shipping_slip_pdf.html", {"slip": _sample_slip()})
+        self.assertNotIn("border-bottom: 0.3mm", html)
+        self.assertIn("margin: 7mm 12mm 14mm 12mm", html)
+        self.assertIn("امضای انباردار", html)
+
     def test_no_old_slip_word_in_ui(self):
         base = Path(settings.BASE_DIR)
         portal = (base / "templates/projects/portal_stage_confirmation.html").read_text(encoding="utf-8")
