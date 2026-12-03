@@ -1,454 +1,426 @@
-# بریف ۱۱: واحد هر ردیف در پیش‌فاکتور (کنار مقدار)
+# بریف اصلاحی: حواله انبار و ارسال به مشتری
 
-شاخه: `feat/line-units` (از `main` تازه). بلوک «قواعد ثابت» را کاربر اول نشست داده است.
+شاخه: اگر `feat/delivery-handoff` هنوز merge نشده، روی همان ادامه بده (کامیت جدا). اگر merge شده، از `main` تازه شاخه‌ی `fix/delivery-guard` بساز. قواعد ثابت همان بلوک همیشگی است. تست تازه این بار **مجاز و لازم** است.
 
 ## توضیح ساده
 
-الان ردیف خدمت فقط «مقدار» دارد. نمی‌شود فهمید ۲۰ کانال یعنی ۲۰ عدد یا ۲۰ متر یا ۲۰ متر مربع. می‌خواهیم کنار مقدار یک انتخاب «واحد» باشد و واحد به این شکل کار کند:
+**۱. ظاهر حواله.** دو چیز خراب بود: جدول‌های کادردار با خط دور همه‌ی خانه‌ها، و امضاها که از حاشیه‌ی صفحه بیرون می‌زدند. ظاهر تازه:
+- بالای صفحه سه بخش: کد پروژه (راست)، «حواله انبار» (وسط)، تاریخ (چپ).
+- زیرش فقط یک خط تیره‌ی نازک.
+- اطلاعات انبار، تحویل‌دهنده، تحویل‌گیرنده و آدرس بدون کادر.
+- جدول کالا فقط با خط افقی ظریف.
+- امضاها فقط یک خط بالای عنوانشان.
+- جمله‌ی «کالاهای مشروحه فوق...» حذف می‌شود. جمله‌ی «مدت اعتبار ۲۴ ساعت» می‌ماند، چون فقط جمله‌ی اول را خواستی حذف شود.
 
-۱. در ویرایشگر هر ردیف خدمت، کنار مقدار یک انتخاب واحد هست (متر، متر مربع، متر مکعب، لیتر، کیلوگرم، عدد). با انتخاب خدمت، واحد پیش‌فرض همان خدمت خودکار می‌آید و حسابدار هر ردیف را جدا عوض می‌کند. یک خدمت در یک پروژه با «عدد» و در پروژه‌ی دیگر با «متر» فروخته می‌شود.
-۲. واحد برای ردیف خدمت اجباری است. اگر خدمت واحد پیش‌فرض نداشته باشد و کاربر انتخاب نکند، خطا می‌گیرد: «واحد «کانال» را انتخاب کنید.»
-۳. ردیف «اضافه یا تخفیف» هم واحد دارد، ولی خالی ماندنش مجاز است («بدون واحد»).
-۴. واحد هنگام صدور روی ردیف فاکتور کپی می‌شود (قانون طلایی ۱) و در PDF فاکتور، صفحه‌ی فاکتور مشتری، پیش‌نمایش قبل از صدور، صفحه‌ی فاکتور حسابدار، پرونده‌ی مالی و بازبینی نهایی کنار مقدار نشان داده می‌شود.
-۵. مودال «قدیم ← جدید» تغییر واحد را هم نشان می‌دهد.
+**۲. باگ فاز ۱ و ۲.** من کد را فقط خوانده‌ام و هیچ‌چیز اجرا نکرده‌ام. دو نشانه‌ی تو (راننده مستقیم «تحویل دادی؟» دید و کالایی نبود؛ انباردار هیچ‌چیز ندید) با یک سناریو جور درمی‌آید: مرحله‌ی «ارسال به مشتری» باز شده بدون اینکه «حواله انبار» تمام شده باشد. محتمل‌ترین راه، **«انتقال مرحله»** بود. انتقال مرحله هر مرحله‌ی در انتظار را باز می‌کند و در بریف قبلی جلوی مرحله‌ی «ارسال به مشتری» را نگرفتم. این کد من اشتباه بود. گام ۰ با داده‌ی واقعی تاییدش می‌کند. اصلاح مستقل از علت است: سرور از **هر راهی** که باشد اجازه نمی‌دهد این مرحله بدون حواله‌ی تمام‌شده‌ی دارای کالا باز یا تکمیل شود. راه بازیابی هم کامل می‌شود: اگر پروژه‌ای در این وضعیت گیر کرد، مدیر آن را به «حواله انبار» برمی‌گرداند و بعد از تمام‌شدن حواله، «ارسال به مشتری» با راننده‌ی درست یا خودکار (اسنپ) ادامه پیدا می‌کند. این همان موردی بود که در بریف قبلی موکول کرده بودم؛ حالا حل می‌شود.
 
-## گام ۰ (فقط خواندن)
+## فایل‌ها
+
+`projects/stage_move.py`، `projects/stage_ops.py`، `projects/services.py`، `projects/views.py`، `projects/models.py` (+ مایگریشن)، `templates/projects/shipping_slip_pdf.html`، `templates/projects/delivery_task.html`، `templates/projects/staff_project_overview.html`، `templates/projects/portal_stage_confirmation.html`، `static/js/stage_confirm.js`، `static/js/stage_usage.js` (فقط کامنت)، `projects/shipping_slip.py` و `projects/views_ops.py` (فقط docstring)، `README.md`، و دو فایل تست تازه: `projects/tests_delivery_guard.py` و `projects/tests_shipping_slip_layout.py`.
+
+## گام ۰ (فقط‌خواندن؛ هیچ رکوردی نساز یا نپاک)
 
 ```
-git status --short
-git log --oneline -5
-git checkout main && git pull && git checkout -b feat/line-units
-grep -n "class ProjectService\|class ProjectExtraLine\|^from\|^import" projects/models.py | head -30
-grep -n "class InvoiceLine\|^from\|^import" finance/models.py | head -20
-grep -n "def _make_line\|def build_invoice_lines" finance/services.py
-grep -n "SERVICE_COLS\|EXTRA_COLS\|^from catalog" projects/proforma.py
-grep -n "unit" projects/proforma_rows.py
-grep -rn "\.qty" templates/ | grep -v "sale\|stock\|usage\|movement"
-grep -n "unit" projects/confirmations.py templates/projects/partials/stage_install.html
+git status --short ; git log --oneline -5 ; git branch --merged main
+python manage.py test   # شمارش قبل
+grep -rn "برگه" --include=*.py --include=*.html --include=*.js --include=*.md . | grep -v "/migrations/"
+grep -rn "complete_stage(" --include=*.py . | grep -v "/migrations/"
+grep -rn "move_options\|move_to_stage\|_resume_parked" --include=*.py --include=*.html . | grep -v "/migrations/"
 ```
-- در `projects/proforma_rows.py` نباید `unit` (به‌جز `unit_price`) باشد.
-- فهرست `grep -rn "\.qty"` را در گزارش بیاور. هر جایی که ردیف **فاکتور یا پیش‌فاکتور** را چاپ می‌کند و در این بریف نیامده، گزارش کن.
-- تعداد تست قبل از شروع را بگیر.
 
-## گام ۱: مدل‌ها
+بعد فایل موقت `tmp_diag.py` بساز (فقط خواندن)، با `python manage.py shell < tmp_diag.py` اجرا کن، خروجی را کامل در گزارش بیاور و فایل را پاک کن:
 
-### `projects/models.py`
-
-زیر `from core.models import TimeStampedModel` اضافه کن:
 ```python
-from catalog.models import Item
-
-UNIT_LABELS = dict(Item.Unit.choices)
+from projects.models import Project, StageEvent
+for p in Project.objects.order_by("-id")[:5]:
+    print("==", p.code, p.name, p.status)
+    for s in p.stages.order_by("order"):
+        print(s.order, s.kind, s.status, s.title, "| قالب:", s.step_template.order, s.step_template.kind,
+              "| مسئول:", s.assigned_to_id, "| استخر:", s.candidate_users.count(),
+              "| تحویل‌دهنده:", s.carrier_user_id, s.carrier_name)
+for e in StageEvent.objects.filter(stage__kind="delivery").order_by("created_at"):
+    print(e.stage.project.code, e.created_at, e.actor_id, e.from_status, "->", e.to_status, e.comment[:100])
 ```
 
-در `ProjectService` بعد از خط `qty = ...`:
+گزارش کن: اگر رویداد مرحله‌ی `delivery` شامل «منتقل شد» بود، علت انتقال مرحله است. اگر مرحله‌ای `kind` اش با `kind` قالبش نمی‌خواند، آن پروژه قبل از تغییر قالب ساخته شده (قالب در جا عوض شد). هر چه دیدی بنویس و بدون توقف ادامه بده. اصلاح زیر در هر دو حالت لازم است.
+
+## گام ۱: ظاهر حواله (`templates/projects/shipping_slip_pdf.html`)
+
+کل فایل را با این جایگزین کن:
+
+```html
+{% load static custom_tags %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ slip.project_code|fa_digits }}</title>
+    <style>
+        @font-face {
+            font-family: 'Vazirmatn';
+            src: url("{% static 'fonts/Vazirmatn[wght].woff2' %}") format('woff2');
+            font-weight: 100 900;
+            font-style: normal;
+        }
+        @page {
+            size: A5;
+            margin: 12mm 12mm 14mm 12mm;
+            @bottom-center {
+                content: "صفحه " counter(page, persian) " از " counter(pages, persian);
+                font-family: 'Vazirmatn', sans-serif;
+                font-size: 7.5pt;
+                color: #9ca3af;
+            }
+        }
+        body { font-family: 'Vazirmatn', sans-serif; direction: rtl; color: #111827; font-size: 10pt; line-height: 1.6; margin: 0; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { padding: 0; vertical-align: middle; }
+
+        .head { table-layout: fixed; border-bottom: 0.5mm solid #111827; margin-bottom: 5mm; }
+        .head td { width: 33.33%; padding-bottom: 3mm; font-size: 9.5pt; }
+        .hd-code { text-align: right; }
+        .hd-title { text-align: center; font-size: 15pt; font-weight: 800; }
+        .hd-date { text-align: left; }
+
+        .lbl { color: #6b7280; }
+        .val { font-weight: 600; }
+        .info { margin-bottom: 5mm; }
+        .info td { padding: 1mm 0; }
+
+        .items { margin-bottom: 5mm; }
+        .items thead { display: table-header-group; }
+        .items tr { page-break-inside: avoid; }
+        .items th { padding: 1.6mm 1mm; font-size: 9pt; font-weight: 700; color: #374151; text-align: right; border-bottom: 0.4mm solid #111827; }
+        .items td { padding: 2mm 1mm; border-bottom: 0.2mm solid #e5e7eb; }
+        .items .c { text-align: center; }
+        .items .nm { font-weight: 700; }
+
+        .note { margin: 0; font-size: 8.5pt; color: #6b7280; }
+        .sign { margin-top: 12mm; page-break-inside: avoid; }
+        .sign td { width: 50%; padding: 0 7mm; }
+        .sign .line { height: 16mm; border-bottom: 0.3mm solid #6b7280; }
+        .sign .cap { padding-top: 1.5mm; text-align: center; font-size: 9pt; color: #4b5563; }
+    </style>
+</head>
+<body>
+<table class="head">
+    <tr>
+        <td class="hd-code"><span class="lbl">کد پروژه:</span> <span dir="ltr">{{ slip.project_code|fa_digits }}</span></td>
+        <td class="hd-title">حواله انبار</td>
+        <td class="hd-date"><span class="lbl">تاریخ:</span> {{ slip.date }}</td>
+    </tr>
+</table>
+
+<table class="info">
+    <tr>
+        <td style="width:50%"><span class="lbl">انبار:</span> <span class="val">{{ slip.warehouse }}</span></td>
+        <td style="width:50%"><span class="lbl">تحویل‌دهنده:</span> <span class="val">{{ slip.carrier }}</span></td>
+    </tr>
+    <tr><td colspan="2"><span class="lbl">تحویل‌گیرنده:</span> <span class="val">{{ slip.party_name }}</span></td></tr>
+    <tr><td colspan="2"><span class="lbl">آدرس:</span> <span class="val">{{ slip.address|linebreaksbr }}</span></td></tr>
+</table>
+
+<table class="items">
+    <thead>
+        <tr>
+            <th class="c" style="width:11%">ردیف</th>
+            <th>نام کالا</th>
+            <th class="c" style="width:16%">تعداد</th>
+            <th class="c" style="width:16%">واحد</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in slip.rows %}
+        <tr>
+            <td class="c">{{ forloop.counter|fa_digits }}</td>
+            <td class="nm">{{ r.name }}</td>
+            <td class="c"><span dir="ltr">{{ r.qty|floatformat:"-4"|fa_digits }}</span></td>
+            <td class="c">{{ r.unit }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="c">—</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<p class="note">مدت اعتبار این حواله از تاریخ صدور ۲۴ ساعت می‌باشد.</p>
+
+<table class="sign">
+    <tr>
+        <td><div class="line"></div><div class="cap">امضای انباردار</div></td>
+        <td><div class="line"></div><div class="cap">امضای تحویل‌گیرنده</div></td>
+    </tr>
+</table>
+</body>
+</html>
+```
+
+## گام ۲: بستن راه رد شدن از حواله (سرور)
+
+### ۲-۱. `projects/stage_move.py`
+
+بالای `move_options` این تابع را اضافه کن:
+
 ```python
-    unit = models.CharField(max_length=20, choices=Item.Unit.choices, blank=True, verbose_name="واحد")
+def _delivery_block(stages, stage):
+    """دلیل بسته‌بودن مرحله‌ی «ارسال به مشتری» برای انتقال؛ خالی = باز است."""
+    if stage.kind != StageKind.DELIVERY:
+        return ""
+    ship = next((s for s in stages if s.kind == StageKind.SHIPPING), None)
+    if ship is None or ship.status != ProjectStage.Status.DONE:
+        return "اول حواله انبار باید تمام شود"
+    if not ship.carrier_user_id:
+        return "تحویل‌دهنده‌ی حواله بیرونی است؛ این مرحله لازم نیست"
+    return ""
 ```
-و بعد از property `total` همان کلاس:
+
+در `move_options`، `options` را با این جایگزین کن:
+
 ```python
-    @property
-    def unit_code(self):
-        """واحد این ردیف؛ اگر ثبت نشده باشد واحد پیش‌فرض خدمت."""
-        return self.unit or self.service.unit
-
-    @property
-    def unit_label(self):
-        return UNIT_LABELS.get(self.unit_code, "")
+    options = []
+    for s in stages:
+        reason = _delivery_block(stages, s)
+        options.append({
+            "stage": s, "reason": reason,
+            "allowed": bool(current) and s.pk != current.pk and s.pk not in parked
+                       and s.status in (ProjectStage.Status.DONE, ProjectStage.Status.PENDING)
+                       and _movable_kind(s) and not reason,
+        })
 ```
 
-در `ProjectExtraLine` بعد از خط `qty = ...`:
+در `move_to_stage` خط:
+
 ```python
-    unit = models.CharField(max_length=20, choices=Item.Unit.choices, blank=True, verbose_name="واحد")
+        raise ValueError("این مرحله قابل انتخاب نیست.")
 ```
-و داخل کلاس یک property:
+(همان داخل `if current is None or option is None or not option["allowed"]:`) را عوض کن به:
+
 ```python
-    @property
-    def unit_label(self):
-        return UNIT_LABELS.get(self.unit, "")
+        raise ValueError((option or {}).get("reason") or "این مرحله قابل انتخاب نیست.")
 ```
 
-### `finance/models.py`
+### ۲-۲. `projects/stage_ops.py`
 
-بالای فایل `from catalog.models import Item` را اضافه کن. در `InvoiceLine` بعد از `qty`:
+دقیقاً بالای `def stage_completion_problem` این تابع را بگذار:
+
 ```python
-    unit = models.CharField(max_length=20, choices=Item.Unit.choices, blank=True, verbose_name="واحد (کپی در لحظه‌ی صدور)")
+def delivery_problem(stage):
+    """«ارسال به مشتری» فقط وقتی کار دارد که حواله‌ی انبار تمام شده و کالایی ثبت کرده باشد. خالی = مشکلی نیست."""
+    ship = stage.project.stages.filter(kind=StageKind.SHIPPING).first()
+    if ship is None or ship.status != ProjectStage.Status.DONE:
+        return "حواله انبار هنوز تمام نشده؛ ابتدا انباردار اقلام را ثبت و حواله را تکمیل کند."
+    if not ship.usages.exists():
+        return "برای این ارسال هیچ کالایی ثبت نشده است."
+    return None
 ```
 
-### مایگریشن‌ها
+در `stage_completion_problem`، درست بعد از خط `files = stage.files.all()` اضافه کن:
+
+```python
+    if stage.kind == StageKind.DELIVERY:
+        return delivery_problem(stage)
+```
+
+امضای `complete_stage` را عوض کن (فقط پارامتر `via_delivery` اضافه می‌شود):
+
+```python
+def complete_stage(*, stage, actor, comment, show_to_client=False, via_review=False, via_delivery=False, voice=None, undone_reason=""):
+```
+
+و درست بعد از بلوک `if stage.kind == StageKind.FINAL_REVIEW and not via_review:` این را بگذار:
+
+```python
+    if stage.kind == StageKind.DELIVERY and not via_delivery:
+        raise ValueError("این مرحله فقط از صفحه‌ی تحویل (دکمه‌ی «تحویل داده شد») تکمیل می‌شود.")
+```
+
+در `report_delivery`، بعد از بلوک `if stage.assigned_to_id != actor.id:` و قبل از `note = (note or "").strip()` این را اضافه کن:
+
+```python
+    problem = delivery_problem(stage)
+    if problem:
+        raise ValueError(problem)
+```
+
+و خط تکمیل را با این عوض کن:
+
+```python
+        return complete_stage(stage=stage, actor=actor, comment=note or "تحویل داده شد.", via_delivery=True)
+```
+
+### ۲-۳. `projects/services.py`، تابع `_resume_parked`
+
+بعد از بلوک `if parked.kind == StageKind.PROFORMA and _project_has_invoice(parked.project): ... return` و قبل از `StageEvent.objects.create(stage=parked, ...)` اضافه کن:
+
+```python
+    if parked.kind == StageKind.DELIVERY:
+        ship = parked.project.stages.filter(kind=StageKind.SHIPPING).first()
+        if ship is not None and ship.status == ProjectStage.Status.DONE and not ship.carrier_user_id:
+            _skip_external_delivery(parked, ship)   # تحویل‌دهنده بیرونی است؛ راننده‌ای لازم نیست
+            return
+        parked.assigned_to = None                   # مسئول از روی حواله‌ی تازه دوباره تعیین می‌شود
+        parked.save(update_fields=["assigned_to", "updated_at"])
+        parked.candidate_users.clear()
+```
+
+### ۲-۴. `projects/views.py`
+
+در بلوک `from .stage_ops import (...)` بعد از `DELIVERY_FAIL_PREFIX,` اضافه کن: `delivery_problem,`
+
+تابع `_render_delivery_page` را کامل با این جایگزین کن:
+
+```python
+def _render_delivery_page(request, stage):
+    """پنل ساده‌ی راننده: مشتری، آدرس، اقلام و دو دکمه‌ی تحویل شد / نشد."""
+    from . import shipping_slip
+    project = stage.project
+    party = resolve_billing_party(project)
+    ship = shipping_slip.shipping_stage(project)
+    open_now = stage.status == ProjectStage.Status.IN_PROGRESS and project.status != Project.Status.CANCELLED
+    blocked = (delivery_problem(stage) or "") if open_now else ""
+    failed = stage.events.filter(comment__startswith=DELIVERY_FAIL_PREFIX).order_by("-created_at").first()
+    return render(request, "projects/delivery_task.html", {
+        "project": project, "stage": stage,
+        "party_name": party.name if party else "—",
+        "party_phone": (party.phone_number or "") if party else "",
+        "slip": shipping_slip.slip_data(ship) if ship else None,
+        "can_report": open_now,
+        "blocked_reason": blocked,
+        "last_failed": failed.comment[len(DELIVERY_FAIL_PREFIX):] if failed else "",
+    })
+```
+
+### ۲-۵. `templates/projects/delivery_task.html`
+
+قدیم:
+
+```html
+    {% if can_report %}
+    {% if last_failed %}
+```
+
+جدید:
+
+```html
+    {% if blocked_reason %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">{{ blocked_reason }}</span>
+    </div>
+    {% elif can_report %}
+    {% if last_failed %}
+```
+
+(بقیه‌ی فایل، از جمله `{% else %}` «این ارسال بسته شده است» و `{% endif %}`، دست نمی‌خورد.)
+
+### ۲-۶. `templates/projects/staff_project_overview.html`
+
+در بلوک تکمیل مرحله، قدیم:
+
+```html
+                {% elif s.kind == 'final_review' %}
+                <a href="{% nav_url 'projects:final_review' project.id %}" class="btn btn-primary btn-sm">ورود به بازبینی نهایی</a>
+                {% else %}
+```
+
+جدید:
+
+```html
+                {% elif s.kind == 'final_review' %}
+                <a href="{% nav_url 'projects:final_review' project.id %}" class="btn btn-primary btn-sm">ورود به بازبینی نهایی</a>
+                {% elif s.kind == 'delivery' %}
+                <a href="{% url 'projects:my_task_detail' s.id %}" class="btn btn-primary btn-sm">ورود به صفحه‌ی تحویل</a>
+                {% else %}
+```
+
+در مودال انتقال، قدیم:
+
+```html
+{{ o.stage.order|fa_digits }}. {{ o.stage.title }} — {{ o.stage.get_status_display }}</option>{% endfor %}
+```
+
+جدید:
+
+```html
+{{ o.stage.order|fa_digits }}. {{ o.stage.title }} — {{ o.stage.get_status_display }}{% if o.reason %} — {{ o.reason }}{% endif %}</option>{% endfor %}
+```
+
+## گام ۳: یکی‌کردن واژه‌ی «حواله» و مایگریشن
+
+۱. در `templates/projects/portal_stage_confirmation.html`: «برگه‌ی اقلام ارسال‌شده» ← «حواله‌ی اقلام ارسال‌شده».
+
+۲. در `static/js/stage_confirm.js`، در `slipBlock`:
+
+```js
+    var out = block('حواله انبار');
+    out.appendChild(el('p', 'text-xs text-warning',
+      'حواله بعد از آخرین تغییر اقلام یا تحویل‌دهنده دانلود نشده است. دانلود و چاپ کنید، از حواله عکس بگیرید و آن را به تحویل‌دهنده بدهید.'));
+```
+
+۳. در `static/js/stage_usage.js` کامنت «برگه‌ی ارسال: ...» ← «حواله انبار: ...». در `projects/shipping_slip.py` و `projects/views_ops.py` هر docstring و کامنتی که با «برگه» به حواله اشاره می‌کند ← «حواله».
+
+۴. در `projects/models.py`، `ProjectStage.slip_downloaded_at`: `verbose_name="زمان دانلود حواله انبار"`. بعد:
 
 ```
-python manage.py makemigrations projects -n service_line_units
-python manage.py makemigrations finance -n invoice_line_unit
+python manage.py makemigrations projects -n slip_verbose_name
 python manage.py makemigrations --check --dry-run
 ```
-خروجی آخر باید «No changes detected» باشد. مایگریشن داده نمی‌نویسیم: ردیف‌های قدیمی واحد خالی می‌مانند و `unit_code` برای ردیف خدمت به واحد پیش‌فرض خدمت برمی‌گردد.
 
-## گام ۲: `finance/services.py`
+مایگریشن باید فقط یک `AlterField` روی `slip_downloaded_at` باشد.
 
-`_make_line` را کامل جایگزین کن:
-```python
-def _make_line(invoice, line_type, title, qty, unit_price, cost_snapshot=None, unit=""):
-    return InvoiceLine(
-        invoice=invoice,
-        line_type=line_type,
-        title=title,
-        qty=qty,
-        unit=unit,
-        unit_price=unit_price,
-        cost_snapshot=cost_snapshot,
-        total=qty * unit_price,
-    )
+۵. بعد از همه‌ی این‌ها دوباره `grep -rn "برگه"` را بزن. هر مورد باقی‌مانده که به حواله اشاره دارد را درست کن. موارد بی‌ربط (مثلاً در migrationهای قدیمی) را فهرست کن. خروجی را در گزارش بیاور.
+
+۶. `README.md`، بخش «حواله انبار و ارسال به مشتری»: به انتهای همان پاراگراف اضافه کن: «مرحله‌ی «ارسال به مشتری» بدون تمام‌شدن «حواله انبار» (با حداقل یک کالا) باز یا تکمیل نمی‌شود. انتقال مرحله هم به آن فقط بعد از پایان حواله و فقط وقتی تحویل‌دهنده راننده‌ی شرکت است ممکن است.»
+
+## گام ۴: تست‌ها
+
+کلاس و متد هم‌نام ممنوع (نگهبان نام تکراری). برای ساخت پروژه‌ی ۱۲مرحله‌ای از همان کمکی‌هایی استفاده کن که تست‌های ورکفلو v3 دارند. عکس با `make_image_file`.
+
+**`projects/tests_delivery_guard.py`، کلاس `DeliveryGuardTests`:**
+
+1. `test_full_hand_off_warehouse_then_driver`: پروژه با کاربر انباردار (تخصص «انباردار») و راننده (تخصص «راننده»). مراحل ۱ تا ۸ را تمام کن. مرحله‌ی ۹ باید `IN_PROGRESS` شود و `candidate_users` فقط انباردار باشد، نه راننده. انباردار `claim_stage` می‌کند، `StageUsage` می‌سازد، `usage.set_carrier(...)` با راننده‌ی شرکت می‌زند، `shipping_slip.mark_downloaded` را اجرا می‌کند، عکس با `add_stage_file` می‌گذارد و `complete_stage` می‌زند. بعد از آن مرحله‌ی ۱۰ (`delivery`) `IN_PROGRESS` و `assigned_to` همان راننده است. صفحه‌ی `my_task_detail` راننده نام کالا را دارد و آدرس `delivery_done` در آن هست. `POST` به `delivery_done` ← مرحله `DONE`، `StageConfirmation` ساخته شده و مرحله‌ی نصب `IN_PROGRESS`.
+2. `test_move_to_delivery_blocked_until_shipping_done`: وقتی حواله `DONE` نیست، `move_options` برای `delivery` مقدار `allowed=False` و `reason` دارد و `move_to_stage` خطای حاوی «حواله انبار» می‌دهد. وقتی حواله `DONE` با `carrier_user` است ← مجاز. وقتی `DONE` ولی `carrier_name` بیرونی است ← باز هم بسته با دلیل «بیرونی».
+3. `test_report_delivery_refused_without_finished_shipping`: مرحله‌ی `delivery` در حال انجام برای راننده، حواله `PENDING`. هر دو `report_delivery(delivered=True)` و `delivered=False` خطا می‌دهند. هیچ `StageEvent`ی ساخته نمی‌شود، وضعیت مرحله عوض نمی‌شود و هیچ `Notification`ی نمی‌رود.
+4. `test_report_delivery_refused_when_shipping_has_no_items`: حواله `DONE` ولی بدون `StageUsage` ← خطا.
+5. `test_generic_complete_refused_for_delivery`: `complete_stage` بدون `via_delivery` خطا می‌دهد. `POST` به `projects:my_task_complete` هم مرحله را تمام نمی‌کند.
+6. `test_delivery_page_shows_reason_and_no_buttons`: وقتی حواله تمام نیست، صفحه‌ی راننده دلیل را نشان می‌دهد و آدرس `delivery_done` و `delivery_failed` در HTML نیست.
+7. `test_resume_parked_delivery_external_carrier_is_skipped`: مرحله‌ی `delivery` در حال انجام (حالت خراب)، مدیر با `move_to_stage` به حواله برمی‌گردد، حواله با `carrier_name="اسنپ"` و بدون راننده با `advance_stage` تمام می‌شود. ← `delivery` خودکار `DONE`، رویدادش نام اسنپ را دارد، `StageConfirmation` ساخته شده و مرحله‌ی نصب `IN_PROGRESS`.
+8. `test_resume_parked_delivery_company_driver_is_reassigned`: همان سناریو با راننده‌ی شرکت ← `delivery` `IN_PROGRESS` و `assigned_to` همان راننده‌ی حواله، حتی اگر قبلاً راننده‌ی دیگری آن را برداشته بود.
+
+**`projects/tests_shipping_slip_layout.py`، کلاس `ShippingSlipLayoutTests`** (با `render_to_string` و یک `slip` نمونه):
+
+1. `test_header_order_and_title`: ترتیب `html.index('class="hd-code"') < html.index('class="hd-title"') < html.index('class="hd-date"')`. «حواله انبار» هست.
+2. `test_removed_sentence_and_borders`: «مشروحه» و «گردید» در HTML نیست و `border: 1px solid` هم نیست.
+3. `test_validity_and_signatures_present`: «۲۴ ساعت»، «امضای انباردار» و «امضای تحویل‌گیرنده» هست.
+4. `test_pdf_renders_on_one_page`: `weasyprint.HTML(string=html).render().pages` برای یک ردیف دقیقاً ۱ صفحه است.
+5. `test_no_old_slip_word_in_ui`: در `portal_stage_confirmation.html` و `stage_confirm.js` عبارت‌های «برگه ارسال»، «برگه‌ی ارسال» و «برگه‌ی اقلام» نیست.
+
+تست‌های موجودی که به‌خاطر این تغییر می‌شکنند را فقط **بازنویسی** کن، نه حذف. محتمل‌ها: تست‌های تایید دریافت مشتری که مرحله‌ی `delivery` را مستقیم با `complete_stage` می‌بندند، و تست‌های `stage_move` که به `delivery` منتقل می‌کنند. اسم هر کدام و علتش را در گزارش بیاور.
+
+## گام ۵: اجرا
+
+```
+python manage.py makemigrations --check --dry-run
+python manage.py test
+TEST_ON_POSTGRES=True python manage.py test projects finance
+pnpm run build
+git status --short ; git log --oneline -5 ; git branch -a
 ```
 
-در `build_invoice_lines`:
+**Mutationها** (هر کدام جدا اجرا شود و نام تست شکست‌خورده بیاید، بعد برگردد):
+- (الف) حذف فراخوان `delivery_problem` از `report_delivery` ← تست‌های ۳ و ۴ بشکنند.
+- (ب) حذف شرط `via_delivery` از `complete_stage` ← تست ۵ بشکند.
+- (ج) حذف `_delivery_block` از `move_options` ← تست ۲ بشکند.
+- (د) حذف بلوک `DELIVERY` از `_resume_parked` ← تست‌های ۷ و ۸ بشکنند.
+- (ه) برگرداندن جمله‌ی «کالاهای مشروحه...» به PDF ← تست `test_removed_sentence_and_borders` بشکند.
+- (و) برگرداندن `border: 1px solid` به PDF ← همان تست بشکند.
 
-قدیم:
-```python
-        line = _make_line(invoice, InvoiceLine.LineType.SERVICE, ps.service.name, ps.qty, ps.unit_price)
-```
-جدید:
-```python
-        line = _make_line(invoice, InvoiceLine.LineType.SERVICE, ps.service.name, ps.qty, ps.unit_price,
-                          unit=ps.unit_code)
-```
+## گزارش خواسته‌شده
 
-قدیم:
-```python
-        _make_line(invoice, InvoiceLine.LineType.MATERIAL, pm.item.name, pm.qty, pm.unit_price, pm.item.moving_average_cost)
-```
-جدید:
-```python
-        _make_line(invoice, InvoiceLine.LineType.MATERIAL, pm.item.name, pm.qty, pm.unit_price,
-                   pm.item.moving_average_cost, unit=pm.item.unit)
-```
-
-قدیم:
-```python
-            lines.append(_make_line(invoice, InvoiceLine.LineType.DISCOUNT, xl.title, xl.qty, -xl.unit_price))
-        else:
-            lines.append(_make_line(invoice, InvoiceLine.LineType.EXTRA, xl.title, xl.qty, xl.unit_price))
-```
-جدید:
-```python
-            lines.append(_make_line(invoice, InvoiceLine.LineType.DISCOUNT, xl.title, xl.qty, -xl.unit_price,
-                                    unit=xl.unit))
-        else:
-            lines.append(_make_line(invoice, InvoiceLine.LineType.EXTRA, xl.title, xl.qty, xl.unit_price,
-                                    unit=xl.unit))
-```
-(ردیف‌های نصب، ارسال و مازاد جمعی `qty=1` دارند و بدون واحد می‌مانند.)
-
-## گام ۳: `projects/proforma.py`
-
-بعد از تعریف `MATERIAL_COLS` اضافه کن:
-```python
-UNIT_CHOICES = tuple(Item.Unit.values)
-```
-
-`SERVICE_COLS` را این کن (ستون `unit` بین `qty` و `unit_price`، با `required=False` تا اجباری‌بودنش را در سرویس با پیام فارسی خوب بگیریم):
-```python
-SERVICE_COLS = (
-    Col("service_id", "خدمت", "picker"),
-    Col("qty", "مقدار خدمت", "number", positive=True),
-    Col("unit", "واحد", "select", required=False, choices=UNIT_CHOICES),
-    Col("unit_price", "قیمت خود خدمت (تومان)", "money"),
-)
-```
-`EXTRA_COLS` را این کن:
-```python
-EXTRA_COLS = (
-    Col("title", "شرح", "text", max_len=200),
-    Col("kind", "نوع", "select", choices=("extra", "discount")),
-    Col("qty", "مقدار", "number", positive=True),
-    Col("unit", "واحد", "select", required=False, choices=UNIT_CHOICES),
-    Col("unit_price", "مبلغ واحد (تومان)", "money", positive=True),
-)
-```
-
-مسیر قدیمی `save_proforma` هنوز در کد است. دو خط را همگام کن:
-
-در `_sync_extra_rows` قدیم:
-```python
-        line.kind, line.title, line.qty, line.unit_price = row["kind"], row["title"], qty, row["unit_price"]
-```
-جدید:
-```python
-        line.kind, line.title, line.qty, line.unit_price = row["kind"], row["title"], qty, row["unit_price"]
-        line.unit = row.get("unit") or ""
-```
-در `_sync_service_rows` قدیم:
-```python
-        line.service_id, line.qty, line.unit_price = row["service_id"], qty, row["unit_price"]
-```
-جدید:
-```python
-        line.service_id, line.qty, line.unit_price = row["service_id"], qty, row["unit_price"]
-        line.unit = row.get("unit") or ""
-```
-
-## گام ۴: `projects/proforma_rows.py`
-
-**۴-الف)** ایمپورت: `from .models import Project, ProjectExtraLine, ProjectService` را این کن:
-```python
-from .models import Project, ProjectExtraLine, ProjectService, UNIT_LABELS
-```
-
-**۴-ب)** بعد از تابع `_int` تابع تازه را اضافه کن:
-```python
-def _resolve_unit(raw, service):
-    """واحد ردیف خدمت: انتخاب کاربر، وگرنه واحد پیش‌فرض خدمت؛ هیچ‌کدام نبود خطا."""
-    code = raw or service.unit or ""
-    if not code:
-        raise ValueError(f"واحد «{service.name}» را انتخاب کنید.")
-    return code
-```
-
-**۴-ج)** `service_row_initial` و `extra_row_initial` را کامل جایگزین کن:
-```python
-def service_row_initial(line):
-    q = lambda v: format(Decimal(v).normalize(), "f")
-    saved = sorted(line.materials.all(), key=lambda m: m.pk)
-    have = {m.item_id for m in saved}
-    mats = [{"pk": m.pk, "item_id": m.item_id, "on": True} for m in saved]
-    mats += [{"item_id": b.item_id, "on": False} for b in line.service.bom_lines.all()
-             if b.item_id not in have and b.item.is_active]
-    return {"pk": line.pk, "service_id": line.service_id, "qty": q(line.qty), "unit": line.unit_code,
-            "unit_price": str(int(line.unit_price)), "materials": mats}
-
-
-def extra_row_initial(x):
-    return {"pk": x.pk, "title": x.title, "kind": x.kind, "qty": format(Decimal(x.qty).normalize(), "f"),
-            "unit": x.unit, "unit_price": str(int(x.unit_price))}
-```
-
-**۴-د)** `save_service_line`:
-
-قدیم:
-```python
-    if not Service.objects.filter(pk=row["service_id"]).exists():
-        raise ValueError("خدمت انتخاب‌شده در سیستم پیدا نشد.")
-    qty = row["qty"].quantize(Decimal("0.01"))
-    if qty <= 0:
-        raise ValueError("مقدار خدمت خیلی کوچک است.")
-    line = _line_or_none(project.services.all(), row["pk"]) or ProjectService(project=project)
-    check_material_items(project, row["materials"])
-    line.service_id, line.qty, line.unit_price = row["service_id"], qty, row["unit_price"]
-```
-جدید:
-```python
-    service = Service.objects.filter(pk=row["service_id"]).first()
-    if service is None:
-        raise ValueError("خدمت انتخاب‌شده در سیستم پیدا نشد.")
-    unit = _resolve_unit(row.get("unit"), service)
-    qty = row["qty"].quantize(Decimal("0.01"))
-    if qty <= 0:
-        raise ValueError("مقدار خدمت خیلی کوچک است.")
-    line = _line_or_none(project.services.all(), row["pk"]) or ProjectService(project=project)
-    check_material_items(project, row["materials"])
-    line.service_id, line.qty, line.unit, line.unit_price = row["service_id"], qty, unit, row["unit_price"]
-```
-
-**۴-ه)** `save_extra_line`:
-
-قدیم:
-```python
-    line.kind, line.title, line.qty, line.unit_price = row["kind"], row["title"], qty, row["unit_price"]
-    line.save()
-    _refresh_invoice(project)
-    return line
-```
-جدید (دقت: این بلوک در `save_extra_line` است، نه در `save_service_line`):
-```python
-    line.kind, line.title, line.qty, line.unit_price = row["kind"], row["title"], qty, row["unit_price"]
-    line.unit = row.get("unit") or ""
-    line.save()
-    _refresh_invoice(project)
-    return line
-```
-
-**۴-و)** پیش‌نمایش «چه به چه»:
-
-در `_old_view` در دیکشنری بازگشتی بعد از `"name": line.service.name,` این را اضافه کن: `"unit": line.unit_label,`.
-
-در `_new_view` بعد از بررسی `if service is None: raise ...` اضافه کن:
-```python
-    unit = _resolve_unit(row.get("unit"), service)
-```
-و در دیکشنری بازگشتی بعد از `"qty": qty,` اضافه کن: `"unit": UNIT_LABELS.get(unit, ""),`.
-
-در `_diff_service` بعد از شرط مقدار (`if old["qty"] != new["qty"]: ...`) اضافه کن:
-```python
-    if old["unit"] != new["unit"]:
-        out.append(_change("واحد", old["unit"] or "—", new["unit"] or "—"))
-```
-
-`_extra_view` را کامل جایگزین کن:
-```python
-def _extra_view(kind, title, qty, unit_price, unit=""):
-    t = _round0(Decimal(qty) * Decimal(unit_price))
-    return {"kind": kind, "title": title, "qty": Decimal(qty), "unit": UNIT_LABELS.get(unit or "", ""),
-            "unit_price": Decimal(unit_price),
-            "total": -t if kind == ProjectExtraLine.Kind.DISCOUNT else t}
-```
-در `_diff_extra` بعد از شرط مقدار اضافه کن:
-```python
-    if old["unit"] != new["unit"]:
-        out.append(_change("واحد", old["unit"] or "—", new["unit"] or "—"))
-```
-در `preview_change` (شاخه‌ی `kind == "extra"`):
-
-قدیم:
-```python
-        new = _extra_view(row["kind"], row["title"], qty, row["unit_price"])
-```
-جدید:
-```python
-        new = _extra_view(row["kind"], row["title"], qty, row["unit_price"], row.get("unit") or "")
-```
-قدیم:
-```python
-        old = _extra_view(line.kind, line.title, line.qty, line.unit_price)
-```
-جدید:
-```python
-        old = _extra_view(line.kind, line.title, line.qty, line.unit_price, line.unit)
-```
-
-## گام ۵: `projects/views.py` و `projects/confirmations.py`
-
-در `_proforma_context`:
-
-قدیم:
-```python
-        "services_data": [{"id": s.id, "name": s.name, "unit": s.get_unit_display() if s.unit else "",
-                           "items": defaults.get(s.id, [])} for s in services],
-```
-جدید:
-```python
-        "services_data": [{"id": s.id, "name": s.name, "unit": s.get_unit_display() if s.unit else "",
-                           "unit_value": s.unit, "items": defaults.get(s.id, [])} for s in services],
-        "units_data": [list(c) for c in Item.Unit.choices],
-```
-(`Item` در همین فایل ایمپورت است.)
-
-در `projects/confirmations.py::shipped_services` قدیم:
-```python
-             "unit": ps.service.get_unit_display() if ps.service.unit else ""}
-```
-جدید:
-```python
-             "unit": ps.unit_label}
-```
-
-## گام ۶: جاوااسکریپت
-
-### `static/js/line_editor.js`
-
-در شاخه‌ی `col.type === 'select'` بعد از خط `cell.get = function () { return sel.value; };` اضافه کن:
-```js
-      cell.set = function (v) { sel.value = v; };
-```
-
-### `static/js/proforma_page.js`
-
-بعد از تابع `data(id)` (بالای فایل) اضافه کن:
-```js
-  function unitOptions(emptyLabel) { return [['', emptyLabel]].concat(data('units-data')); }
-```
-در `serviceSpec`، داخل `fillDefaults` اولین خط بدنه (قبل از `var kids = row.children`) این باشد:
-```js
-      if (svc.unit_value && row.cells.unit && row.cells.unit.set) row.cells.unit.set(svc.unit_value);
-```
-در `columns` همان تابع بین `qty` و `unit_price` اضافه کن:
-```js
-        { key: 'unit', type: 'select', label: 'واحد', cls: 'w-36', options: unitOptions('انتخاب واحد') },
-```
-در `extraSpec` بین `qty` و `unit_price` اضافه کن:
-```js
-        { key: 'unit', type: 'select', label: 'واحد', cls: 'w-32', options: unitOptions('بدون واحد') },
-```
-(بدون `innerHTML` و مشابه؛ فقط `createElement/textContent` که موتور قبلاً دارد. نیازی به `@source` تازه نیست.)
-
-## گام ۷: قالب‌ها
-
-### `templates/projects/partials/proforma_body.html`
-- پایین فایل، کنار `{{ items_data|json_script:"items-data" }}` اضافه کن: `{{ units_data|json_script:"units-data" }}`.
-- ردیف خدمت (متغیر `s`):
-  قدیم: `<td class="text-center font-technical">{{ s.line.qty|floatformat:"-2"|fa_digits }}</td>`
-  جدید: `<td class="text-center"><span class="font-technical">{{ s.line.qty|floatformat:"-2"|fa_digits }}</span>{% if s.line.unit_label %} {{ s.line.unit_label }}{% endif %}</td>`
-- ردیف اضافه/تخفیف (متغیر `x`): همان تغییر با `x.line.qty` و `x.line.unit_label`.
-- ردیف دستی فاکتور (متغیر `l`) را دست نزن.
-
-### `templates/projects/partials/proforma_preview.html`
-- بین `<th ...>مقدار</th>` و `<th ...>مبلغ واحد (تومان)</th>` اضافه کن: `<th class="text-center font-medium">واحد</th>`
-- در ردیف، بعد از td مقدار اضافه کن: `<td class="text-center">{{ l.get_unit_display|default:"—" }}</td>`
-
-### `templates/finance/portal_invoice.html`
-- بعد از `<th class="text-center font-medium">مقدار</th>` اضافه کن: `<th class="text-center font-medium">واحد</th>`
-- بعد از td مقدار (`{{ line.qty|floatformat:"-2"|fa_digits }}`) اضافه کن: `<td class="text-center">{{ line.get_unit_display|default:"—" }}</td>`
-- `colspan="5"` در ردیف خالی را `colspan="6"` کن.
-
-### `templates/finance/invoice_pdf.html`
-- عرض ستون‌ها: ردیف ۷٪، شرح ۴۰٪، مقدار ۱۱٪، **واحد ۱۰٪ (ستون تازه بعد از مقدار)**، مبلغ واحد ۱۶٪، جمع کل ۱۶٪. هدر ستون تازه: `<th style="width: 10%;">واحد</th>`.
-- در ردیف بعد از td مقدار (`<td class="num-col">{{ line.qty|floatformat:"-2"|fa_digits }}</td>`) اضافه کن: `<td>{{ line.get_unit_display|default:"—" }}</td>`
-- `colspan="5"` ردیف خالی را `colspan="6"` کن.
-- حلقه (`invoice.lines.all` یا `lines`، بسته به اجرای بریف ۱۰) را دست نزن.
-
-### `templates/finance/accounting_project.html` (جدول ردیف‌های فاکتور)
-قدیم: `<td class="font-technical">{{ l.qty|floatformat:"-2"|fa_digits }}</td>`
-جدید: `<td><span class="font-technical">{{ l.qty|floatformat:"-2"|fa_digits }}</span>{% if l.unit %} {{ l.get_unit_display }}{% endif %}</td>`
-
-### `templates/projects/final_review.html`
-- جدول «سایر ردیف‌ها» (متغیر `l`):
-  قدیم: `<td class="text-center font-technical">{{ l.qty|floatformat:"-4"|fa_digits }}</td>`
-  جدید: `<td class="text-center"><span class="font-technical">{{ l.qty|floatformat:"-4"|fa_digits }}</span>{% if l.unit %} {{ l.get_unit_display }}{% endif %}</td>`
-- در آکاردئون خدمت: قدیم `{% if s.line.service.unit %} {{ s.line.service.get_unit_display }}{% endif %}` ← جدید `{% if s.line.unit_label %} {{ s.line.unit_label }}{% endif %}`
-
-### `templates/projects/partials/stage_install.html`
-قدیم: `{% if r.line.service.unit %} {{ r.line.service.get_unit_display }}{% endif %}`
-جدید: `{% if r.line.unit_label %} {{ r.line.unit_label }}{% endif %}`
-
-### سایر جاها
-هر جای دیگری که در خروجی `grep` گام ۰ ردیف **فاکتور یا پیش‌فاکتور** را چاپ می‌کند و بالا نیامده، همین الگو (`{% if x.unit %} {{ x.get_unit_display }}{% endif %}` برای `InvoiceLine`، یا `unit_label` برای `ProjectService/ProjectExtraLine`) را اعمال کن و نامش را در گزارش بیاور.
-
-## گام ۸: `README.md`
-
-در بخش «پیش‌فاکتور و پرداخت» یک مورد اضافه کن:
-```
-- **واحد هر ردیف:** هر ردیف خدمت واحد خودش را دارد (متر، متر مربع، عدد و ...). با انتخاب خدمت واحد پیش‌فرضش می‌آید و حسابدار هر ردیف را جدا عوض می‌کند؛ بدون واحد ذخیره نمی‌شود. هنگام صدور واحد در `InvoiceLine.unit` کپی می‌شود و کنار مقدار در PDF، پرتال و پرونده‌ی مالی دیده می‌شود. ردیف «اضافه یا تخفیف» هم واحد دارد ولی خالی‌ماندنش مجاز است.
-```
-`DESIGN_SYSTEM.md` را تغییر نده.
-
-## قواعد این بریف
-- تست جدید ننویس و mutation نخواه.
-- تست‌های موجود نباید بشکنند. تست قدیمی که ردیف خدمت را بدون واحد ذخیره می‌کند (و خدمتش واحد پیش‌فرض ندارد) به‌خاطر اجباری‌شدن واحد می‌شکند. نامش و علتش را گزارش کن و فقط با **بازنویسی** (دادن `unit` به ردیف یا خدمت) درستش کن. تعداد کل تست‌ها کم نشود.
-- متن UI بدون کلمات ممنوع (متن‌ها در بریف داده شده؛ عیناً بگذار).
-
-## گزارش
-
-۱. تعداد تست قبل و بعد و نام تست‌های بازنویسی‌شده، روی sqlite و با `TEST_ON_POSTGRES=True`.
-۲. خروجی `makemigrations --check --dry-run` («No changes») و نام دو فایل مایگریشن.
-۳. `pnpm run build` بدون خطا.
-۴. `grep -rn "innerHTML\|اختیاری\|فعلاً" static/js/proforma_page.js static/js/line_editor.js templates/projects/partials/proforma_body.html` خالی باشد.
-۵. فهرست فایل‌ها، فهرست `grep` ردیف‌های فاکتور و جاهای اضافه‌شده، انحراف‌ها، `git log --oneline -3`، `git branch -a`.
-۶. یادآوری: گزارش جایگزین تست دستی نیست.
-
-## تست دستی کاربر (لوکال)
-
-۱. در «پیش‌فاکتور و پرداخت» ردیف خدمت جدید بزن. با انتخاب خدمتی که واحد پیش‌فرض دارد، واحد خودکار پر شود. واحد را به «متر مربع» عوض کن و ثبت کن.
-۲. خدمتی را انتخاب کن که واحد پیش‌فرض ندارد و واحد را روی «انتخاب واحد» بگذار. باید پیام «واحد «…» را انتخاب کنید.» بیاید.
-۳. ردیف موجود را با مداد باز کن و واحدش را عوض کن. مودال باید یک سطر «واحد: متر ← عدد» نشان بدهد.
-۴. در جدول صفحه، واحد کنار مقدار دیده شود. ردیف «اضافه یا تخفیف» را با و بدون واحد بزن.
-۵. «پیش‌نمایش پیش‌فاکتور مشتری» را بزن و ستون «واحد» را ببین. صادر کن. صفحه‌ی فاکتور مشتری، PDF، پرونده‌ی مالی و بازبینی نهایی واحد را نشان بدهند.
-۶. ردیف را عوض کن و بعد از بازتولید فاکتور، واحد هنوز روی ردیف باشد.
-۷. روشن/تاریک و موبایل را روی ویرایشگر ردیف و PDF ببین.
-
-## نکته‌ی عملیاتی برای فاکتوری که کارفرما همین الان فرستاد
-
-آن فاکتور قبل از این تغییر ساخته شده و ردیفش واحد ندارد. بعد از deploy حسابدار باید ردیف را با مداد باز کند، واحد درست را انتخاب و ثبت کند. با ثبت، ردیف‌های فاکتور بازتولید می‌شوند و واحد روی PDF می‌آید. قیمت‌ها تغییر نمی‌کنند. اگر مشتری قبلاً تایید یا پرداخت کرده باشد، قیمت‌ها قفل‌اند و این راه بسته است. در آن حالت به من بگو تا برای همان ردیف راه جداگانه بدهیم.
-
-## پرسش‌های غیرمسدود
-- فهرست واحدها همین شش واحد کالاست (متر، متر مربع، متر مکعب، لیتر، کیلوگرم، عدد). اگر «شاخه»، «دستگاه» یا «تن» هم لازم دارید، باید به `Item.Unit` اضافه شود.
-
-**موکول‌شده: ندارد.**
+- خروجی کامل گام ۰ (به‌خصوص `tmp_diag.py` و نتیجه‌گیری درباره‌ی علت).
+- تعداد تست قبل و بعد، نام تست‌های جدید و نام هر تست بازنویسی‌شده با علتش.
+- خروجی `makemigrations --check --dry-run` و نام فایل مایگریشن.
+- خروجی `grep "برگه"` قبل و بعد.
+- نتیجه‌ی ۶ mutation.
+- فهرست فایل‌ها، انحراف‌ها، `git log` و `git branch -a`.
+- یادآوری: گزارش جایگزین تست دستی نیست.

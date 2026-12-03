@@ -1,0 +1,33 @@
+<div class="fb-inset mt-3 flex flex-col gap-3" data-carrier-box>
+    <div class="fb-label">انبار و تحویل‌دهنده</div>
+    {% if s.carrier.can_edit %}
+    <form method="post" action="{% url 'projects:carrier_set' s.id %}" data-ops-form class="flex flex-col gap-3">
+        {% csrf_token %}
+        <div class="fb-field">
+            <label class="fb-label" for="carrier-wh-{{ s.id }}">انبار</label>
+            <select id="carrier-wh-{{ s.id }}" name="warehouse_id" required class="select select-sm w-full">
+                {% for w in s.carrier.warehouses %}<option value="{{ w.id }}" {% if w.id == s.carrier.warehouse_id %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+            </select>
+            <span class="fb-hint">فقط روی حواله نوشته می‌شود. کم‌شدن کالا از قدیمی‌ترین موجودی بین همه‌ی انبارها انجام می‌شود.</span>
+        </div>
+        <div class="fb-field">
+            <label class="fb-label" for="carrier-driver-{{ s.id }}">تحویل‌دهنده</label>
+            <select id="carrier-driver-{{ s.id }}" name="driver_id" class="select select-sm w-full">
+                <option value="">خارج از شرکت (مثلاً اسنپ)</option>
+                {% for d in s.carrier.drivers %}<option value="{{ d.id }}" {% if d.id == s.carrier.driver_id %}selected{% endif %}>{{ d.get_full_name|default:d.username }}</option>{% endfor %}
+            </select>
+            <span class="fb-hint">با انتخاب راننده‌ی شرکت، بعد از تکمیل این مرحله همان راننده کار تحویل را در پنل خودش می‌بیند. در غیر این صورت تحویل مستقیم برای تایید مشتری ثبت می‌شود.</span>
+        </div>
+        <div class="fb-field">
+            <label class="fb-label" for="carrier-ext-{{ s.id }}">نام تحویل‌دهنده‌ی بیرونی</label>
+            <input type="text" id="carrier-ext-{{ s.id }}" name="external_name" value="{{ s.carrier.external_name }}" maxlength="100"
+                   autocomplete="off" placeholder="مثلاً: اسنپ — آقای رضایی" class="input input-sm w-full">
+            <span class="fb-hint">فقط وقتی «خارج از شرکت» انتخاب شده نوشته شود.</span>
+        </div>
+        <span data-form-error class="fb-error hidden"></span>
+        <button type="submit" class="btn btn-soft btn-sm self-start">ثبت انبار و تحویل‌دهنده</button>
+    </form>
+    {% endif %}
+    <div class="flex justify-between gap-2 text-sm"><span class="fb-muted">انبار ثبت‌شده</span><span>{{ s.carrier.warehouse_name }}</span></div>
+    <div class="flex justify-between gap-2 text-sm"><span class="fb-muted">تحویل‌دهنده‌ی ثبت‌شده</span><span>{{ s.carrier.carrier_text }}</span></div>
+</div>

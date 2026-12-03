@@ -6,7 +6,7 @@ from django.utils import timezone
 from accounts.models import User
 from utils.image_utils import optimize_named
 from utils.utils import guess_file_kind
-from .models import FileGroup, Project, ProjectFile, ProjectService, ProjectStage, ServiceTick, StageKind
+from .models import FileGroup, Project, ProjectFile, ProjectService, ProjectStage, ServiceTick, StageEvent, StageKind
 from .services import advance_stage, user_is_accountant
 from .confirmations import open_confirmation
 
@@ -16,6 +16,7 @@ MAX_CUTS = 999
 GROUP_TITLE_MAX = 100
 MAX_GROUPS = 50
 UNDONE_REASON_MAX = 1000
+DELIVERY_FAIL_PREFIX = "تحویل نشد: "
 _FA_TO_EN = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 
@@ -212,10 +213,29 @@ def undone_services(stage):
             .select_related("service").order_by("pk") if ps.pk not in ticked]
 
 
+def delivery_problem(stage):
+    """«ارسال به مشتری» فقط وقتی کار دارد که حواله‌ی انبار تمام شده و کالایی ثبت کرده باشد. خالی = مشکلی نیست."""
+    ship = stage.project.stages.filter(kind=StageKind.SHIPPING).first()
+    if ship is None or ship.status != ProjectStage.Status.DONE:
+        return "حواله انبار هنوز تمام نشده؛ ابتدا انباردار اقلام را ثبت و حواله را تکمیل کند."
+    if not ship.usages.exists():
+        return "برای این ارسال هیچ کالایی ثبت نشده است."
+    return None
+
+
 def stage_completion_problem(stage, *, show_to_client=False, undone_reason=""):
     """پیام خطا یا None. تنها منبع شرط‌های تکمیل."""
     need = upload_requirement(stage)
     files = stage.files.all()
+    if stage.kind == StageKind.DELIVERY:
+        return delivery_problem(stage)
+    if stage.kind == StageKind.SHIPPING:
+        if not stage.usages.exists():
+            return "ابتدا اقلام ارسالی را در جدول مصرف ثبت کنید."
+        if not stage.warehouse_id or not (stage.carrier_user_id or stage.carrier_name):
+            return "ابتدا انبار و تحویل‌دهنده را ثبت کنید."
+        if stage.slip_downloaded_at is None:
+            return "ابتدا حواله را دانلود کنید؛ بعد از هر تغییر اقلام یا تحویل‌دهنده باید دوباره دانلود شود."
     if need == "any" and not files.exists():
         return "برای تکمیل این مرحله حداقل یک فایل ارسال کنید."
     if need == "image" and not files.filter(kind=ProjectFile.Kind.IMAGE).exists():
@@ -241,12 +261,14 @@ def stage_completion_problem(stage, *, show_to_client=False, undone_reason=""):
 
 
 @transaction.atomic
-def complete_stage(*, stage, actor, comment, show_to_client=False, via_review=False, voice=None, undone_reason=""):
+def complete_stage(*, stage, actor, comment, show_to_client=False, via_review=False, via_delivery=False, voice=None, undone_reason=""):
     stage = ProjectStage.objects.select_for_update(of=("self",)).select_related("step_template", "project").get(pk=stage.pk)
     if stage.kind == StageKind.PROFORMA:
         raise ValueError("این مرحله فقط با «صدور پیش‌فاکتور» از صفحه‌ی ویرایشگر تکمیل می‌شود.")
     if stage.kind == StageKind.FINAL_REVIEW and not via_review:
         raise ValueError("بازبینی نهایی فقط از صفحه‌ی «بازبینی نهایی» تایید می‌شود.")
+    if stage.kind == StageKind.DELIVERY and not via_delivery:
+        raise ValueError("این مرحله فقط از صفحه‌ی تحویل (دکمه‌ی «تحویل داده شد») تکمیل می‌شود.")
     if stage.status != ProjectStage.Status.IN_PROGRESS:
         raise ValueError("این مرحله در حال انجام نیست.")
     if (actor.role == User.Role.EMPLOYEE and stage.assigned_to_id != actor.id
@@ -275,4 +297,39 @@ def complete_stage(*, stage, actor, comment, show_to_client=False, via_review=Fa
     result = advance_stage(stage, actor=actor, new_status=ProjectStage.Status.DONE, comment=note, voice=voice)
     open_confirmation(result)   # فقط برای ارسال و نصب کاری می‌کند
     return result
+
+
+@transaction.atomic
+def report_delivery(*, stage, actor, delivered, note="", photo=None):
+    """پنل ساده‌ی راننده. delivered=True: عکس (در صورت نیاز) + تکمیل مرحله (تایید دریافت برای مشتری باز می‌شود).
+    delivered=False: دلیل اجباری؛ فقط ثبت در سابقه و خبر به مدیر، مرحله باز می‌ماند."""
+    stage = ProjectStage.objects.select_for_update(of=("self",)).select_related("project").get(pk=stage.pk)
+    if stage.kind != StageKind.DELIVERY:
+        raise ValueError("این عملیات فقط برای مرحله‌ی ارسال به مشتری است.")
+    if stage.project.status == Project.Status.CANCELLED:
+        raise ValueError("این پروژه لغو شده است.")
+    if stage.status != ProjectStage.Status.IN_PROGRESS:
+        raise ValueError("این مرحله در حال انجام نیست.")
+    if stage.assigned_to_id != actor.id:
+        raise ValueError("این ارسال به شما سپرده نشده است.")
+    problem = delivery_problem(stage)
+    if problem:
+        raise ValueError(problem)
+    note = (note or "").strip()
+    if not delivered and not note:
+        raise ValueError("دلیل تحویل‌نشدن را بنویسید.")
+    if photo:
+        add_stage_file(stage=stage, uploaded=photo, uploader=actor)
+    if delivered:
+        return complete_stage(stage=stage, actor=actor, comment=note or "تحویل داده شد.", via_delivery=True)
+    StageEvent.objects.create(stage=stage, actor=actor, from_status=stage.status, to_status=stage.status,
+                              comment=DELIVERY_FAIL_PREFIX + note)
+    from django.urls import reverse
+    from notifications.models import NotificationType
+    from notifications.services import notify_staff
+    notify_staff("dashboard.manager", notification_type=NotificationType.SHIPMENT_NOT_RECEIVED,
+                 title="اقلام تحویل داده نشد",
+                 body=f"راننده اقلام پروژه «{stage.project.name}» را تحویل نداد: {note[:150]}",
+                 real_target_url=reverse("projects:staff_project_overview", args=[stage.project_id]))
+    return stage
 

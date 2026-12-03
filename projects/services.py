@@ -375,6 +375,11 @@ def _assign_stage_responsible(stage):
     """مسئول مرحله را هنگام شروع تعیین می‌کند (قانون ۵). خروجی: کاربران برای اطلاع‌رسانی (فعلاً TODO)."""
     from accounts.models import User
     template = stage.step_template
+    if stage.kind == StageKind.DELIVERY:   # تحویل‌دهنده‌ی ثبت‌شده در حواله‌ی انبار؛ راننده‌ی شرکت مستقیم مسئول می‌شود
+        ship = stage.project.stages.filter(kind=StageKind.SHIPPING).select_related("carrier_user").first()
+        if ship is not None and ship.carrier_user_id and ship.carrier_user.is_active:
+            stage.assigned_to = ship.carrier_user
+            return [ship.carrier_user]
     if template.default_assignee_id:
         stage.assigned_to = template.default_assignee
         return [template.default_assignee]
@@ -437,6 +442,14 @@ def _resume_parked(stage):
     if parked.kind == StageKind.PROFORMA and _project_has_invoice(parked.project):
         _skip_issued_proforma(parked)
         return
+    if parked.kind == StageKind.DELIVERY:
+        ship = parked.project.stages.filter(kind=StageKind.SHIPPING).first()
+        if ship is not None and ship.status == ProjectStage.Status.DONE and not ship.carrier_user_id:
+            _skip_external_delivery(parked, ship)   # تحویل‌دهنده بیرونی است؛ راننده‌ای لازم نیست
+            return
+        parked.assigned_to = None                   # مسئول از روی حواله‌ی تازه دوباره تعیین می‌شود
+        parked.save(update_fields=["assigned_to", "updated_at"])
+        parked.candidate_users.clear()
     StageEvent.objects.create(stage=parked, actor=None, from_status=parked.status,
                               to_status=ProjectStage.Status.IN_PROGRESS,
                               comment=f"بعد از تکمیل «{stage.title}» به این مرحله برگشت.")
@@ -468,6 +481,9 @@ def _activate_next_stage(stage):
     template = next_stage.step_template
     if next_stage.kind == StageKind.PROFORMA and _project_has_invoice(stage.project):
         _skip_issued_proforma(next_stage)
+        return
+    if next_stage.kind == StageKind.DELIVERY and stage.kind == StageKind.SHIPPING and not stage.carrier_user_id:
+        _skip_external_delivery(next_stage, stage)
         return
     if template.approval_by in EXTERNAL_APPROVAL_TYPES:
         send_stage_for_approval(next_stage)
@@ -584,6 +600,24 @@ def _skip_issued_proforma(stage):
     StageEvent.objects.create(
         stage=stage, actor=None, from_status=old, to_status=stage.status,
         comment="پیش‌فاکتور از قبل صادر شده بود؛ این مرحله خودکار تمام شد.")
+    _activate_next_stage(stage)
+
+
+def _skip_external_delivery(stage, shipping):
+    """تحویل‌دهنده راننده‌ی شرکت نیست (مثلاً اسنپ): مرحله‌ی ارسال به مشتری خودکار تمام می‌شود
+    و تایید دریافت برای مشتری باز می‌شود."""
+    from .confirmations import open_confirmation   # ایمپورت محلی: confirmations خودش services را می‌خواند
+    now = timezone.now()
+    old = stage.status
+    stage.status = ProjectStage.Status.DONE
+    stage.started_at = stage.started_at or now
+    stage.completed_at = now
+    stage.completed_by = None
+    stage.save()
+    StageEvent.objects.create(
+        stage=stage, actor=None, from_status=old, to_status=stage.status,
+        comment=f"اقلام با «{shipping.carrier_name or 'تحویل‌دهنده‌ی بیرونی'}» ارسال شد؛ راننده‌ی شرکت ندارد و این مرحله خودکار تمام شد.")
+    open_confirmation(stage)
     _activate_next_stage(stage)
 
 

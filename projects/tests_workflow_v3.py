@@ -58,11 +58,11 @@ class WorkflowV3Tests(TestCase):
     def test_build_workflow_v3_idempotent(self):
         tmpl1, created1 = build_workflow_v3(make_default=True)
         self.assertTrue(created1)
-        self.assertEqual(tmpl1.steps.count(), 11)
+        self.assertEqual(tmpl1.steps.count(), 12)
         self.assertTrue(tmpl1.is_default)
         tmpl2, created2 = build_workflow_v3(make_default=True)
         self.assertFalse(created2)
-        self.assertEqual(tmpl2.steps.count(), 11)
+        self.assertEqual(tmpl2.steps.count(), 12)
         steps = list(tmpl1.steps.order_by("order"))
         self.assertEqual((steps[0].kind, steps[1].kind), (StageKind.VISIT, StageKind.PROFORMA))
         self.assertTrue(steps[2].requires_payment_selection)
@@ -146,7 +146,7 @@ class WorkflowV3SetupTests(TestCase):
         call_command("setup_workflow_v3", "--make-default", stdout=StringIO())
         self.assertFalse(WorkflowTemplate.objects.filter(name=LEGACY_V2_NAME).exists())
         v3 = WorkflowTemplate.objects.get(is_default=True)
-        self.assertEqual((v3.name, v3.steps.count()), (TEMPLATE_NAME, 11))
+        self.assertEqual((v3.name, v3.steps.count()), (TEMPLATE_NAME, 12))
 
     def test_used_v2_is_kept_but_no_longer_default(self):
         old = WorkflowTemplate.objects.create(name=LEGACY_V2_NAME, is_default=True)

@@ -78,9 +78,9 @@
     var any = false;
     stage.querySelectorAll('[data-usage-row] [data-usage-qty]').forEach(function (i) { if (i.value.trim()) any = true; });
     if (!any) return null;
-    var out = block('برگه ارسال');
+    var out = block('حواله انبار');
     out.appendChild(el('p', 'text-xs text-warning',
-      'برگه ارسال بعد از آخرین ثبت اقلام دانلود نشده است. دانلود و چاپ کنید، از برگه عکس بگیرید و برگه‌ی اصلی را به راننده بدهید.'));
+      'حواله بعد از آخرین تغییر اقلام یا تحویل‌دهنده دانلود نشده است. دانلود و چاپ کنید، از حواله عکس بگیرید و آن را به تحویل‌دهنده بدهید.'));
     return out;
   }
 

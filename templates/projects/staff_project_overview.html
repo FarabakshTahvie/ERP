@@ -130,6 +130,7 @@
             {% include "projects/partials/stage_files.html" %}
             {% if s.install %}{% include "projects/partials/stage_install.html" %}{% endif %}
             {% if s.usage %}{% include "projects/partials/stage_usage.html" %}{% endif %}
+            {% if s.carrier %}{% include "projects/partials/stage_carrier.html" %}{% endif %}
             {% if s.slip %}{% include "projects/partials/stage_slip.html" %}{% endif %}
             {% if s.kind == 'cutting' and s.status == 'in_progress' %}{% include "projects/partials/stage_cuts.html" %}{% endif %}
 
@@ -146,6 +147,8 @@
                 <a href="{% nav_url 'projects:proforma_editor' project.id %}" class="btn btn-primary btn-sm">ورود به ویرایشگر پیش‌فاکتور</a>
                 {% elif s.kind == 'final_review' %}
                 <a href="{% nav_url 'projects:final_review' project.id %}" class="btn btn-primary btn-sm">ورود به بازبینی نهایی</a>
+                {% elif s.kind == 'delivery' %}
+                <a href="{% url 'projects:my_task_detail' s.id %}" class="btn btn-primary btn-sm">ورود به صفحه‌ی تحویل</a>
                 {% else %}
                 <form method="post" enctype="multipart/form-data" action="{% url 'projects:my_task_complete' s.id %}" class="fb-inset space-y-3" data-complete-form {% if s.usage or s.install %}data-confirm-report{% endif %} data-upload-progress>
                     {% csrf_token %}
@@ -255,7 +258,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="fb-field"><label class="fb-label" for="move-target">انتقال به</label>
             <select id="move-target" name="target" required class="select w-full">
                 <option value="">انتخاب کنید...</option>
-                {% for o in move_options %}<option value="{{ o.stage.id }}" {% if not o.allowed %}disabled{% endif %}>{{ o.stage.order|fa_digits }}. {{ o.stage.title }} — {{ o.stage.get_status_display }}</option>{% endfor %}
+                {% for o in move_options %}<option value="{{ o.stage.id }}" {% if not o.allowed %}disabled{% endif %}>{{ o.stage.order|fa_digits }}. {{ o.stage.title }} — {{ o.stage.get_status_display }}{% if o.reason %} — {{ o.reason }}{% endif %}</option>{% endfor %}
             </select></div>
         <div class="fb-field"><label class="fb-label" for="move-comment">توضیح (اجباری)</label>
             <textarea id="move-comment" name="comment" rows="3" required class="textarea w-full"></textarea></div>

@@ -47,14 +47,15 @@ def stage_confirmation(request, stage_id):
 
     if is_owner:
         confirmations.record_view(conf)
-    shipping = stage.kind == StageKind.SHIPPING
+    shipping = stage.kind == StageKind.DELIVERY
+    ship = shipping_slip.shipping_stage(project) if shipping else None
     can_decide = (is_owner and project.status != Project.Status.CANCELLED
                   and stage.status == ProjectStage.Status.DONE)
     install_done = (not shipping) and conf.decision == D.CONFIRMED
     return render(request, "projects/portal_stage_confirmation.html", {
         "conf": conf, "project": project, "is_shipping": shipping, "readonly": not is_owner,
         "show_buttons": can_decide and not install_done,
-        "slip": shipping_slip.slip_data(stage) if shipping else None,
+        "slip": shipping_slip.slip_data(ship) if ship else None,
         "images": [
             {"name": f.display_name, "url": reverse("projects:portal_confirmation_image", args=[stage.id, f.id])}
             for f in confirmations.install_images(stage)],
@@ -64,7 +65,7 @@ def stage_confirmation(request, stage_id):
 @login_required
 def confirmation_image(request, stage_id, file_id):
     conf = get_object_or_404(StageConfirmation.objects.select_related("stage__project"),
-                             stage_id=stage_id, stage__kind__in=(StageKind.INSTALL, StageKind.SHIPPING))
+                             stage_id=stage_id, stage__kind__in=(StageKind.INSTALL, StageKind.DELIVERY))
     if not (confirmations.is_recipient_party(request.user, conf.stage.project)
             or can(request.user, "accounting.access")):
         raise Http404

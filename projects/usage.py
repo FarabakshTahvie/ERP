@@ -3,12 +3,15 @@ from decimal import Decimal
 
 from django.db import transaction
 
+from accounts.models import User
 from catalog.models import Item
+from inventory.models import Warehouse
 from inventory.services import CHANGE_KIND_RETURN, consume_stock, record_manual_stock_change
 from .models import FileGroup, ProjectService, ProjectStage, ServiceTick, StageKind, StageUsage
 from .ops import can_edit_ops
 
 USAGE_KINDS = (StageKind.CUTTING, StageKind.ASSEMBLY, StageKind.SHIPPING, StageKind.INSTALL)
+DRIVER_SPECIALTY_NAME = "راننده"
 _SHOWN = (ProjectStage.Status.IN_PROGRESS, ProjectStage.Status.DONE)
 QTY_Q = Decimal("0.0001")
 QTY_MAX = Decimal("9999999")
@@ -81,7 +84,7 @@ def set_usage(*, stage, item_id, qty_raw, actor):
     row = StageUsage.objects.filter(stage=stage, item=item).first()
     changed = bool(row) if qty is None else (row is None or row.qty != qty)
     if changed and stage.kind == StageKind.SHIPPING:
-        ProjectStage.objects.filter(pk=stage.pk).update(slip_downloaded_at=None)   # بعد از هر تغییر اقلام، برگه باید دوباره دانلود شود
+        ProjectStage.objects.filter(pk=stage.pk).update(slip_downloaded_at=None)   # بعد از هر تغییر اقلام، حواله باید دوباره دانلود شود
     manufactured = item.item_type == Item.ItemType.MANUFACTURED   # کالای ساختنی از انبار کم نمی‌شود
     if qty is None:
         if row:
@@ -184,5 +187,65 @@ def project_usage_by_stage(project):
                                 "extra": u.item_id not in planned, "by": u.updated_by,
                                 "short": (u.qty - u.deducted) if u.qty > u.deducted else None})
     return out
+
+
+def carrier_label(stage):
+    """نام تحویل‌دهنده برای نمایش و حواله؛ ثبت‌نشده = رشته‌ی خالی."""
+    if stage.carrier_user_id:
+        return stage.carrier_user.get_full_name() or stage.carrier_user.username
+    return stage.carrier_name or ""
+
+
+@transaction.atomic
+def set_carrier(*, stage, warehouse_id, driver_id, external_name, actor):
+    """انبار (فقط برای درج روی حواله؛ کم‌شدن کالا همان قبلی است) و تحویل‌دهنده: راننده‌ی شرکت یا نام بیرونی.
+    صریح و idempotent. هر تغییر، «دانلود حواله» را باطل می‌کند."""
+    stage = ProjectStage.objects.select_for_update(of=("self",)).select_related("project").get(pk=stage.pk)
+    if stage.kind != StageKind.SHIPPING:
+        raise ValueError("این عملیات فقط برای مرحله‌ی حواله انبار است.")
+    if stage.status != ProjectStage.Status.IN_PROGRESS or not can_edit_ops(actor, stage):
+        raise ValueError("شما اجازه‌ی ثبت در این مرحله را ندارید.")
+    try:
+        warehouse = Warehouse.objects.get(pk=int(str(warehouse_id).strip().translate(_FA_TO_EN)))
+    except (TypeError, ValueError, Warehouse.DoesNotExist):
+        raise ValueError("انبار را از فهرست انتخاب کنید.")
+    raw = str(driver_id or "").strip().translate(_FA_TO_EN)
+    driver, name = None, ""
+    if raw:
+        driver = (User.objects.filter(pk=int(raw), role=User.Role.EMPLOYEE, is_active=True,
+                                      specialties__name=DRIVER_SPECIALTY_NAME).first() if raw.isdigit() else None)
+        if driver is None:
+            raise ValueError("راننده را از فهرست انتخاب کنید.")
+    else:
+        name = " ".join(str(external_name or "").split())
+        if not name:
+            raise ValueError("راننده‌ی شرکت را انتخاب کنید یا نام تحویل‌دهنده‌ی بیرونی را بنویسید (مثلاً اسنپ).")
+        if len(name) > 100:
+            raise ValueError("نام تحویل‌دهنده نباید بیش از ۱۰۰ نویسه باشد.")
+    if (stage.warehouse_id, stage.carrier_user_id, stage.carrier_name) == (warehouse.pk, driver.pk if driver else None, name):
+        return {}
+    stage.warehouse, stage.carrier_user, stage.carrier_name = warehouse, driver, name
+    stage.slip_downloaded_at = None
+    stage.save(update_fields=["warehouse", "carrier_user", "carrier_name", "slip_downloaded_at", "updated_at"])
+    return {}
+
+
+def carrier_context(user, stage):
+    """برای نمای پروژه؛ فقط مرحله‌ی حواله انبار."""
+    if stage.kind != StageKind.SHIPPING or stage.status not in _SHOWN:
+        return None
+    default_wh = Warehouse.objects.filter(is_default=True).first()
+    return {
+        "can_edit": stage.status == ProjectStage.Status.IN_PROGRESS and can_edit_ops(user, stage),
+        "warehouses": list(Warehouse.objects.order_by("-is_default", "name")),
+        "warehouse_id": stage.warehouse_id or (default_wh.pk if default_wh else None),
+        "warehouse_name": stage.warehouse.name if stage.warehouse_id else "—",
+        "drivers": list(User.objects.filter(role=User.Role.EMPLOYEE, is_active=True,
+                                            specialties__name=DRIVER_SPECIALTY_NAME)
+                        .distinct().order_by("first_name", "last_name", "username")),
+        "driver_id": stage.carrier_user_id,
+        "external_name": stage.carrier_name,
+        "carrier_text": carrier_label(stage) or "—",
+    }
 
 

@@ -19,6 +19,7 @@ class StageKind(models.TextChoices):
     CUTTING = "cutting", "برش‌کاری"
     SHIPPING = "shipping", "ارسال"
     ASSEMBLY = "assembly", "مونتاژ"
+    DELIVERY = "delivery", "ارسال به مشتری"
     INSTALL = "install", "نصب"
     FINAL_REVIEW = "final_review", "بازبینی نهایی"
 
@@ -276,8 +277,13 @@ class ProjectStage(TimeStampedModel):
     rejection_count = models.PositiveSmallIntegerField(default=0, verbose_name="تعداد دفعات رد شدن")
     return_to = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name="reopened_stages", verbose_name="بعد از تکمیل برگرد به")
-    slip_downloaded_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان دانلود برگه‌ی ارسال")
+    slip_downloaded_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان دانلود حواله انبار")
     undone_reason = models.TextField(blank=True, verbose_name="دلیل خدمت‌های نصب‌نشده")
+    carrier_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="+", verbose_name="تحویل‌دهنده (راننده‌ی شرکت)")
+    carrier_name = models.CharField(max_length=100, blank=True, verbose_name="تحویل‌دهنده‌ی بیرونی")
+    warehouse = models.ForeignKey('inventory.Warehouse', null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="+", verbose_name="انبار (فقط برای حواله)")
 
     class Meta:
         verbose_name = "مرحله پروژه"

@@ -33,6 +33,8 @@ from .stage_ops import (
     create_group,
     set_group_cut_done,
     prepare_voice,
+    DELIVERY_FAIL_PREFIX,
+    delivery_problem,
 )
 from .services import (
     claim_stage, advance_stage, transfer_stage, get_transfer_candidates,
@@ -396,6 +398,7 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         elif s.id in early_waiting:
             s.early_note = "پیش‌فاکتور برای مشتری باز است و منتظر تایید و پرداخت اوست."
         s.install = usage.install_context(user, s)
+        s.carrier = usage.carrier_context(user, s)
         s.usage = usage.usage_context(user, s)
         s.slip = shipping_slip.stage_context(user, s)
         candidate_ids = {u.id for u in s.candidate_users.all()}
@@ -595,6 +598,26 @@ def my_tasks(request):
     return redirect("home")
 
 
+def _render_delivery_page(request, stage):
+    """پنل ساده‌ی راننده: مشتری، آدرس، اقلام و دو دکمه‌ی تحویل شد / نشد."""
+    from . import shipping_slip
+    project = stage.project
+    party = resolve_billing_party(project)
+    ship = shipping_slip.shipping_stage(project)
+    open_now = stage.status == ProjectStage.Status.IN_PROGRESS and project.status != Project.Status.CANCELLED
+    blocked = (delivery_problem(stage) or "") if open_now else ""
+    failed = stage.events.filter(comment__startswith=DELIVERY_FAIL_PREFIX).order_by("-created_at").first()
+    return render(request, "projects/delivery_task.html", {
+        "project": project, "stage": stage,
+        "party_name": party.name if party else "—",
+        "party_phone": (party.phone_number or "") if party else "",
+        "slip": shipping_slip.slip_data(ship) if ship else None,
+        "can_report": open_now,
+        "blocked_reason": blocked,
+        "last_failed": failed.comment[len(DELIVERY_FAIL_PREFIX):] if failed else "",
+    })
+
+
 @login_required
 @user_passes_test(_is_stage_worker)
 def my_task_detail(request, stage_id):
@@ -603,6 +626,8 @@ def my_task_detail(request, stage_id):
     is_candidate = stage.candidate_users.filter(pk=request.user.id).exists()
     if not is_mine and not is_candidate and not can(request.user, "stages.assign"):
         raise Http404
+    if is_mine and stage.kind == StageKind.DELIVERY:
+        return _render_delivery_page(request, stage)
     return _render_staff_project_view(request, stage.project, highlight_stage_id=stage.id)
 
 

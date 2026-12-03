@@ -7,6 +7,9 @@ urlpatterns = [
     path("staff/stages/<int:stage_id>/usage/", views_ops.usage_set, name="usage_set"),
     path("staff/stages/<int:stage_id>/shipping-slip/pdf/", views_ops.shipping_slip_pdf, name="shipping_slip_pdf"),
     path("staff/stages/<int:stage_id>/install-service/", views_ops.install_service_set, name="install_service_set"),
+    path("staff/stages/<int:stage_id>/carrier/", views_ops.carrier_set, name="carrier_set"),
+    path("my-tasks/<int:stage_id>/delivered/", views_ops.delivery_done, name="delivery_done"),
+    path("my-tasks/<int:stage_id>/not-delivered/", views_ops.delivery_failed, name="delivery_failed"),
     path("staff/projects/<int:project_id>/final-review/", views_ops.final_review, name="final_review"),
     path("staff/projects/<int:project_id>/final-review/consume/", views_ops.final_review_consume, name="final_review_consume"),
 # Removed dashboard_financial_ledger_table
