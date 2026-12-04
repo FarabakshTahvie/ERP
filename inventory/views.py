@@ -11,7 +11,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
 
-from catalog.models import Item, ItemCategory
+from catalog.models import Item, ItemCategory, SERVICE_ONLY_UNITS
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import to_fa_digits, jalali_str
 from utils.jalali_forms import JalaliDateField
@@ -268,7 +268,7 @@ def _stock_tab_url():
 def item_form_choices():
     return {
         "type_choices": Item.ItemType.choices,
-        "unit_choices": Item.Unit.choices,
+        "unit_choices": [c for c in Item.Unit.choices if c[0] not in SERVICE_ONLY_UNITS],
         "categories": ItemCategory.objects.order_by("name"),
     }
 

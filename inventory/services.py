@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import F, Sum, Value, DecimalField, ExpressionWrapper
 from django.db.models.functions import Coalesce
 from django.utils import timezone
-from catalog.models import Item, ItemCategory
+from catalog.models import Item, ItemCategory, SERVICE_ONLY_UNITS
 from core.models import Party
 from .models import StockLot, StockMovement, Purchase, PurchaseLine, Warehouse, PurchaseFile
 
@@ -609,6 +609,8 @@ def create_item(*, name, item_type, unit, category_id=None, new_category_name=""
     name = _clean_item_name(name)
     item_type = _clean_choice(item_type, Item.ItemType, "نوع کالا")
     unit = _clean_choice(unit, Item.Unit, "واحد سنجش")
+    if unit in SERVICE_ONLY_UNITS:
+        raise ValueError("این واحد فقط برای خدمات است؛ برای کالا واحد دیگری انتخاب کنید.")
     reorder_point = parse_nonneg_decimal(reorder_point_raw, label="حداقل موجودی برای هشدار")
     specs = clean_specs(specs_pairs or [])
     _check_duplicate_name(name, exclude_pk=None, confirmed=confirm_duplicate)
@@ -637,6 +639,8 @@ def update_item(item, *, name, item_type=None, unit=None, category_id=None, new_
     else:
         item_type = item.item_type if item_type is None else _clean_choice(item_type, Item.ItemType, "نوع کالا")
         unit = item.unit if unit is None else _clean_choice(unit, Item.Unit, "واحد سنجش")
+        if unit in SERVICE_ONLY_UNITS:
+            raise ValueError("این واحد فقط برای خدمات است؛ برای کالا واحد دیگری انتخاب کنید.")
     reorder_point = parse_nonneg_decimal(reorder_point_raw, label="حداقل موجودی برای هشدار")
     specs = None if specs_pairs is None else clean_specs(specs_pairs)
     if normalize_item_name(name) != normalize_item_name(item.name):

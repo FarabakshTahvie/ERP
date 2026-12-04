@@ -35,6 +35,9 @@ class Item(TimeStampedModel):
         LITER = "liter", "لیتر"
         KILOGRAM = "kg", "کیلوگرم"
         PIECE = "piece", "عدد"
+        LINEAR_METER = "linear_meter", "متر طول"
+        DAY = "day", "روز"
+        ROUTE = "route", "مسیر"
 
     name = models.CharField(max_length=255, verbose_name="نام کالا")
     item_type = models.CharField(max_length=20, choices=ItemType.choices, verbose_name="نوع کالا")
@@ -65,6 +68,9 @@ class Item(TimeStampedModel):
     def current_stock(self):
         from inventory.models import StockLot
         return StockLot.objects.filter(item=self).aggregate(total=models.Sum('qty_remaining'))['total'] or 0
+
+
+SERVICE_ONLY_UNITS = ("linear_meter", "day", "route")   # فقط برای خدمت؛ کالای انباری نمی‌گیرد
 
 
 class Service(TimeStampedModel):
