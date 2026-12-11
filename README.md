@@ -52,7 +52,7 @@ python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 
-cp .env.example .env   # و مقادیر را پر کنید (DB_*, SECRET_KEY, SMS_IR_*, NAJVA_*)
+cp .env.example .env   # و مقادیر را پر کنید (DB_*, SECRET_KEY, SMS_IR_*, NAJVA_*, NESHAN_*)
 
 python manage.py migrate
 python manage.py createsuperuser

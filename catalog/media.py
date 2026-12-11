@@ -1,5 +1,7 @@
 import os
+import re
 import uuid
+from decimal import Decimal
 from io import BytesIO
 
 from PIL import Image, ImageOps
@@ -9,6 +11,7 @@ from django.db import transaction
 
 from core.capabilities import can
 from utils.image_utils import optimize_named
+from utils.utils import to_latin_digits
 from .models import CatalogMedia, Item, Service
 
 MAX_MEDIA = 40
@@ -31,7 +34,7 @@ def media_map(owner):
 
 def _guard(actor):
     if not can(actor, "catalog.edit"):
-        raise ValueError("فقط مدیر می‌تواند محتوای ویترین را تغییر دهد.")
+        raise ValueError("فقط مدیر یا حسابدار می‌تواند محتوای ویترین را تغییر دهد.")
 
 
 def _owner_or_error(kind, obj_id):
@@ -87,15 +90,58 @@ def _delete_files_after_commit(names):
     transaction.on_commit(lambda: [default_storage.delete(n) for n in names])
 
 
+def _parse_price(raw):
+    """خالی یا صفر = بدون قیمت (None). غیر از عدد صحیح تومان = ValueError فارسی."""
+    text = to_latin_digits(raw).strip().replace(",", "").replace("٬", "").replace(" ", "")
+    if not text:
+        return None
+    if not re.fullmatch(r"\d{1,12}", text):
+        raise ValueError("قیمت باید عدد صحیح (به تومان) باشد.")
+    value = Decimal(int(text))
+    return value if value > 0 else None
+
+
+def ensure_cover(owner):
+    """عکس شاخص خالی و عکس در گالری ← اولین عکس گالری کپی مستقل (با بندانگشتی) شاخص می‌شود."""
+    if owner.cover:
+        return False
+    media = owner.media.filter(kind=CatalogMedia.Kind.IMAGE).order_by("pk").first()
+    if media is None:
+        return False
+    try:
+        with media.file.open("rb") as fh:
+            data = fh.read()
+        thumb = _make_thumb(ContentFile(data))
+    except (OSError, ValueError):
+        return False
+    owner.cover.save(f"{uuid.uuid4().hex}.{_ext(media.file.name) or 'webp'}", ContentFile(data), save=False)
+    owner.cover_thumb.save(f"{uuid.uuid4().hex}.webp", thumb, save=False)
+    owner.save(update_fields=["cover", "cover_thumb", "updated_at"])
+    return True
+
+
 @transaction.atomic
-def update_content(*, kind, obj_id, show, description, actor):
+def update_content(*, kind, obj_id, description, actor, show=None, price_raw=None):
+    """show: None = دست نزن، True = منتشر، False = از ویترین بردار.
+    price_raw: None = ارسال نشده (دست نزن)، خالی = پاک کن. هر ذخیره‌ی کالا «بررسی قیمت» حساب می‌شود."""
     _guard(actor)
     owner = _owner_or_error(kind, obj_id)
     text = (description or "").replace("\r\n", "\n").strip()
     if len(text) > MAX_DESCRIPTION:
         raise ValueError("متن بیش از حد طولانی است (حداکثر ۲۰٬۰۰۰ نویسه).")
-    owner.show_to_clients, owner.description = bool(show), text
-    owner.save(update_fields=["show_to_clients", "description", "updated_at"])
+    fields = ["description", "updated_at"]
+    owner.description = text
+    if show is not None:
+        owner.show_to_clients = bool(show)
+        fields.append("show_to_clients")
+    if kind == "item":
+        if price_raw is not None:
+            owner.showcase_price = _parse_price(price_raw)
+            fields.append("showcase_price")
+        owner.price_ref_cost = owner.moving_average_cost
+        fields.append("price_ref_cost")
+    owner.save(update_fields=fields)
+    ensure_cover(owner)
     return owner
 
 
@@ -129,6 +175,7 @@ def remove_cover(*, kind, obj_id, actor):
     owner.cover, owner.cover_thumb = None, None
     owner.save(update_fields=["cover", "cover_thumb", "updated_at"])
     _delete_files_after_commit(old)
+    ensure_cover(owner)
     return owner
 
 
@@ -157,8 +204,11 @@ def add_media(*, kind, obj_id, uploaded, actor):
     else:
         raise ValueError("فقط عکس (JPG، PNG، WEBP، GIF) و ویدیو (MP4، WEBM، MOV) مجاز است.")
     uploaded.name = f"{uuid.uuid4().hex}.{_ext(name)}"
-    return CatalogMedia.objects.create(**{kind: owner}, kind=media_kind, file=uploaded,
-                                       original_name=name, uploaded_by=actor)
+    media = CatalogMedia.objects.create(**{kind: owner}, kind=media_kind, file=uploaded,
+                                        original_name=name, uploaded_by=actor)
+    if media_kind == CatalogMedia.Kind.IMAGE:
+        ensure_cover(owner)
+    return media
 
 
 @transaction.atomic

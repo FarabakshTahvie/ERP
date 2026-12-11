@@ -12,6 +12,13 @@
         <a href="{% nav_url 'inventory:purchase_new' %}" class="btn btn-soft btn-sm">{% icon "receipt" "w-4 h-4" %} ثبت خرید</a>
         {% endif %}
     </div>
+    {% if price_review_count %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm flex-1">میانگین قیمت خرید {{ price_review_count|fa_digits }} محصول منتشرشده تغییر کرده؛ قیمت ویترین را بررسی کنید.</span>
+        <a href="{% url 'catalog:item_list' %}?review=1" class="btn btn-soft btn-sm">مشاهده‌ی محصولات</a>
+    </div>
+    {% endif %}
     {% include "finance/partials/accounting_nav.html" %}
 
     <div class="flex flex-wrap items-center gap-2">

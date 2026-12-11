@@ -6,14 +6,31 @@
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div class="min-w-0">
             <h1 class="fb-page-title">ویرایش محتوای ویترین</h1>
-            <p class="fb-page-sub">{{ obj.name }} — {% if kind == 'service' %}خدمت؛ قیمت خدمت همیشه «توافقی» نشان داده می‌شود.{% else %}کالا؛ قیمت کالا خودکار از بهای خرید و قانون قیمت‌گذاری ساخته می‌شود و اینجا ثبت نمی‌شود.{% endif %}</p>
+            <p class="fb-page-sub">{{ obj.name }} — {% if kind == 'service' %}خدمت؛ قیمت خدمت همیشه «توافقی» نشان داده می‌شود.{% else %}کالا؛ قیمت را خودتان وارد می‌کنید و میانگین خرید فقط برای مقایسه نشان داده می‌شود.{% endif %}</p>
+            <div class="mt-2"><span class="fb-badge {% if obj.show_to_clients %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if obj.show_to_clients %}منتشر شده{% else %}منتشر نشده (مخفی){% endif %}</span></div>
         </div>
         {% if detail_url %}<a href="{{ detail_url }}" class="btn btn-soft btn-sm">{% icon "eye" "w-4 h-4" %} صفحه‌ی مشتری</a>{% endif %}
     </div>
 
     <form method="post" action="{% url 'catalog:manage_save' kind obj.pk %}" data-fb-once class="fb-card fb-pad flex flex-col gap-4">
         {% csrf_token %}
-        <label class="fb-choice justify-start self-start"><input type="checkbox" name="show_to_clients" class="sr-only" {% if obj.show_to_clients %}checked{% endif %}> نمایش به مشتریان</label>
+        {% if kind == 'item' %}
+        {% if review %}
+        <div role="alert" class="alert alert-soft alert-warning">
+            {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+            <span class="text-xs">میانگین قیمت خرید از <span class="font-technical">{{ ref_cost|intcomma_fa }}</span> به <span class="font-technical">{{ obj.moving_average_cost|intcomma_fa }}</span> تومان تغییر کرده؛ قیمت را بررسی و ذخیره کنید.</span>
+        </div>
+        {% endif %}
+        <div class="fb-inset flex items-center justify-between gap-2 text-sm">
+            <span class="fb-muted">میانگین قیمت خرید (فقط برای مقایسه)</span>
+            <span class="font-technical font-semibold">{% if obj.moving_average_cost %}{{ obj.moving_average_cost|intcomma_fa }} تومان{% else %}—{% endif %}</span>
+        </div>
+        <div class="fb-field">
+            <label class="fb-label" for="catalog-price">قیمت نمایشی به مشتری (تومان)</label>
+            <input type="text" id="catalog-price" name="showcase_price" value="{{ price_value }}" data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+            <span class="fb-hint">خالی بماند یعنی «برای قیمت تماس بگیرید» نشان داده می‌شود. موجودی انبار در ویترین اثری ندارد.</span>
+        </div>
+        {% endif %}
         <div class="fb-field">
             <label class="fb-label" for="catalog-description">توضیح کامل (مارک‌داون)</label>
             <textarea id="catalog-description" name="description" rows="14" maxlength="20000" dir="auto" class="textarea w-full leading-7">{{ obj.description }}</textarea>
@@ -23,12 +40,19 @@
             {% icon "info" "w-4 h-4 shrink-0" %}
             <span class="text-xs">متن ذخیره‌نشده‌ی قبلی بازیابی شد. برای ماندن «ذخیره» را بزنید.</span>
         </div>
-        <button type="submit" class="btn btn-primary btn-sm self-start">ذخیره</button>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" name="action" value="save" class="btn btn-soft btn-sm">ذخیره</button>
+            {% if obj.show_to_clients %}
+            <button type="submit" name="action" value="unpublish" class="btn btn-soft btn-error btn-sm">غیرفعال‌سازی</button>
+            {% else %}
+            <button type="submit" name="action" value="publish" class="btn btn-primary btn-sm">ذخیره و انتشار</button>
+            {% endif %}
+        </div>
     </form>
 
     <section class="fb-card fb-pad flex flex-col gap-3">
         <h2 class="fb-section-title">عکس شاخص</h2>
-        <p class="fb-hint">در کارت‌ها و بالای صفحه دیده می‌شود. عکس خودکار بهینه می‌شود و یک نسخه‌ی کوچک هم از آن ساخته می‌شود.</p>
+        <p class="fb-hint">در کارت‌ها و بالای صفحه دیده می‌شود. اگر عکس شاخص نگذارید، اولین عکس گالری خودکار شاخص می‌شود. عکس خودکار بهینه می‌شود و یک نسخه‌ی کوچک هم از آن ساخته می‌شود.</p>
         {% if obj.cover_thumb %}<img src="{{ obj.cover_thumb.url }}" alt="عکس شاخص" class="w-40 rounded-field bg-base-300">{% endif %}
         <div class="flex flex-wrap items-center gap-2">
             <input type="file" accept="image/*" class="file-input file-input-sm w-full sm:w-72" data-cover-input data-url="{{ cover_url }}" aria-label="انتخاب عکس شاخص">

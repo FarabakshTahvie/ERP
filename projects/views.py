@@ -773,6 +773,7 @@ def project_edit(request, project_id):
                     location_lat=request.POST.get("latitude") or None,
                     location_lng=request.POST.get("longitude") or None,
                     location_address=request.POST.get("address_text", ""),
+                    city=(request.POST.get("city") or "").strip()[:100],
                     service_lines=_parse_json_lines_strict(request.POST.get("services_json")),
                     material_lines=_parse_json_lines_strict(request.POST.get("materials_json")),
                     installation_fee_raw=request.POST.get("installation_fee"),
@@ -802,6 +803,7 @@ def project_edit(request, project_id):
         "lat": str(location.latitude) if location and location.latitude is not None else "",
         "lng": str(location.longitude) if location and location.longitude is not None else "",
         "address_text": location.address_text if location else "",
+        "city": location.city if location else "",
     })
 
 
@@ -876,6 +878,7 @@ def new_project_submit(request):
             location_lat=request.POST.get("latitude") or None,
             location_lng=request.POST.get("longitude") or None,
             location_address=request.POST.get("address_text", ""),
+            city=(request.POST.get("city") or "").strip()[:100],
             notes=request.POST.get("notes", ""),
             visit_date=visit_date,
             uploaded_files=request.FILES.getlist("project_files"),

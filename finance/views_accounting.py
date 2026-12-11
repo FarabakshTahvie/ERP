@@ -28,6 +28,7 @@ from utils.tabs import build_tabs_context
 from utils.templatetags.custom_tags import person_name
 
 from . import accounting
+from catalog import showcase as catalog_showcase
 from .services import cancel_invoice, cheque_due_warning, set_invoice_due_date
 
 PROJECT_STATUS_VARIANT = {"completed": "success", "cancelled": "error", "in_progress": "info"}
@@ -63,6 +64,7 @@ def overview(request):
         "review_queue": accounting.final_review_queue(),
         "proforma_queue": accounting.proforma_queue(),
         "suspended_queue": accounting.suspended_proforma_queue(),
+        "price_review_count": catalog_showcase.review_count(),
     })
 
 

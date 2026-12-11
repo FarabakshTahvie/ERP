@@ -138,7 +138,7 @@ NON_PAGE = {
     "projects:install_service_set", "projects:carrier_set", "projects:delivery_done", "projects:delivery_failed",
     "projects:move_stage", "projects:my_task_claim",
     "projects:my_task_complete", "projects:my_task_transfer", "projects:new_project_party_search",
-    "projects:new_project_submit", "projects:portal_project_file", "projects:portal_confirmation_image",
+    "projects:reverse_geocode", "projects:new_project_submit", "projects:portal_project_file", "projects:portal_confirmation_image",
     "projects:stage_file_upload", "protected_media",
     "tasks:attachment_delete", "tasks:attachment_upload", "tasks:check",
     "tasks:done_table", "tasks:my_panel", "tasks:open_table", "tasks:save", "tasks:submit",

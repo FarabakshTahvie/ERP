@@ -370,6 +370,7 @@ if 'test' in sys.argv:
     BROADCAST_DRY_RUN = False
     ZARINPAL_ENABLED = False
     ZARINPAL_MERCHANT_ID = ''
+    NESHAN_SERVICE_KEY = ''
 
 # OTP Configuration
 OTP_LENGTH = env.int('OTP_LENGTH', default=5)
@@ -377,6 +378,7 @@ OTP_EXPIRY_MINUTES = env.int('OTP_EXPIRY_MINUTES', default=2)
 
 
 NESHAN_API_KEY=env('NESHAN_API_KEY', default='')
+NESHAN_SERVICE_KEY = env('NESHAN_SERVICE_KEY', default='').strip()   # کلید وب‌سرویس (آدرس‌یابی)؛ فقط سمت سرور، هرگز به تمپلیت یا JS نمی‌رود
 
 # فایل‌منیجر: فضای ابری آروان. جدا از USE_ARVANCLOUD_MEDIA (آن گزینه رسانه‌ی کل سایت را جابه‌جا می‌کند).
 ARVAN_FILES_ACCESS_KEY = env('ARVANCLOUD_ACCESS_KEY_ID', default='').strip()

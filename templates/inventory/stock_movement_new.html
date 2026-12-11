@@ -56,7 +56,7 @@
 
         <div class="fb-field hidden" id="unit-cost-field">
             <label class="fb-label" for="movement-cost">بهای واحد (تومان)</label>
-            <input type="text" id="movement-cost" name="unit_cost" dir="ltr" inputmode="decimal" autocomplete="off" data-decimal class="input w-full font-technical">
+            <input type="text" id="movement-cost" name="unit_cost" data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
             <span class="fb-hint" id="unit-cost-hint">خالی بماند یعنی میانگین موزون فعلی کالا.</span>
         </div>
 
@@ -106,7 +106,10 @@
         el('movement-cost').required = kind === 'opening';
         el('unit-cost-hint').textContent = kind === 'opening'
             ? 'برای موجودی اولیه بهای واحد را بنویسید.' : 'خالی بماند یعنی میانگین موزون فعلی کالا.';
-        if (needsCost && current) el('movement-cost').placeholder = 'مثلاً ' + current.avg_cost;
+        if (needsCost && current) {
+            var avg = Math.round(parseFloat(current.avg_cost));
+            el('movement-cost').placeholder = isFinite(avg) && avg > 0 ? 'مثلاً ' + avg.toLocaleString('en-US') : '';
+        }
         el('project-field').classList.toggle('hidden', !isConsume);
         el('movement-project').required = isConsume;
         el('movement-submit').textContent = SUBMIT_LABEL[kind];
