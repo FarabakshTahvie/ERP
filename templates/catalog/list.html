@@ -10,6 +10,49 @@
         </div>
         <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-soft btn-sm">{% icon "phone" "w-4 h-4" %} تماس با دفتر</a>
     </div>
+
+    {% if review_count and not filters.review %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm flex-1">میانگین خرید {{ review_count|fa_digits }} محصول منتشرشده تغییر کرده؛ این محصولات اول فهرست‌اند.</span>
+        <a href="?review=1" class="btn btn-soft btn-sm">فقط همین‌ها</a>
+    </div>
+    {% endif %}
+
+    <form method="get" role="search" class="fb-card fb-pad flex flex-col gap-3">
+        <div class="relative">
+            <input type="text" name="q" value="{{ filters.q }}" placeholder="جستجو در نام{% if kind == 'item' %} یا دسته‌بندی{% endif %}..." autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="جستجو" class="input input-sm w-full pl-11">
+            <button type="submit" aria-label="جستجو" class="btn btn-ghost btn-xs btn-square absolute left-1.5 top-1/2 -translate-y-1/2 text-base-content/50">{% icon "search" "w-4 h-4" %}</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {% if kind == 'item' %}
+            <select name="cat" aria-label="دسته‌بندی" class="select select-sm w-full">
+                <option value="">همه‌ی دسته‌ها</option>
+                {% for c in categories %}<option value="{{ c.id }}" {% if filters.cat == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+            </select>
+            <select name="price" aria-label="قیمت" class="select select-sm w-full">
+                <option value="">قیمت: همه</option>
+                <option value="set" {% if filters.price == 'set' %}selected{% endif %}>با قیمت</option>
+                <option value="none" {% if filters.price == 'none' %}selected{% endif %}>بدون قیمت</option>
+            </select>
+            {% endif %}
+            {% if can_edit %}
+            <select name="vis" aria-label="وضعیت انتشار" class="select select-sm w-full">
+                <option value="">انتشار: همه</option>
+                <option value="pub" {% if filters.vis == 'pub' %}selected{% endif %}>منتشرشده</option>
+                <option value="hidden" {% if filters.vis == 'hidden' %}selected{% endif %}>مخفی</option>
+            </select>
+            {% if kind == 'item' %}
+            <label class="fb-choice"><input type="checkbox" name="review" value="1" class="sr-only" {% if filters.review %}checked{% endif %}> نیازمند بررسی قیمت</label>
+            {% endif %}
+            {% endif %}
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="submit" class="btn btn-primary btn-sm">اعمال</button>
+            {% if filters.active %}<a href="{{ request.path }}" class="btn btn-ghost btn-sm">پاک‌کردن فیلترها</a>{% endif %}
+        </div>
+    </form>
+
     <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {% include "catalog/partials/grid_page.html" %}
     </div>

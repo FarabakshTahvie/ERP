@@ -176,7 +176,7 @@ def _sync_project_lines(model, fk_name, project, lines):
 
 @transaction.atomic
 def update_project_from_technician_edit(*, project, actor, location_lat=None, location_lng=None,
-                                         location_address="", service_lines=None, material_lines=None,
+                                         location_address="", city=None, service_lines=None, material_lines=None,
                                          installation_fee_raw=None, shipping_fee_raw=None, extra_fee_raw=None,
                                          contract_date=NOT_SENT, notes=None):
     """
@@ -222,15 +222,21 @@ def update_project_from_technician_edit(*, project, actor, location_lat=None, lo
     if lat is None or lng is None:
         lat = lng = None
     address = (location_address or "").strip()
+    city_val = None if city is None else (city or "").strip()[:100]
     old_location = project.location
     if lat is None and not address:
         new_location = None
     elif old_location and not _location_is_shared(old_location, project):
         old_location.latitude, old_location.longitude, old_location.address_text = lat, lng, address
+        if city_val:
+            old_location.city = city_val
         old_location.save()
         new_location = old_location
     else:
-        new_location = Location.objects.create(latitude=lat, longitude=lng, address_text=address)
+        kwargs = {"latitude": lat, "longitude": lng, "address_text": address}
+        if city_val:
+            kwargs["city"] = city_val
+        new_location = Location.objects.create(**kwargs)
     project.location = new_location
     
     fees_changed = False
@@ -1008,7 +1014,7 @@ def _normalized_party_data(data):
 @transaction.atomic
 def create_project_from_technician_intake(*, created_by, party_id=None, party_data=None,
                                            owner_party_id=None, owner_party_data=None,
-                                           location_lat=None, location_lng=None, location_address="",
+                                           location_lat=None, location_lng=None, location_address="", city=None,
                                            service_lines=None, material_lines=None,
                                            installation_fee_raw="", shipping_fee_raw="", extra_fee_raw="",
                                            contract_date=None, notes="", send_sms=False, visit_date=None, visit_at=None,
@@ -1051,12 +1057,16 @@ def create_project_from_technician_intake(*, created_by, party_id=None, party_da
     location = None
     has_coords = bool(location_lat and location_lng)
     address = (location_address or "").strip()
+    city_val = None if city is None else (city or "").strip()[:100]
     if has_coords or address:
-        location = Location.objects.create(
-            latitude=location_lat if has_coords else None,
-            longitude=location_lng if has_coords else None,
-            address_text=address,
-        )
+        kwargs = {
+            "latitude": location_lat if has_coords else None,
+            "longitude": location_lng if has_coords else None,
+            "address_text": address,
+        }
+        if city_val:
+            kwargs["city"] = city_val
+        location = Location.objects.create(**kwargs)
 
     from .models import WorkflowTemplate
     template = WorkflowTemplate.objects.filter(is_default=True).first()

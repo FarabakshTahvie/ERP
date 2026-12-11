@@ -4,6 +4,7 @@ from django.shortcuts import render
 from django.urls import reverse
 
 from . import showcase
+from .models import ItemCategory
 
 LIST_TEXT = {
     "service": ("خدمات ما", "خدماتی که انجام می‌دهیم. برای سفارش و قیمت با دفتر تماس بگیرید."),
@@ -16,19 +17,31 @@ def _page_number(request):
     return min(int(raw), 1000) if raw.isdigit() and int(raw) >= 1 else 1
 
 
+def _scope_filters(request, kind):
+    scope = showcase.scope_for(request.user)
+    return scope, showcase.parse_filters(kind, request.GET, scope)
+
+
 def _list(request, kind):
-    cards, more = showcase.list_page(kind, showcase.scope_for(request.user), 1)
+    scope, f = _scope_filters(request, kind)
+    cards, more = showcase.list_page(kind, scope, 1, f)
     title, sub = LIST_TEXT[kind]
+    editor = scope == "all"
     return render(request, "catalog/list.html", {
         "title": title, "sub": sub, "cards": cards, "more": more, "page": 1, "next_page": 2,
-        "more_url": reverse(f"catalog:{kind}_list_more")})
+        "more_url": reverse(f"catalog:{kind}_list_more"), "qs": showcase.filters_qs(f),
+        "kind": kind, "filters": f, "can_edit": editor,
+        "categories": ItemCategory.objects.order_by("name") if kind == "item" else [],
+        "review_count": showcase.review_count() if (editor and kind == "item") else 0})
 
 
 def _more(request, kind):
     page = _page_number(request)
-    cards, more = showcase.list_page(kind, showcase.scope_for(request.user), page)
+    scope, f = _scope_filters(request, kind)
+    cards, more = showcase.list_page(kind, scope, page, f)
     return render(request, "catalog/partials/grid_page.html", {
-        "cards": cards, "more": more, "page": page, "next_page": page + 1, "more_url": request.path})
+        "cards": cards, "more": more, "page": page, "next_page": page + 1,
+        "more_url": request.path, "qs": showcase.filters_qs(f)})
 
 
 def _detail(request, kind, pk):

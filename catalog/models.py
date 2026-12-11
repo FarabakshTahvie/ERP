@@ -56,6 +56,9 @@ class Item(TimeStampedModel):
     description = models.TextField(blank=True, verbose_name="توضیح کامل (مارک‌داون)")
     cover = models.ImageField(upload_to="catalog/covers/", null=True, blank=True, verbose_name="عکس شاخص")
     cover_thumb = models.ImageField(upload_to="catalog/thumbs/", null=True, blank=True, verbose_name="عکس شاخص کوچک‌شده")
+    showcase_price = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="قیمت نمایشی ویترین (تومان)")
+    price_ref_cost = models.DecimalField(max_digits=18, decimal_places=2, null=True, blank=True, editable=False,
+                                         verbose_name="میانگین قیمت خرید در آخرین بررسی قیمت")
 
     class Meta:
         verbose_name = "کالا (متریال/قطعه)"

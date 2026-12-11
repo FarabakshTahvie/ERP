@@ -7,7 +7,8 @@ from .models import CatalogMedia, Item, ItemCategory, MarginRule, Service
 # ذخیره‌ای که فقط فیلد بیرون از این مجموعه را عوض کند (مثل updated_at) کش را باطل نمی‌کند.
 # moving_average_cost داخل مجموعه است چون قیمت کالا در ویترین از آن ساخته می‌شود؛ MarginRule هم همین‌طور.
 CATALOG_FIELDS = {"name", "description", "cover", "cover_thumb", "show_to_clients", "is_active", "unit",
-                  "category", "item_type", "specs", "parent", "code", "moving_average_cost"}
+                  "category", "item_type", "specs", "parent", "code", "moving_average_cost",
+                  "showcase_price", "price_ref_cost"}
 
 
 def _touch(sender, update_fields=None, **kwargs):

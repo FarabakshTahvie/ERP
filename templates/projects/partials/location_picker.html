@@ -17,9 +17,17 @@
     <p class="fb-error hidden" data-loc-error></p>
     <input type="hidden" name="latitude" id="id_latitude" value="{{ lat|default:'' }}">
     <input type="hidden" name="longitude" id="id_longitude" value="{{ lng|default:'' }}">
+    <input type="hidden" name="city" id="id_city" value="{{ city|default:'' }}">
     <div class="fb-field">
         <label class="fb-label" for="address-text">آدرس</label>
-        <textarea id="address-text" name="address_text" placeholder="آدرس دقیق" class="textarea w-full" rows="2">{{ address_text|default:'' }}</textarea>
+        <textarea id="address-text" name="address_text" placeholder="آدرس دقیق" class="textarea w-full" rows="2" data-reverse-url="{% url 'projects:reverse_geocode' %}">{{ address_text|default:'' }}</textarea>
+        <span class="fb-hint hidden" data-address-note></span>
+        <div class="hidden" data-address-suggest>
+            <div class="fb-inset flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span>آدرس پیشنهادی نقشه: <span data-address-suggest-text></span></span>
+                <button type="button" class="btn btn-soft btn-xs" data-address-suggest-use>جایگزینی</button>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -52,6 +60,7 @@
             latEl.value = lat.toFixed(6);
             lngEl.value = lng.toFixed(6);
             if (out) out.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
+            document.dispatchEvent(new CustomEvent('fb:point-set', { detail: { lat: lat, lng: lng } }));
         }
         map.on('click', function (e) { place(e.lngLat.lat, e.lngLat.lng); });
         window.fbLocationMap = {

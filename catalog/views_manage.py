@@ -8,6 +8,7 @@ from core.capabilities import cap_required
 from utils.markdown_lite import render_markdown
 from utils.navigation import with_next
 from . import media as catalog_media
+from . import showcase
 from .models import CatalogMedia
 
 
@@ -38,6 +39,9 @@ def manage(request, kind, obj_id):
         "upload_url": reverse("catalog:media_upload", args=[kind, obj.pk]),
         "cover_url": reverse("catalog:manage_cover", args=[kind, obj.pk]),
         "detail_url": with_next(request, reverse(f"catalog:{kind}_detail", args=[obj.pk])),
+        "price_value": str(int(obj.showcase_price)) if kind == "item" and obj.showcase_price else "",
+        "review": kind == "item" and showcase.needs_review(obj),
+        "ref_cost": getattr(obj, "price_ref_cost", None),
     })
 
 
@@ -45,13 +49,17 @@ def manage(request, kind, obj_id):
 @require_POST
 def manage_save(request, kind, obj_id):
     _owner(kind, obj_id)
+    action = request.POST.get("action")
+    show = {"publish": True, "unpublish": False}.get(action)
     try:
-        catalog_media.update_content(kind=kind, obj_id=obj_id, show=request.POST.get("show_to_clients") == "on",
-                                     description=request.POST.get("description", ""), actor=request.user)
+        catalog_media.update_content(
+            kind=kind, obj_id=obj_id, show=show, description=request.POST.get("description", ""),
+            price_raw=request.POST.get("showcase_price"), actor=request.user)
     except ValueError as e:
         messages.error(request, str(e))
     else:
-        messages.success(request, "ذخیره شد.")
+        messages.success(request, {"publish": "ذخیره و منتشر شد.",
+                                   "unpublish": "ذخیره شد و از ویترین برداشته شد."}.get(action, "ذخیره شد."))
     return redirect("catalog:manage", kind, obj_id)
 
 

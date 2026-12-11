@@ -29,6 +29,7 @@
       var out = document.querySelector('[data-loc-readout]');
       if (out) out.textContent = lat.toFixed(6) + ', ' + lng.toFixed(6);
       if (window.fbLocationMap) window.fbLocationMap.set(lat, lng);
+      document.dispatchEvent(new CustomEvent('fb:point-set', { detail: { lat: lat, lng: lng } }));
     }, function (err) {
       btn.disabled = false;
       say(messageFor(err));

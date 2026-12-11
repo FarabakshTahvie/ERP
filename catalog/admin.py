@@ -16,7 +16,7 @@ class ItemAdmin(JalaliAdminMixin, ModelAdmin):
     list_filter = ('item_type', 'unit', 'category', 'show_to_clients', 'is_active')
     search_fields = ('name',)
     readonly_fields = ('moving_average_cost',)
-    fields = ('name', 'item_type', 'category', 'unit', 'specs', 'reorder_point', 'responsible_user', 'show_to_clients', 'description', 'moving_average_cost', 'is_active')
+    fields = ('name', 'item_type', 'category', 'unit', 'specs', 'reorder_point', 'responsible_user', 'show_to_clients', 'description', 'showcase_price', 'moving_average_cost', 'is_active')
 
 
 class ServiceBOMInline(JalaliAdminMixin, TabularInline):

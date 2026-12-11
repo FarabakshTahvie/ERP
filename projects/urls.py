@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_ops, views_confirm, views_proforma
+from . import views, views_ops, views_confirm, views_proforma, views_location
 
 app_name = "projects"
 
@@ -37,6 +37,7 @@ urlpatterns = [
     path("my-tasks/<int:stage_id>/transfer/", views.my_task_transfer, name="my_task_transfer"),
     path("new-project/", views.new_project_form, name="new_project_form"),
     path("new-project/party-search/", views.new_project_party_search, name="new_project_party_search"),
+    path("new-project/reverse-geocode/", views_location.reverse_geocode, name="reverse_geocode"),
     path("new-project/submit/", views.new_project_submit, name="new_project_submit"),
     path("dashboard/my-tasks-table/", views.dashboard_my_tasks_table, name="dashboard_my_tasks_table"),
     path("dashboard/claimable-table/", views.dashboard_claimable_table, name="dashboard_claimable_table"),
