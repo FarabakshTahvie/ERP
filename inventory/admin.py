@@ -62,7 +62,10 @@ class StockMovementAdmin(JalaliAdminMixin, ModelAdmin):
     list_display = ('id', 'item', 'lot', 'movement_type', 'qty', 'unit_cost', 'jalali_created_at')
     list_filter = ('movement_type', 'created_at')
     exclude = ('created_at', 'updated_at')
-    readonly_fields = [f.name for f in StockMovement._meta.fields if f.name not in ('created_at', 'updated_at')] + ['jalali_created_at', 'jalali_updated_at']
+    readonly_fields = [
+        f.name for f in StockMovement._meta.fields
+        if f.name not in ('created_at', 'updated_at', 'notes')
+    ] + ['jalali_created_at', 'jalali_updated_at']
 
     jalali_created_at = jalali_column('created_at', 'تاریخ ثبت')
     jalali_updated_at = jalali_column('updated_at', 'تاریخ ویرایش')

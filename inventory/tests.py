@@ -212,6 +212,50 @@ class ManualStockChangeTests(TestCase):
         self.assertIn("کافی نیست", str(ctx.exception))
 
 
+class StockMovementAdminTests(TestCase):
+    def setUp(self):
+        self.warehouse = Warehouse.objects.create(name="انبار مرکزی", is_default=True)
+        self.cat = ItemCategory.objects.create(name="دسته تست ادمین")
+        self.item = Item.objects.create(
+            name="کالای تست ادمین",
+            item_type=Item.ItemType.MATERIAL,
+            category=self.cat,
+            unit=Item.Unit.PIECE,
+        )
+        receive_stock(
+            item=self.item,
+            warehouse=self.warehouse,
+            qty=3,
+            unit_cost=1000,
+            received_at=timezone.now(),
+            notes="یادداشت اولیه",
+        )
+        self.movement = StockMovement.objects.get(item=self.item)
+        self.admin_user = User.objects.create_superuser(
+            username="admin_sm",
+            phone_number="09370000001",
+            password="Test@1234",
+        )
+        self.client = Client()
+        self.client.force_login(self.admin_user)
+
+    def test_only_notes_is_editable_in_admin(self):
+        from django.contrib import admin
+        from inventory.admin import StockMovementAdmin
+
+        model_admin = admin.site._registry[StockMovement]
+        self.assertIsInstance(model_admin, StockMovementAdmin)
+        self.assertNotIn("notes", model_admin.readonly_fields)
+        for field_name in ("item", "lot", "movement_type", "direction", "qty", "unit_cost"):
+            self.assertIn(field_name, model_admin.readonly_fields)
+
+        url = reverse("admin:inventory_stockmovement_change", args=[self.movement.pk])
+        resp = self.client.post(url, {"notes": "توضیح اصلاح‌شده"})
+        self.assertEqual(resp.status_code, 302)
+        self.movement.refresh_from_db()
+        self.assertEqual(self.movement.notes, "توضیح اصلاح‌شده")
+
+
 
 
 
