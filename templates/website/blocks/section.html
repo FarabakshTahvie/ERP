@@ -1,0 +1,21 @@
+<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div class="fb-card fb-pad grid grid-cols-1 {% if block.image %}lg:grid-cols-2{% endif %} gap-6 items-center">
+        <div class="flex flex-col gap-3 {% if block.side == 'start' and block.image %}lg:order-2{% endif %}">
+            {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
+            {% if block.body_html %}<div class="text-sm leading-relaxed fb-muted">{{ block.body_html|safe }}</div>{% endif %}
+        </div>
+        {% if block.image %}
+        <div class="overflow-hidden rounded-field bg-base-200 {% if block.side == 'start' %}lg:order-1{% endif %}">
+            <img src="{{ block.image.src }}"
+                 srcset="{{ block.image.srcset }}"
+                 sizes="{{ block.image.sizes }}"
+                 width="{{ block.image.w }}"
+                 height="{{ block.image.h }}"
+                 alt="{{ block.image.alt }}"
+                 loading="lazy"
+                 decoding="async"
+                 class="w-full h-auto block object-cover">
+        </div>
+        {% endif %}
+    </div>
+</section>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
+{% block title %}{{ rel.title }} | فرابخش تهویه{% endblock %}
+{% block meta_description %}{{ rel.subtitle|default:rel.title }}{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <h1 class="fb-page-title">{{ rel.title }}</h1>
+            {% if rel.subtitle %}<p class="fb-page-sub">{{ rel.subtitle }}</p>{% endif %}
+        </div>
+        <a href="{% url 'website:resume_pdf' %}?theme={{ theme }}&download=1" class="btn btn-primary btn-sm shrink-0">
+            {% icon "file-down" "w-4 h-4" %}
+            دانلود PDF{% if pdf_mb %} ({{ pdf_mb|fa_digits }} مگابایت){% endif %}
+        </a>
+    </div>
+
+    {% if theme_list|length > 1 %}
+    <div class="flex items-center gap-2 flex-wrap" role="navigation" aria-label="انتخاب قالب رزومه">
+        {% for item in theme_list %}
+        <a href="?theme={{ item.id }}" class="btn btn-sm {% if item.active %}btn-primary{% else %}btn-soft{% endif %}">{{ item.name }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="flex flex-col gap-4">
+        {% for page in pages %}
+        <figure class="fb-card overflow-hidden">
+            <img src="{{ page.url }}"
+                 width="{{ page.w }}"
+                 height="{{ page.h }}"
+                 alt="{{ rel.title }} - صفحه‌ی {{ forloop.counter|fa_digits }}"
+                 class="w-full h-auto block"
+                 {% if forloop.first %}fetchpriority="high" loading="eager"{% else %}loading="lazy" decoding="async"{% endif %}>
+        </figure>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

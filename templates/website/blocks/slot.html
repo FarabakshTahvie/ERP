@@ -1,0 +1,87 @@
+{% load custom_tags jalali_tags %}
+<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-4">
+    {% if block.name == "services" %}
+        <div class="flex items-center justify-between gap-2">
+            <h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading|default:"خدمات ما" }}</h2>
+            <a href="{{ block.data.all_url }}" class="btn btn-ghost btn-sm">نمایش همه خدمات</a>
+        </div>
+        {% if block.data.cards %}
+        <div class="relative" data-site-slider>
+            <div class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" data-slider-track role="list">
+                {% for c in block.data.cards %}
+                <div role="listitem" class="snap-start shrink-0 w-48 sm:w-56">{% include "catalog/partials/card.html" %}</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="fb-card"><div class="fb-empty">به‌زودی خدمات ما در این بخش نمایش داده می‌شود.</div></div>
+        {% endif %}
+    {% elif block.name == "products" %}
+        <div class="flex items-center justify-between gap-2">
+            <h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading|default:"محصولات ما" }}</h2>
+            <a href="{{ block.data.all_url }}" class="btn btn-ghost btn-sm">نمایش همه محصولات</a>
+        </div>
+        {% if block.data.cards %}
+        <div class="relative" data-site-slider>
+            <div class="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2" data-slider-track role="list">
+                {% for c in block.data.cards %}
+                <div role="listitem" class="snap-start shrink-0 w-48 sm:w-56">{% include "catalog/partials/card.html" %}</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% else %}
+        <div class="fb-card"><div class="fb-empty">به‌زودی محصولات ما در این بخش نمایش داده می‌شود.</div></div>
+        {% endif %}
+    {% elif block.name == "articles" %}
+        <div class="flex items-center justify-between gap-2">
+            <h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading|default:"مقاله‌ها" }}</h2>
+            <a href="{{ block.data.all_url }}" class="btn btn-ghost btn-sm">مشاهده همه مقاله‌ها</a>
+        </div>
+        {% if block.data.articles %}
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {% for a in block.data.articles %}
+            <a href="{% url 'website:article_detail' a.slug %}" class="fb-card overflow-hidden flex flex-col hover:bg-base-200/60">
+                <div class="aspect-16/9 w-full bg-base-300 flex items-center justify-center overflow-hidden">
+                    {% if a.cover_url %}
+                    <img src="{{ a.cover_url }}" alt="{{ a.cover_alt }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                    {% else %}
+                    {% icon "file-text" "w-8 h-8 opacity-35" %}
+                    {% endif %}
+                </div>
+                <div class="p-4 flex flex-col gap-1.5 flex-1">
+                    <h3 class="text-sm font-bold line-clamp-2">{{ a.title }}</h3>
+                    {% if a.excerpt %}<p class="text-xs fb-muted line-clamp-2">{{ a.excerpt }}</p>{% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="fb-card"><div class="fb-empty">هنوز مقاله‌ای منتشر نشده است.</div></div>
+        {% endif %}
+    {% elif block.name == "contact" %}
+        <h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading|default:"تماس با ما" }}</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <a href="tel:{{ block.data.contact.office_phone.tel }}" class="fb-card fb-pad flex items-center gap-3 hover:bg-base-200/60">
+                {% icon "phone" "w-5 h-5 text-primary shrink-0" %}
+                <div>
+                    <div class="text-xs fb-muted">تلفن دفتر</div>
+                    <div class="text-sm font-bold font-technical" dir="ltr">{{ block.data.contact.office_phone.display }}</div>
+                </div>
+            </a>
+            <a href="tel:{{ block.data.contact.mobile.tel }}" class="fb-card fb-pad flex items-center gap-3 hover:bg-base-200/60">
+                {% icon "phone" "w-5 h-5 text-primary shrink-0" %}
+                <div>
+                    <div class="text-xs fb-muted">همراه</div>
+                    <div class="text-sm font-bold font-technical" dir="ltr">{{ block.data.contact.mobile.display }}</div>
+                </div>
+            </a>
+            <div class="fb-card fb-pad flex items-center gap-3">
+                {% icon "clock" "w-5 h-5 text-primary shrink-0" %}
+                <div>
+                    <div class="text-xs fb-muted">ساعت کاری</div>
+                    <div class="text-sm font-bold">{{ block.data.contact.hours }}</div>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+</section>

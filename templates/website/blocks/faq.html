@@ -1,0 +1,14 @@
+<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-4">
+    {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
+    <div class="flex flex-col gap-2">
+        {% for it in block.items %}
+        <details class="fb-card fb-pad group">
+            <summary class="text-sm font-bold cursor-pointer list-none flex items-center justify-between gap-2">
+                <span>{{ it.q }}</span>
+                <span class="text-xs fb-muted">+</span>
+            </summary>
+            <div class="text-sm fb-muted leading-relaxed mt-3 pt-3 border-t border-base-300">{{ it.a_html|safe }}</div>
+        </details>
+        {% endfor %}
+    </div>
+</section>

@@ -1,0 +1,17 @@
+{% load custom_tags %}
+<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-4">
+    {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        {% for it in block.items %}
+        <div class="fb-card fb-pad flex flex-col gap-2">
+            {% if it.icon %}
+            <div class="w-9 h-9 rounded-field bg-primary/10 text-primary flex items-center justify-center">
+                {% icon it.icon "w-5 h-5" %}
+            </div>
+            {% endif %}
+            <h3 class="text-sm font-bold">{{ it.title }}</h3>
+            {% if it.text %}<p class="text-xs fb-muted leading-relaxed">{{ it.text }}</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>

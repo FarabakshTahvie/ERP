@@ -153,6 +153,11 @@ NON_PAGE = {
     "catalog:service_list_more", "catalog:item_list_more",
     "locations:create", "locations:update", "locations:delete", "locations:public", "locations:public_image",
     "filemanager:upload", "filemanager:visibility", "filemanager:delete", "filemanager:open",
+    "website:api_ping", "website:api_media_missing", "website:api_media_put", "website:api_overview",
+    "website:api_resume", "website:api_landing", "website:api_landing_preview",
+    "website:api_articles", "website:api_articles_unpublish",
+    "website:resume", "website:resume_pdf", "website:articles", "website:article_detail",
+    "website:landing_preview",
 }
 
 

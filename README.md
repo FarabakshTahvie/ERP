@@ -87,11 +87,23 @@ python manage.py seed_demo_data
 | `messenger` | پیام‌رسان کارکنان: گروه «فرابخش گروه» و چت خصوصی با مدیر/حسابدار؛ پوش با Celery |
 | `locations` | موقعیت‌های دلخواه مدیر و حسابدار با لینک نشان و صفحه‌ی عمومی (جدا از موقعیت پروژه‌ها) |
 | `filemanager` | فایل‌منیجر مدیر و حسابدار: آپلود تا ۲۴ مگابایت روی ابر آروان، لینک کوتاه عمومی یا خصوصی |
+| `website` | وب‌سایت عمومی (لندینگ، رزومه، مقاله‌ها) و API همگام‌سازی محتوا با پروژه‌ی AI |
 
 ترتیب وابستگی اپ‌ها (برای جلوگیری از import چرخه‌ای):
 ```
-core → accounts → catalog → inventory → projects → finance → notifications → utils → dashboard → people → tasks → messenger → locations → filemanager
+core → accounts → catalog → inventory → projects → finance → notifications → utils → dashboard → people → tasks → messenger → locations → filemanager → website
 ```
+
+### همگام‌سازی با تولید محتوا (AI)
+- **قرارداد API:** `docs/CONTENT_SYNC_API.md` (مسیر پایه `/api/content/` با `Authorization: Bearer <CONTENT_SYNC_TOKEN>`).
+- **متغیرهای `.env`:** `CONTENT_SYNC_TOKEN` (خالی = API غیرفعال)، `AI_API_BASE_URL`، `AI_TRANSCRIBE_TOKEN` (خالی = رونویسی صوت خاموش)، `USE_X_ACCEL=True` (روی سرور پشت nginx).
+- **سرویس worker صف `ai`:** `deploy/farabakhsh-celery-ai.service` (به‌صورت خودکار در `deploy/update.sh` نصب و راه‌اندازی می‌شود).
+- **تنظیمات دستی nginx:** بلوک‌های `/pub/`، `/_pubfile/` و `/api/content/` در `deploy/nginx.conf` باید دستی روی سرور اعمال و `nginx -t && systemctl reload nginx` اجرا شود.
+- **دستورهای مدیریتی:**
+  ```bash
+  python manage.py transcribe_pending_voices --limit 50   # رونویسی صداهای قدیمی
+  python manage.py prune_public_media --days 14 --dry-run # بررسی رسانه‌های عمومی بی‌ارجاع
+  ```
 
 ### فایل‌منیجر
 

@@ -1,0 +1,30 @@
+<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="bg-base-100 border-b border-base-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-8 items-center">
+        <div class="flex flex-col gap-4">
+            <h1 id="{{ block.dom_id }}-h" class="text-2xl sm:text-4xl font-extrabold leading-tight text-base-content">{{ block.title }}</h1>
+            {% if block.subtitle_html %}
+            <div class="text-sm sm:text-base fb-muted leading-relaxed">{{ block.subtitle_html|safe }}</div>
+            {% endif %}
+            {% if block.ctas %}
+            <div class="flex flex-wrap gap-2 pt-2">
+                {% for c in block.ctas %}
+                <a href="{{ c.href }}" class="btn {% if forloop.first %}btn-primary{% else %}btn-soft{% endif %}">{{ c.label }}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% if block.image %}
+        <div class="overflow-hidden rounded-box bg-base-200 border border-base-300">
+            <img src="{{ block.image.src }}"
+                 srcset="{{ block.image.srcset }}"
+                 sizes="{{ block.image.sizes }}"
+                 width="{{ block.image.w }}"
+                 height="{{ block.image.h }}"
+                 alt="{{ block.image.alt }}"
+                 fetchpriority="high"
+                 loading="eager"
+                 class="w-full h-auto block object-cover">
+        </div>
+        {% endif %}
+    </div>
+</section>

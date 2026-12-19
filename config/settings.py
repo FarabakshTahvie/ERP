@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     'messenger',
     'locations',
     'filemanager',
+    'website',
 ]
 
 MIDDLEWARE = [

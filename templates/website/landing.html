@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
+{% block title %}{{ seo.title }}{% endblock %}
+{% block meta_description %}{{ seo.description }}{% endblock %}
+{% block extra_head %}
+{% if is_preview %}
+<meta name="robots" content="noindex, nofollow">
+{% else %}
+<link rel="canonical" href="{{ seo.canonical }}">
+{% endif %}
+{% if seo.keywords %}<meta name="keywords" content="{{ seo.keywords }}">{% endif %}
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ seo.title }}">
+<meta property="og:description" content="{{ seo.description }}">
+<meta property="og:url" content="{{ seo.canonical }}">
+<meta property="og:image" content="{{ seo.og_image }}">
+<meta property="og:locale" content="fa_IR">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{{ json_ld|safe }}</script>
+{% endblock %}
+{% block content %}
+{% if is_preview %}
+<div class="bg-warning text-warning-content text-xs font-semibold text-center py-2 px-4">
+    پیش‌نمایش منتشرنشده — این صفحه فقط با لینک موقت قابل مشاهده است و در جست‌وجو ثبت نمی‌شود.
+</div>
+{% endif %}
+<div class="flex flex-col">
+    {% for b in blocks %}
+        {% include b.template with block=b %}
+    {% endfor %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/site_slider.js' %}" defer></script>
+{% endblock %}

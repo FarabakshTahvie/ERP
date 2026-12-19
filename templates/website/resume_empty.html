@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
+{% block title %}رزومه | فرابخش تهویه{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--sm">
+    <div class="fb-card fb-pad text-center flex flex-col items-center gap-3">
+        {% icon "file-text" "w-10 h-10 opacity-40" %}
+        <h1 class="fb-page-title">رزومه هنوز منتشر نشده است</h1>
+        <p class="fb-page-sub">به‌محض انتشار نسخه‌ی جدید، از همین صفحه در دسترس خواهد بود.</p>
+        <a href="{% url 'home' %}" class="btn btn-primary btn-sm mt-2">بازگشت به صفحه اصلی</a>
+    </div>
+</div>
+{% endblock %}

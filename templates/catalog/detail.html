@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load custom_tags %}
+{% block header %}{% if request.user.is_authenticated %}{{ block.super }}{% else %}{% include "website/partials/public_header.html" %}{% endif %}{% endblock %}
 {% block title %}{{ obj.name }} | فرابخش تهویه{% endblock %}
 {% block content %}
 <div class="fb-page">

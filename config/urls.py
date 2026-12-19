@@ -4,6 +4,7 @@ URL configuration for FaraBakhsh project.
 from django.contrib import admin
 from django.urls import path, re_path, include
 from django.conf import settings
+from django.conf.urls.static import static
 from utils.views import home_view, manifest_view, najva_service_worker
 from utils.media_views import protected_media
 
@@ -24,6 +25,10 @@ urlpatterns = [
     path('', include('catalog.urls', namespace='catalog')),
     path('', include('locations.urls', namespace='locations')),
     path('', include('filemanager.urls', namespace='filemanager')),
+    path('', include('website.urls', namespace='website')),
     re_path(r'^media/(?P<path>.+)$', protected_media, name='protected_media'),
     path('', home_view, name='home'),
 ]
+
+if settings.DEBUG:
+    urlpatterns += static(settings.PUBLIC_MEDIA_URL, document_root=settings.PUBLIC_MEDIA_ROOT)

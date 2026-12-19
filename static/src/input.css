@@ -23,6 +23,7 @@
 @source "../js/catalog_manage.js";
 @source "../js/saved_locations.js";
 @source "../js/file_manager.js";
+@source "../js/site_slider.js";
 @plugin "daisyui" {
   themes: farabakhsh --default, farabakhsh-dark --prefersdark;
 }
@@ -305,6 +306,46 @@
   .fb-bankcard::before { width: 10rem; height: 10rem; top: -3.5rem; inset-inline-end: -3rem; }
   .fb-bankcard::after { width: 7rem; height: 7rem; bottom: -3rem; inset-inline-start: -2rem; }
   .fb-bankcard > * { position: relative; }
+
+  /* --- مقاله‌ی عمومی --- */
+  .fb-article { font-size: .95rem; line-height: 1.9; color: var(--color-base-content); }
+  .fb-article > * + * { margin-top: .95rem; }
+  .fb-article h2 { font-size: 1.25rem; font-weight: 700; margin-top: 1.6rem; }
+  .fb-article h3 { font-size: 1.075rem; font-weight: 700; margin-top: 1.35rem; }
+  .fb-article h4 { font-size: .975rem; font-weight: 600; margin-top: 1.15rem; }
+  .fb-article ul { list-style: disc; padding-inline-start: 1.5rem; }
+  .fb-article ol { list-style: decimal; padding-inline-start: 1.5rem; }
+  .fb-article li + li { margin-top: .35rem; }
+  .fb-article a { color: var(--color-primary); text-decoration: underline; }
+  .fb-article blockquote {
+    border-inline-start: 3px solid var(--color-primary);
+    padding: .5rem 1rem;
+    background: var(--color-base-200);
+    color: color-mix(in oklab, var(--color-base-content) 82%, transparent);
+  }
+  .fb-article code {
+    font-size: .85em;
+    padding: .1rem .35rem;
+    background: var(--color-base-200);
+    border: 1px solid var(--fb-line);
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+  .fb-article pre {
+    overflow-x: auto;
+    padding: .9rem 1rem;
+    background: var(--color-base-200);
+    border: 1px solid var(--fb-line);
+    direction: ltr;
+    text-align: left;
+  }
+  .fb-article pre code { border: 0; padding: 0; background: transparent; }
+  .fb-article figure { margin-block: 1.25rem; }
+  .fb-article img, .fb-article video { max-width: 100%; height: auto; display: block; margin-inline: auto; }
+  .fb-article figcaption { font-size: .8rem; margin-top: .4rem; text-align: center; color: color-mix(in oklab, var(--color-base-content) 60%, transparent); }
+  .fb-article table { width: 100%; border-collapse: collapse; display: block; overflow-x: auto; }
+  .fb-article th, .fb-article td { border: 1px solid var(--fb-line); padding: .5rem .75rem; text-align: start; font-size: .875rem; }
+  .fb-article th { background: var(--color-base-200); font-weight: 700; }
 }
 
 /* ------------------------------------------------------------

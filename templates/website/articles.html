@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load custom_tags jalali_tags %}
+{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
+{% block title %}مقاله‌ها | فرابخش تهویه{% endblock %}
+{% block meta_description %}مقاله‌های آموزشی و تخصصی فرابخش تهویه در زمینه‌ی تهویه مطبوع و کانال‌کشی.{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div>
+        <h1 class="fb-page-title">مقاله‌ها</h1>
+        <p class="fb-page-sub">نکته‌های فنی، راهنمای اجرا و تازه‌ترین نوشته‌های فرابخش تهویه.</p>
+    </div>
+
+    {% if page_obj.object_list %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {% for a in page_obj.object_list %}
+        <a href="{% url 'website:article_detail' a.slug %}" class="fb-card overflow-hidden flex flex-col hover:bg-base-200/60">
+            <div class="aspect-16/9 w-full bg-base-300 flex items-center justify-center overflow-hidden">
+                {% if a.cover %}
+                <img src="{{ a.cover.url }}" alt="{{ a.cover_alt|default:a.title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
+                {% else %}
+                {% icon "file-text" "w-8 h-8 opacity-35" %}
+                {% endif %}
+            </div>
+            <div class="p-4 flex flex-col gap-2 flex-1">
+                <h2 class="text-sm font-bold leading-snug line-clamp-2">{{ a.title }}</h2>
+                {% if a.excerpt %}<p class="text-xs fb-muted line-clamp-3 leading-relaxed">{{ a.excerpt }}</p>{% endif %}
+                <div class="mt-auto pt-2 flex items-center justify-between text-xs fb-muted">
+                    <span>{% if a.published_at %}{{ a.published_at|to_jalali }}{% endif %}</span>
+                    <span>{{ a.reading_minutes|fa_digits }} دقیقه مطالعه</span>
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="flex items-center justify-center gap-2">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-soft btn-sm">قبلی</a>
+        {% endif %}
+        <span class="text-xs fb-muted">صفحه {{ page_obj.number|fa_digits }} از {{ page_obj.paginator.num_pages|fa_digits }}</span>
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}" class="btn btn-soft btn-sm">بعدی</a>
+        {% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="fb-card"><div class="fb-empty">هنوز مقاله‌ای منتشر نشده است.</div></div>
+    {% endif %}
+</div>
+{% endblock %}

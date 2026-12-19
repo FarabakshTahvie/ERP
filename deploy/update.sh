@@ -51,16 +51,17 @@ systemctl restart farabakhsh
 
 echo "=== Installing and restarting Celery services ==="
 install -m 644 "$APP_DIR/deploy/farabakhsh-celery.service" /etc/systemd/system/farabakhsh-celery.service
+install -m 644 "$APP_DIR/deploy/farabakhsh-celery-ai.service" /etc/systemd/system/farabakhsh-celery-ai.service
 install -m 644 "$APP_DIR/deploy/farabakhsh-celerybeat.service" /etc/systemd/system/farabakhsh-celerybeat.service
 install -m 644 "$APP_DIR/deploy/farabakhsh-backup.service" /etc/systemd/system/farabakhsh-backup.service
 install -m 644 "$APP_DIR/deploy/farabakhsh-backup.timer" /etc/systemd/system/farabakhsh-backup.timer
 systemctl daemon-reload
-systemctl enable farabakhsh-celery farabakhsh-celerybeat >/dev/null 2>&1
-systemctl restart farabakhsh-celery farabakhsh-celerybeat
+systemctl enable farabakhsh-celery farabakhsh-celery-ai farabakhsh-celerybeat >/dev/null 2>&1
+systemctl restart farabakhsh-celery farabakhsh-celery-ai farabakhsh-celerybeat
 
 CELERY_OK=0
 for i in {1..10}; do
-    if systemctl is-active --quiet farabakhsh-celery && systemctl is-active --quiet farabakhsh-celerybeat \
+    if systemctl is-active --quiet farabakhsh-celery && systemctl is-active --quiet farabakhsh-celery-ai && systemctl is-active --quiet farabakhsh-celerybeat \
        && sudo -u www-data "$VENV_DIR/bin/celery" -A config inspect ping --timeout 5 >/dev/null 2>&1; then
         CELERY_OK=1
         break
@@ -70,7 +71,7 @@ for i in {1..10}; do
 done
 if [ "$CELERY_OK" -ne 1 ]; then
     echo "ERROR: Celery worker/beat is not healthy (the website itself is up)."
-    systemctl --no-pager status farabakhsh-celery farabakhsh-celerybeat | tail -n 40 || true
+    systemctl --no-pager status farabakhsh-celery farabakhsh-celery-ai farabakhsh-celerybeat | tail -n 40 || true
     exit 1
 fi
 

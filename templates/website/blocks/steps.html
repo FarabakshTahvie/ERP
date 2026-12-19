@@ -1,0 +1,15 @@
+{% load custom_tags %}
+<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-4">
+    {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
+    <ol class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {% for it in block.items %}
+        <li class="fb-card fb-pad flex items-start gap-3">
+            <span class="w-8 h-8 rounded-full bg-primary text-primary-content text-sm font-bold flex items-center justify-center shrink-0">{{ forloop.counter|fa_digits }}</span>
+            <div class="min-w-0">
+                <h3 class="text-sm font-bold">{{ it.title }}</h3>
+                {% if it.text %}<p class="text-xs fb-muted mt-1 leading-relaxed">{{ it.text }}</p>{% endif %}
+            </div>
+        </li>
+        {% endfor %}
+    </ol>
+</section>

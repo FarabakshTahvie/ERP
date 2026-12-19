@@ -1,4 +1,3 @@
-from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import render
 from django.urls import reverse
@@ -56,31 +55,25 @@ def _detail(request, kind, pk):
         "can_edit": scope == "all"})
 
 
-@login_required
 def service_list(request):
     return _list(request, "service")
 
 
-@login_required
 def item_list(request):
     return _list(request, "item")
 
 
-@login_required
 def service_list_more(request):
     return _more(request, "service")
 
 
-@login_required
 def item_list_more(request):
     return _more(request, "item")
 
 
-@login_required
 def service_detail(request, pk):
     return _detail(request, "service", pk)
 
 
-@login_required
 def item_detail(request, pk):
     return _detail(request, "item", pk)

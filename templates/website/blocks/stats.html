@@ -1,0 +1,10 @@
+<section id="{{ block.dom_id }}" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="grid grid-cols-2 sm:grid-cols-{{ block.items|length }} gap-3">
+        {% for it in block.items %}
+        <div class="fb-card fb-pad text-center">
+            <div class="text-2xl sm:text-3xl font-extrabold text-primary">{{ it.value }}</div>
+            <div class="text-xs fb-muted mt-1">{{ it.label }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</section>

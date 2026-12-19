@@ -19,10 +19,11 @@ from notifications.models import Notification
 
 def home_view(request):
     """
-    داشبورد اصلی پرتال کاربران فرابخش.
+    داشبورد اصلی پرتال کاربران فرابخش (و لندینگ عمومی برای بازدیدکننده‌ی بدون ورود).
     """
-    if not request.user.is_authenticated:
-        return redirect("accounts:login")
+    if not request.user.is_authenticated or request.GET.get("landing") == "1":
+        from website.views_public import landing
+        return landing(request)
 
     from core.capabilities import can
     if can(request.user, "dashboard.manager"):
