@@ -316,6 +316,11 @@ class StageEvent(models.Model):
     voice = models.FileField(upload_to=stage_voice_path, blank=True, verbose_name="پیام صوتی")
     voice_duration = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="مدت پیام صوتی (ثانیه)")
     voice_peaks = models.CharField(max_length=256, blank=True, verbose_name="شکل موج")
+    transcript_status = models.CharField(max_length=10, blank=True, default="", verbose_name="وضعیت رونویسی")   # "" | pending | done | failed
+    transcript_text = models.TextField(blank=True, verbose_name="متن رونویسی")
+    transcript_error = models.CharField(max_length=200, blank=True, verbose_name="خطای رونویسی")
+    transcript_requested_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان درخواست رونویسی")
+    transcript_done_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان تکمیل رونویسی")
 
     class Meta:
         verbose_name = "رویداد مرحله"

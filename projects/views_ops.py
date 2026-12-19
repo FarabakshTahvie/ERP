@@ -216,3 +216,33 @@ def delivery_done(request, stage_id):
 def delivery_failed(request, stage_id):
     return _delivery(request, stage_id, False)
 
+
+@login_required
+def voice_transcript(request, event_id):
+    from .models import StageEvent
+    ev = get_object_or_404(StageEvent.objects.select_related("stage__project"), pk=event_id)
+    if not ops.can_view_project_internals(request.user, ev.stage.project):
+        raise Http404
+    return render(request, "projects/partials/voice_ai.html", {"ev": ev})
+
+
+@login_required
+@require_POST
+def voice_transcript_retry(request, event_id):
+    from core.capabilities import can
+    from .celery_tasks import transcribe_stage_voice
+    from .models import StageEvent
+    if not can(request.user, "accounting.access"):
+        raise Http404
+    ev = get_object_or_404(StageEvent.objects.select_related("stage__project"), pk=event_id)
+    if not ev.voice:
+        raise Http404
+    StageEvent.objects.filter(pk=ev.pk).update(
+        transcript_status="pending",
+        transcript_error="",
+        transcript_requested_at=timezone.now(),
+    )
+    ev.refresh_from_db()
+    transaction.on_commit(lambda: transcribe_stage_voice.delay(ev.pk))
+    return render(request, "projects/partials/voice_ai.html", {"ev": ev})
+

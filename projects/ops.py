@@ -29,6 +29,20 @@ def can_view_final_review(user, project):
     return can(user, "final_review.view")
 
 
+def can_view_project_internals(user, project):
+    if not user.is_authenticated:
+        return False
+    return bool(
+        can(user, "final_review.view")
+        or user.is_superuser
+        or project.created_by_id == user.id
+        or project.assigned_technicians.filter(pk=user.id).exists()
+        or project.participants.filter(user=user).exists()
+        or project.stages.filter(assigned_to=user).exists()
+        or project.stages.filter(candidate_users=user).exists()
+    )
+
+
 def review_open(project):
     st = project.stages.filter(kind=StageKind.FINAL_REVIEW).first()
     return st is None or st.status != ProjectStage.Status.DONE

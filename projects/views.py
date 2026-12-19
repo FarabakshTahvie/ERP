@@ -368,14 +368,9 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
     دکمه‌های اکشن (برداشتن/تکمیل/انتقال) بسته به اینکه کاربر برای کدام مرحله مسئول یا
     کاندیدا است، نمایش داده می‌شوند.
     """
+    from . import ops, shipping_slip, usage
     user = request.user
-    is_project_level_viewer = (
-        user.is_superuser or user.role == User.Role.ADMIN
-        or project.created_by_id == user.id
-        or project.assigned_technicians.filter(pk=user.id).exists()
-        or project.participants.filter(user=user).exists()
-        or user_is_accountant(user)
-    )
+    is_project_level_viewer = ops.can_view_project_internals(user, project)
 
     stages = list(
         project.stages.select_related("assigned_to", "step_template")
@@ -383,8 +378,6 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
                           Prefetch("files", queryset=ProjectFile.objects.select_related("uploaded_by").order_by("created_at", "pk"), to_attr="file_list"))
         .order_by("order")
     )
-
-    from . import ops, shipping_slip, usage
     my_stage_ids = set()
     can_claim_any = can(user, "stages.assign")
     invoice_exists = getattr(project, "invoice", None) is not None

@@ -1,0 +1,16 @@
+{% load custom_tags %}
+<div id="vt-{{ ev.pk }}" class="mt-1"
+     {% if ev.transcript_status == 'pending' %}hx-get="{% url 'projects:voice_transcript' ev.pk %}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+  {% if ev.transcript_status == 'done' %}
+  <details>
+    <summary class="btn btn-soft btn-xs">{% icon "sparkles" "w-4 h-4" %} AI</summary>
+    <div class="fb-inset mt-1 text-xs leading-relaxed whitespace-pre-line" dir="auto">{{ ev.transcript_text }}</div>
+    <p class="fb-hint mt-1">این متن را هوش مصنوعی از روی صدا نوشته و ممکن است اشتباه داشته باشد.</p>
+  </details>
+  {% elif ev.transcript_status == 'pending' %}
+  <span class="fb-badge fb-badge-info"><span class="loading loading-spinner loading-xs"></span> در حال تبدیل به متن</span>
+  {% elif ev.transcript_status == 'failed' %}
+  <span class="fb-badge fb-badge-error">تبدیل به متن ناموفق بود</span>
+  {% if caps.accounting_access %}<button type="button" class="btn btn-ghost btn-xs" hx-post="{% url 'projects:voice_transcript_retry' ev.pk %}" hx-target="#vt-{{ ev.pk }}" hx-swap="outerHTML">تلاش دوباره</button>{% endif %}
+  {% endif %}
+</div>

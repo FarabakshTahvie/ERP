@@ -153,11 +153,14 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BROKER_CONNECTION_TIMEOUT = 3
 # اگر ردیس پایین باشد .delay نباید درخواست وب را چند ثانیه معطل کند
 CELERY_TASK_PUBLISH_RETRY_POLICY = {"max_retries": 1, "interval_start": 0, "interval_step": 0.2, "interval_max": 0.5}
+# Celery: صف جدا برای رونویسی صوت تا پیامک OTP را عقب نیندازد
+CELERY_TASK_ROUTES = {'projects.transcribe_stage_voice': {'queue': 'ai'}}
 CELERY_BEAT_SCHEDULE = {
     "process-broadcasts": {"task": "notifications.process_broadcasts", "schedule": 60.0},   # شبکه‌ی ایمنی
     "messenger-cleanup": {"task": "messenger.cleanup_old", "schedule": crontab(hour=3, minute=30)},
     "notify-expired-proformas": {"task": "finance.notify_expired_proformas", "schedule": crontab(hour=9, minute=0)},
     "notify-cheques-due": {"task": "finance.notify_cheques_due", "schedule": crontab(hour=9, minute=5)},
+    "sweep-pending-transcripts": {"task": "projects.sweep_pending_transcripts", "schedule": 600.0},
 }
 
 if 'test' in sys.argv:
@@ -358,6 +361,14 @@ ZARINPAL_SANDBOX = env.bool('ZARINPAL_SANDBOX', default=False)   # فقط با D
 SITE_BASE_URL = env('SITE_BASE_URL', default='https://farabakhshtahvieh.com')
 SMS_IR_SANDBOX_API_KEY = env('SMS_IR_SANDBOX_API_KEY', default='')  # فقط برای تست‌ها
 
+# همگام‌سازی محتوا با پروژه‌ی تولید محتوا (AI)
+CONTENT_SYNC_TOKEN = env('CONTENT_SYNC_TOKEN', default='').strip()        # خالی = API وجود ندارد
+AI_API_BASE_URL = env('AI_API_BASE_URL', default='').strip().rstrip('/')
+AI_TRANSCRIBE_TOKEN = env('AI_TRANSCRIBE_TOKEN', default='').strip()      # خالی = رونویسی خاموش
+PUBLIC_MEDIA_ROOT = BASE_DIR / 'media' / 'public'   # فقط دیسک محلی، نه Storage پیش‌فرض (آروان)
+PUBLIC_MEDIA_URL = '/pub/'
+USE_X_ACCEL = env.bool('USE_X_ACCEL', default=not DEBUG)
+
 # در اجرای تست‌ها هیچ کلید واقعی پیامک/پوش نباید فعال باشد (حتی اگر در .env لوکال باشد).
 # SMS_IR_SANDBOX_API_KEY عمداً دست‌نخورده می‌ماند: فقط برای تست sandbox است و پیامک واقعی نمی‌فرستد.
 if 'test' in sys.argv:
@@ -371,6 +382,9 @@ if 'test' in sys.argv:
     ZARINPAL_ENABLED = False
     ZARINPAL_MERCHANT_ID = ''
     NESHAN_SERVICE_KEY = ''
+    CONTENT_SYNC_TOKEN = ''
+    AI_API_BASE_URL = ''
+    AI_TRANSCRIBE_TOKEN = ''
 
 # OTP Configuration
 OTP_LENGTH = env.int('OTP_LENGTH', default=5)
