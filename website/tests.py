@@ -201,7 +201,7 @@ class WebsiteSyncTests(TestCase):
         self.assertEqual(resp_304.status_code, 304)
 
         # PDF inline & X-Accel-Redirect
-        pdf_resp = self.client.get("/resume.pdf?theme=swiss-minimal&download=1")
+        pdf_resp = self.client.get("/resume.pdf?theme=minimal-thermal&download=1")
         self.assertEqual(pdf_resp.status_code, 200)
         self.assertIn("attachment", pdf_resp["Content-Disposition"])
         with override_settings(USE_X_ACCEL=True):

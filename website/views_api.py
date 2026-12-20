@@ -48,10 +48,10 @@ IMAGE_FORMATS = {
 }
 THEME_KEYS = {
     "architectural-navy",
-    "editorial-slate",
-    "industrial-charcoal",
+    "editorial-serif",
+    "executive-band",
+    "minimal-thermal",
     "modern-split",
-    "swiss-minimal",
 }
 EXT_RE = re.compile(r"^[a-z0-9]{3,4}$")
 
