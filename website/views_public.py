@@ -1,17 +1,27 @@
 import json
+from xml.sax.saxutils import escape
 
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.views.decorators.http import condition, require_GET
 
+from catalog.models import Item, Service
 from . import cache as website_cache
 from . import landing as landing_mod
 from .models import Article, LandingRelease, PublicMedia, ResumeRelease
+
+# بخش‌های داخلی سامانه؛ همه پشت ورود هستند و این فهرست فقط جلوی خزیدن بیهوده را می‌گیرد (امنیت نیست).
+ROBOTS_DISALLOW = (
+    "/admin/", "/accounts/", "/manager/", "/people/", "/tasks/", "/messenger/", "/utils/",
+    "/staff/", "/portal/", "/accounting/", "/notifications/", "/broadcast/",
+    "/api/", "/media/", "/s/", "/f/", "/landing-preview/",
+)
 
 
 def current_release():
@@ -93,7 +103,15 @@ def article_list(request):
     qs = Article.objects.filter(is_published=True).select_related("cover").order_by("-published_at", "-pk")
     paginator = Paginator(qs, 12)
     page_obj = paginator.get_page(request.GET.get("page"))
-    return render(request, "website/articles.html", {"page_obj": page_obj})
+    site_base = settings.SITE_BASE_URL.rstrip("/")
+    canonical = site_base + reverse("website:articles")
+    if page_obj.number > 1:
+        canonical += f"?page={page_obj.number}"
+    return render(request, "website/articles.html", {
+        "page_obj": page_obj,
+        "canonical": canonical,
+        "og_image": site_base + static("icons/icon-512.png"),
+    })
 
 
 @require_GET
@@ -163,3 +181,66 @@ def landing_preview(request, token):
     if rel is None or (rel.expires_at and rel.expires_at < now):
         raise Http404
     return _render_landing(request, rel.doc, preview=True)
+
+
+@require_GET
+def robots_txt(request):
+    base = settings.SITE_BASE_URL.rstrip("/")
+    lines = ["User-agent: *", *(f"Disallow: {path}" for path in ROBOTS_DISALLOW), "", f"Sitemap: {base}/sitemap.xml", ""]
+    resp = HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+    patch_cache_control(resp, public=True, max_age=3600)
+    return resp
+
+
+def _w3c(value):
+    return timezone.localtime(value).isoformat(timespec="seconds")
+
+
+def _build_sitemap() -> str:
+    base = settings.SITE_BASE_URL.rstrip("/")
+    live = LandingRelease.objects.filter(kind=LandingRelease.Kind.LIVE, is_current=True).first()
+    articles = list(
+        Article.objects.filter(is_published=True).only("slug", "updated_at").order_by("-published_at", "-pk")
+    )
+    resume = current_release()
+
+    rows = [
+        (reverse("home"), live.created_at if live else None),
+        (reverse("website:articles"), max((a.updated_at for a in articles), default=None)),
+    ]
+    if resume:
+        rows.append((reverse("website:resume"), resume.published_at))
+    rows.append((reverse("catalog:service_list"), None))
+    rows.append((reverse("catalog:item_list"), None))
+    services = (
+        Service.objects.filter(is_active=True, show_to_clients=True)
+        .exclude(children__isnull=False)
+        .only("pk", "updated_at")
+        .order_by("pk")
+    )
+    items = (
+        Item.objects.filter(is_active=True, show_to_clients=True)
+        .only("pk", "updated_at")
+        .order_by("pk")
+    )
+    rows += [(reverse("catalog:service_detail", args=[s.pk]), s.updated_at) for s in services]
+    rows += [(reverse("catalog:item_detail", args=[i.pk]), i.updated_at) for i in items]
+    rows += [(reverse("website:article_detail", args=[a.slug]), a.updated_at) for a in articles]
+
+    out = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for path, modified in rows:
+        out.append("  <url>")
+        out.append(f"    <loc>{escape(base + path)}</loc>")
+        if modified:
+            out.append(f"    <lastmod>{_w3c(modified)}</lastmod>")
+        out.append("  </url>")
+    out.append("</urlset>")
+    return "\n".join(out) + "\n"
+
+
+@require_GET
+def sitemap_xml(request):
+    body = website_cache.remember("sitemap", _build_sitemap)
+    resp = HttpResponse(body, content_type="application/xml; charset=utf-8")
+    patch_cache_control(resp, public=True, max_age=600)
+    return resp

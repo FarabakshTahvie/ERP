@@ -1,20 +1,31 @@
-<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <div class="fb-card fb-pad grid grid-cols-1 {% if block.image %}lg:grid-cols-2{% endif %} gap-6 items-center">
-        <div class="flex flex-col gap-3 {% if block.side == 'start' and block.image %}lg:order-2{% endif %}">
-            {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
-            {% if block.body_html %}<div class="text-sm leading-relaxed fb-muted">{{ block.body_html|safe }}</div>{% endif %}
-        </div>
+<section id="{{ block.dom_id }}" {% if block.heading %}aria-labelledby="{{ block.dom_id }}-h" {% endif %}class="fb-site-section{% if band %} fb-site-section--band{% endif %}">
+    <div class="fb-site-wrap">
         {% if block.image %}
-        <div class="overflow-hidden rounded-field bg-base-200 {% if block.side == 'start' %}lg:order-1{% endif %}">
-            <img src="{{ block.image.src }}"
-                 srcset="{{ block.image.srcset }}"
-                 sizes="{{ block.image.sizes }}"
-                 width="{{ block.image.w }}"
-                 height="{{ block.image.h }}"
-                 alt="{{ block.image.alt }}"
-                 loading="lazy"
-                 decoding="async"
-                 class="w-full h-auto block object-cover">
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-14 items-center">
+            <div class="lg:col-span-7 flex flex-col gap-4{% if block.side == 'start' %} lg:order-2{% endif %}">
+                {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="fb-site-h2">{{ block.heading }}</h2>{% endif %}
+                {% if block.body_html %}<div class="fb-site-prose text-base leading-8">{{ block.body_html|safe }}</div>{% endif %}
+            </div>
+            <div class="lg:col-span-5 overflow-hidden rounded-box border border-base-300 bg-base-300{% if block.side == 'start' %} lg:order-1{% endif %}">
+                <img src="{{ block.image.src }}"
+                     srcset="{{ block.image.srcset }}"
+                     sizes="{{ block.image.sizes }}"
+                     width="{{ block.image.w }}"
+                     height="{{ block.image.h }}"
+                     alt="{{ block.image.alt }}"
+                     loading="lazy"
+                     decoding="async"
+                     class="w-full h-auto block object-cover">
+            </div>
+        </div>
+        {% else %}
+        <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-14">
+            {% if block.heading %}
+            <div class="lg:col-span-4"><h2 id="{{ block.dom_id }}-h" class="fb-site-h2">{{ block.heading }}</h2></div>
+            {% endif %}
+            {% if block.body_html %}
+            <div class="fb-site-prose text-base leading-8 {% if block.heading %}lg:col-span-8{% else %}lg:col-span-12 max-w-3xl{% endif %}">{{ block.body_html|safe }}</div>
+            {% endif %}
         </div>
         {% endif %}
     </div>

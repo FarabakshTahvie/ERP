@@ -1,6 +1,5 @@
-{% extends "base.html" %}
+{% extends "website/public_base.html" %}
 {% load custom_tags jalali_tags %}
-{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
 {% block title %}{{ article.title }} | فرابخش تهویه{% endblock %}
 {% block meta_description %}{{ article.excerpt }}{% endblock %}
 {% block extra_head %}
@@ -15,47 +14,58 @@
 <script type="application/ld+json">{{ json_ld|safe }}</script>
 {% endblock %}
 {% block content %}
-<div class="fb-page">
-    <article class="fb-card fb-pad flex flex-col gap-4">
-        <header class="flex flex-col gap-2">
-            <h1 class="text-xl sm:text-2xl font-bold leading-snug">{{ article.title }}</h1>
-            <div class="flex items-center gap-3 flex-wrap text-xs fb-muted">
+<article>
+    <header class="fb-site-hero">
+        <div class="fb-site-wrap fb-site-wrap--read py-10 sm:py-14 flex flex-col gap-5">
+            <nav class="breadcrumbs text-xs" aria-label="مسیر صفحه">
+                <ul>
+                    <li><a href="{% url 'home' %}">صفحه اصلی</a></li>
+                    <li><a href="{% url 'website:articles' %}">مقاله‌ها</a></li>
+                    <li><span class="truncate max-w-48 sm:max-w-md">{{ article.title }}</span></li>
+                </ul>
+            </nav>
+            <h1 class="fb-site-h1">{{ article.title }}</h1>
+            <div class="flex items-center gap-4 flex-wrap text-xs fb-muted">
                 {% if article.published_at %}<span>{{ article.published_at|to_jalali }}</span>{% endif %}
-                <span>{{ article.reading_minutes|fa_digits }} دقیقه مطالعه</span>
+                <span class="inline-flex items-center gap-1">{% icon "clock" "w-3.5 h-3.5" %} {{ article.reading_minutes|fa_digits }} دقیقه مطالعه</span>
             </div>
-        </header>
+        </div>
+    </header>
 
+    <div class="fb-site-wrap fb-site-wrap--read py-8 sm:py-12 flex flex-col gap-10">
         {% if article.cover %}
-        <figure class="overflow-hidden rounded-field bg-base-300">
-            <img src="{{ article.cover.url }}" alt="{{ article.cover_alt|default:article.title }}" class="w-full h-auto block" fetchpriority="high">
+        <figure class="overflow-hidden rounded-box border border-base-300 bg-base-300">
+            <img src="{{ article.cover.url }}" alt="{{ article.cover_alt|default:article.title }}"{% if article.cover.width and article.cover.height %} width="{{ article.cover.width }}" height="{{ article.cover.height }}"{% endif %} class="w-full h-auto block" fetchpriority="high">
         </figure>
         {% endif %}
 
-        <div class="fb-article" dir="auto">
+        <div class="fb-site-measure w-full fb-article" dir="auto">
             {{ article.body_html|safe }}
         </div>
-    </article>
 
-    {% if related %}
-    <section class="flex flex-col gap-3">
-        <h2 class="fb-section-title">مقاله‌های دیگر</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {% for r in related %}
-            <a href="{% url 'website:article_detail' r.slug %}" class="fb-card overflow-hidden flex flex-col hover:bg-base-200/60">
-                <div class="aspect-16/9 w-full bg-base-300 flex items-center justify-center overflow-hidden">
-                    {% if r.cover %}
-                    <img src="{{ r.cover.url }}" alt="{{ r.cover_alt|default:r.title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
-                    {% else %}
-                    {% icon "file-text" "w-6 h-6 opacity-35" %}
-                    {% endif %}
-                </div>
-                <div class="p-3">
-                    <h3 class="text-xs font-semibold line-clamp-2">{{ r.title }}</h3>
-                </div>
+        <aside class="fb-site-measure w-full fb-card fb-pad flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex flex-col gap-1">
+                <h2 class="text-base font-bold">درباره‌ی پروژه‌ی خود سوالی دارید؟</h2>
+                <p class="text-sm fb-muted">با دفتر فرابخش تهویه تماس بگیرید. ساعت کاری: {{ CONTACT.hours|fa_digits }}</p>
+            </div>
+            <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-primary shrink-0">
+                {% icon "phone" "w-4 h-4" %}
+                <span dir="ltr" class="font-technical">{{ CONTACT.office_phone.display|fa_digits }}</span>
             </a>
+        </aside>
+    </div>
+</article>
+
+{% if related %}
+<section class="fb-site-section fb-site-section--band">
+    <div class="fb-site-wrap flex flex-col gap-6">
+        <h2 class="fb-site-h2">مقاله‌های دیگر</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {% for r in related %}
+            {% include "website/partials/article_card.html" with variant="compact" level="3" slug=r.slug title=r.title cover=r.cover.url alt=r.cover_alt %}
             {% endfor %}
         </div>
-    </section>
-    {% endif %}
-</div>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

@@ -23,6 +23,8 @@ urlpatterns = [
         views_api.articles_unpublish,
         name="api_articles_unpublish",
     ),
+    path("robots.txt", views_public.robots_txt, name="robots"),
+    path("sitemap.xml", views_public.sitemap_xml, name="sitemap"),
     # صفحه‌های عمومی
     re_path(r"^resume/?$", views_public.resume_page, name="resume"),
     re_path(r"^resume\.pdf$", views_public.resume_pdf, name="resume_pdf"),

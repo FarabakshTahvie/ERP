@@ -1,0 +1,22 @@
+{% load custom_tags jalali_tags %}
+<a href="{% url 'website:article_detail' slug %}" class="fb-card fb-site-card group flex h-full overflow-hidden {% if variant == 'featured' %}flex-col lg:flex-row{% else %}flex-col{% endif %}">
+    <div class="aspect-16/9 w-full shrink-0 flex items-center justify-center overflow-hidden bg-base-300 {% if variant == 'featured' %}lg:w-3/5 lg:aspect-auto lg:min-h-72{% endif %}">
+        {% if cover %}
+        <img src="{{ cover }}" alt="{{ alt|default:title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
+        {% else %}
+        {% icon "file-text" "w-8 h-8 opacity-35" %}
+        {% endif %}
+    </div>
+    <div class="flex flex-1 flex-col gap-2 {% if variant == 'featured' %}p-5 lg:p-8 lg:justify-center lg:gap-3{% elif variant == 'compact' %}p-4{% else %}p-4 sm:p-5{% endif %}">
+        <h{{ level|default:"3" }} class="font-bold leading-snug transition-colors group-hover:text-primary {% if variant == 'featured' %}text-xl lg:text-2xl{% elif variant == 'compact' %}text-sm line-clamp-2{% else %}text-base line-clamp-2{% endif %}">{{ title }}</h{{ level|default:"3" }}>
+        {% if excerpt and variant != 'compact' %}
+        <p class="text-sm fb-muted leading-7 {% if variant == 'featured' %}line-clamp-4{% else %}line-clamp-3{% endif %}">{{ excerpt }}</p>
+        {% endif %}
+        {% if variant != 'compact' %}
+        <div class="mt-auto pt-3 flex items-center justify-between gap-2 text-xs fb-muted">
+            <span>{% if published %}{{ published|to_jalali }}{% endif %}</span>
+            <span class="inline-flex items-center gap-1">{% icon "clock" "w-3.5 h-3.5" %} {{ minutes|fa_digits }} دقیقه</span>
+        </div>
+        {% endif %}
+    </div>
+</a>

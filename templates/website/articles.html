@@ -1,48 +1,62 @@
-{% extends "base.html" %}
+{% extends "website/public_base.html" %}
 {% load custom_tags jalali_tags %}
-{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
 {% block title %}مقاله‌ها | فرابخش تهویه{% endblock %}
 {% block meta_description %}مقاله‌های آموزشی و تخصصی فرابخش تهویه در زمینه‌ی تهویه مطبوع و کانال‌کشی.{% endblock %}
+{% block extra_head %}
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="مقاله‌ها | فرابخش تهویه">
+<meta property="og:description" content="مقاله‌های آموزشی و تخصصی فرابخش تهویه در زمینه‌ی تهویه مطبوع و کانال‌کشی.">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ og_image }}">
+<meta property="og:locale" content="fa_IR">
+{% endblock %}
 {% block content %}
-<div class="fb-page fb-page--lg">
-    <div>
-        <h1 class="fb-page-title">مقاله‌ها</h1>
-        <p class="fb-page-sub">نکته‌های فنی، راهنمای اجرا و تازه‌ترین نوشته‌های فرابخش تهویه.</p>
+<header class="fb-site-hero">
+    <div class="fb-site-wrap py-10 sm:py-14 flex flex-col gap-4">
+        <nav class="breadcrumbs text-xs" aria-label="مسیر صفحه">
+            <ul>
+                <li><a href="{% url 'home' %}">صفحه اصلی</a></li>
+                <li>مقاله‌ها</li>
+            </ul>
+        </nav>
+        <h1 class="fb-site-h1">مقاله‌ها</h1>
+        <p class="fb-site-lead max-w-2xl">نکته‌های فنی، راهنمای اجرا و تازه‌ترین نوشته‌های فرابخش تهویه.</p>
     </div>
+</header>
 
+<div class="fb-site-wrap py-10 sm:py-14 flex flex-col gap-10">
     {% if page_obj.object_list %}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {% for a in page_obj.object_list %}
-        <a href="{% url 'website:article_detail' a.slug %}" class="fb-card overflow-hidden flex flex-col hover:bg-base-200/60">
-            <div class="aspect-16/9 w-full bg-base-300 flex items-center justify-center overflow-hidden">
-                {% if a.cover %}
-                <img src="{{ a.cover.url }}" alt="{{ a.cover_alt|default:a.title }}" loading="lazy" decoding="async" class="w-full h-full object-cover">
-                {% else %}
-                {% icon "file-text" "w-8 h-8 opacity-35" %}
-                {% endif %}
-            </div>
-            <div class="p-4 flex flex-col gap-2 flex-1">
-                <h2 class="text-sm font-bold leading-snug line-clamp-2">{{ a.title }}</h2>
-                {% if a.excerpt %}<p class="text-xs fb-muted line-clamp-3 leading-relaxed">{{ a.excerpt }}</p>{% endif %}
-                <div class="mt-auto pt-2 flex items-center justify-between text-xs fb-muted">
-                    <span>{% if a.published_at %}{{ a.published_at|to_jalali }}{% endif %}</span>
-                    <span>{{ a.reading_minutes|fa_digits }} دقیقه مطالعه</span>
-                </div>
-            </div>
-        </a>
+        {% if forloop.first and page_obj.number == 1 %}
+        <div class="sm:col-span-2 lg:col-span-3">
+            {% include "website/partials/article_card.html" with variant="featured" level="2" slug=a.slug title=a.title excerpt=a.excerpt cover=a.cover.url alt=a.cover_alt minutes=a.reading_minutes published=a.published_at %}
+        </div>
+        {% else %}
+        <div>
+            {% include "website/partials/article_card.html" with variant="default" level="2" slug=a.slug title=a.title excerpt=a.excerpt cover=a.cover.url alt=a.cover_alt minutes=a.reading_minutes published=a.published_at %}
+        </div>
+        {% endif %}
         {% endfor %}
     </div>
 
     {% if page_obj.paginator.num_pages > 1 %}
-    <div class="flex items-center justify-center gap-2">
-        {% if page_obj.has_previous %}
-        <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-soft btn-sm">قبلی</a>
-        {% endif %}
-        <span class="text-xs fb-muted">صفحه {{ page_obj.number|fa_digits }} از {{ page_obj.paginator.num_pages|fa_digits }}</span>
-        {% if page_obj.has_next %}
-        <a href="?page={{ page_obj.next_page_number }}" class="btn btn-soft btn-sm">بعدی</a>
-        {% endif %}
-    </div>
+    <nav class="flex justify-center" aria-label="صفحه‌بندی مقاله‌ها">
+        <div class="join">
+            {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}" rel="prev" class="join-item btn btn-soft btn-sm">قبلی</a>
+            {% else %}
+            <span class="join-item btn btn-soft btn-sm btn-disabled" aria-disabled="true">قبلی</span>
+            {% endif %}
+            <span class="join-item btn btn-ghost btn-sm pointer-events-none" aria-current="page">صفحه {{ page_obj.number|fa_digits }} از {{ page_obj.paginator.num_pages|fa_digits }}</span>
+            {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}" rel="next" class="join-item btn btn-soft btn-sm">بعدی</a>
+            {% else %}
+            <span class="join-item btn btn-soft btn-sm btn-disabled" aria-disabled="true">بعدی</span>
+            {% endif %}
+        </div>
+    </nav>
     {% endif %}
     {% else %}
     <div class="fb-card"><div class="fb-empty">هنوز مقاله‌ای منتشر نشده است.</div></div>
