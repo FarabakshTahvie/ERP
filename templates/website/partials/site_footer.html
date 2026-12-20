@@ -1,0 +1,52 @@
+{% load static custom_tags %}
+<footer class="fb-site-footer">
+    <div class="fb-site-wrap py-10 sm:py-12">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10">
+            <div class="md:col-span-5 flex flex-col gap-3">
+                <a href="{% url 'home' %}" class="fb-site-brand self-start" aria-label="فرابخش تهویه، صفحه اصلی">
+                    <img src="{% static 'icons/logo.svg' %}" alt="" width="40" height="40" class="fb-site-brand-mark">
+                    <span class="fb-site-brand-name">فرابخش تهویه</span>
+                </a>
+                <p class="text-sm fb-muted leading-7 max-w-sm">طراحی، ساخت و اجرای سیستم‌های تهویه مطبوع و کانال‌کشی.</p>
+            </div>
+
+            <nav class="md:col-span-3" aria-label="پیوندهای سایت">
+                <h2 class="fb-section-title mb-3">دسترسی سریع</h2>
+                <ul class="flex flex-col gap-2 text-sm">
+                    <li><a href="{% url 'catalog:service_list' %}" class="link link-hover">خدمات ما</a></li>
+                    <li><a href="{% url 'catalog:item_list' %}" class="link link-hover">محصولات ما</a></li>
+                    <li><a href="{% url 'website:articles' %}" class="link link-hover">مقاله‌ها</a></li>
+                    <li><a href="{% url 'website:resume' %}" class="link link-hover">رزومه شرکت</a></li>
+                    <li><a href="{% if request.user.is_authenticated %}{% url 'home' %}{% else %}{% url 'accounts:login' %}{% endif %}" class="link link-hover">ورود به سامانه</a></li>
+                </ul>
+            </nav>
+
+            <div class="md:col-span-4">
+                <h2 class="fb-section-title mb-3">تماس</h2>
+                <ul class="flex flex-col gap-3 text-sm">
+                    <li>
+                        <a href="tel:{{ CONTACT.office_phone.tel }}" class="inline-flex items-center gap-2 hover:text-primary">
+                            {% icon "phone" "w-4 h-4" %}
+                            <span class="fb-muted">دفتر</span>
+                            <span dir="ltr" class="font-technical">{{ CONTACT.office_phone.display|fa_digits }}</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="tel:{{ CONTACT.mobile.tel }}" class="inline-flex items-center gap-2 hover:text-primary">
+                            {% icon "phone" "w-4 h-4" %}
+                            <span class="fb-muted">همراه</span>
+                            <span dir="ltr" class="font-technical">{{ CONTACT.mobile.display|fa_digits }}</span>
+                        </a>
+                    </li>
+                    <li class="inline-flex items-center gap-2">
+                        {% icon "clock" "w-4 h-4" %}
+                        <span class="fb-muted">ساعت کاری</span>
+                        <span>{{ CONTACT.hours|fa_digits }}</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-base-300 text-xs fb-muted">کلیه حقوق برای فرابخش تهویه محفوظ است.</div>
+    </div>
+</footer>

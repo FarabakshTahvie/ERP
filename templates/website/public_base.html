@@ -1,0 +1,57 @@
+{% load static custom_tags %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" class="h-full scroll-smooth" data-theme="farabakhsh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}فرابخش تهویه{% endblock %}</title>
+    <meta name="description" content="{% block meta_description %}فرابخش تهویه{% endblock %}">
+    <meta property="og:site_name" content="فرابخش تهویه">
+
+    <link rel="icon" type="image/svg+xml" href="{% static 'icons/logo.svg' %}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{% static 'icons/icon-192.png' %}">
+    <link rel="manifest" href="{% url 'manifest' %}">
+    <meta name="theme-color" content="#1A4A8A">
+    <link rel="apple-touch-icon" href="{% static 'icons/apple-touch-icon-180.png' %}?v=2">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="فرابخش">
+
+    <script>
+        (function () {
+            try { document.documentElement.setAttribute('data-theme', localStorage.getItem('fb_theme') || 'farabakhsh'); } catch (e) {}
+        })();
+    </script>
+
+    <link rel="preload" href="{% static 'fonts/Vazirmatn[wght].woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{% static_v 'dist/output.css' %}">
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body class="min-h-full flex flex-col bg-base-200 font-sans text-base-content antialiased">
+    <a href="#main" class="fb-site-skip">پرش به محتوای اصلی</a>
+
+    {% block header %}{% include "website/partials/site_header.html" %}{% endblock %}
+
+    <main id="main" class="flex-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block footer %}{% include "website/partials/site_footer.html" %}{% endblock %}
+
+    <script>
+        (function () {
+            var toggle = document.getElementById('theme-toggle');
+            if (!toggle) return;
+            toggle.checked = document.documentElement.getAttribute('data-theme') === 'farabakhsh-dark';
+            toggle.addEventListener('change', function () {
+                var next = this.checked ? 'farabakhsh-dark' : 'farabakhsh';
+                document.documentElement.setAttribute('data-theme', next);
+                try { localStorage.setItem('fb_theme', next); } catch (e) {}
+            });
+        })();
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,15 +1,23 @@
-<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
-    <div class="fb-card fb-pad bg-primary text-primary-content flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div class="flex flex-col gap-1">
-            {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
-            {% if block.text %}<p class="text-sm opacity-90">{{ block.text }}</p>{% endif %}
+<section id="{{ block.dom_id }}" {% if block.heading %}aria-labelledby="{{ block.dom_id }}-h" {% endif %}class="fb-site-section{% if band %} fb-site-section--band{% endif %}">
+    <div class="fb-site-wrap">
+        <div class="fb-site-cta blueprint-panel text-primary-content">
+            <span class="fb-site-mark fb-site-mark--ts" aria-hidden="true"></span>
+            <span class="fb-site-mark fb-site-mark--te" aria-hidden="true"></span>
+            <span class="fb-site-mark fb-site-mark--bs" aria-hidden="true"></span>
+            <span class="fb-site-mark fb-site-mark--be" aria-hidden="true"></span>
+            <div class="relative flex flex-col lg:flex-row lg:items-center justify-between gap-8 p-8 sm:p-12">
+                <div class="flex flex-col gap-3 max-w-2xl">
+                    {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="fb-site-h2">{{ block.heading }}</h2>{% endif %}
+                    {% if block.text %}<p class="text-base leading-8 opacity-90">{{ block.text }}</p>{% endif %}
+                </div>
+                {% if block.ctas %}
+                <div class="flex flex-wrap gap-3 shrink-0">
+                    {% for c in block.ctas %}
+                    <a href="{{ c.href }}" class="btn btn-lg {% if forloop.first %}bg-base-100 text-base-content border-0 hover:bg-base-200{% else %}btn-ghost text-primary-content border border-primary-content/30 hover:bg-primary-content/10{% endif %}">{{ c.label }}</a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
         </div>
-        {% if block.ctas %}
-        <div class="flex flex-wrap gap-2 shrink-0">
-            {% for c in block.ctas %}
-            <a href="{{ c.href }}" class="btn btn-sm {% if forloop.first %}bg-base-100 text-base-content border-0{% else %}btn-ghost border border-primary-content/30{% endif %}">{{ c.label }}</a>
-            {% endfor %}
-        </div>
-        {% endif %}
     </div>
 </section>

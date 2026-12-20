@@ -157,7 +157,7 @@ NON_PAGE = {
     "website:api_resume", "website:api_landing", "website:api_landing_preview",
     "website:api_articles", "website:api_articles_unpublish",
     "website:resume", "website:resume_pdf", "website:articles", "website:article_detail",
-    "website:landing_preview",
+    "website:landing_preview", "website:robots", "website:sitemap",
 }
 
 

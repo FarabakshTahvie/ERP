@@ -1,6 +1,5 @@
-{% extends "base.html" %}
+{% extends "website/public_base.html" %}
 {% load custom_tags %}
-{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
 {% block title %}{{ rel.title }} | فرابخش تهویه{% endblock %}
 {% block meta_description %}{{ rel.subtitle|default:rel.title }}{% endblock %}
 {% block content %}

@@ -1,6 +1,5 @@
-{% extends "base.html" %}
+{% extends "website/public_base.html" %}
 {% load custom_tags %}
-{% block header %}{% include "website/partials/public_header.html" %}{% endblock %}
 {% block title %}{{ seo.title }}{% endblock %}
 {% block meta_description %}{{ seo.description }}{% endblock %}
 {% block extra_head %}
@@ -25,11 +24,9 @@
     پیش‌نمایش منتشرنشده — این صفحه فقط با لینک موقت قابل مشاهده است و در جست‌وجو ثبت نمی‌شود.
 </div>
 {% endif %}
-<div class="flex flex-col">
-    {% for b in blocks %}
-        {% include b.template with block=b %}
-    {% endfor %}
-</div>
+{% for b in blocks %}
+    {% include b.template with block=b band=forloop.counter0|divisibleby:2 %}
+{% endfor %}
 {% endblock %}
 {% block extra_js %}
 <script src="{% static_v 'js/site_slider.js' %}" defer></script>

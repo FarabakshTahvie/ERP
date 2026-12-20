@@ -378,3 +378,65 @@ class WebsiteSyncTests(TestCase):
         call_command("prune_public_media", days=14, stdout=out2)
         self.assertIn("deleted: 1", out2.getvalue())
         self.assertFalse(PublicMedia.objects.filter(pk=m.pk).exists())
+
+
+from website import cache as website_cache
+
+
+class SeoFilesTests(TestCase):
+    def setUp(self):
+        website_cache.bump()
+
+    @override_settings(SITE_BASE_URL="https://example.test")
+    def test_robots_points_to_sitemap_and_hides_private_areas(self):
+        resp = self.client.get("/robots.txt")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp["Content-Type"], "text/plain; charset=utf-8")
+        body = resp.content.decode()
+        self.assertIn("Sitemap: https://example.test/sitemap.xml", body)
+        for prefix in ("/admin/", "/portal/", "/media/", "/landing-preview/"):
+            self.assertIn(f"Disallow: {prefix}", body)
+
+    @override_settings(SITE_BASE_URL="https://example.test")
+    def test_sitemap_lists_public_pages_and_only_published_articles(self):
+        now = timezone.now()
+        Article.objects.create(external_id="seo-live", slug="seo-live", title="منتشرشده", body_html="<p>x</p>",
+                               content_sha="a" * 64, is_published=True, published_at=now)
+        Article.objects.create(external_id="seo-draft", slug="seo-draft", title="پیش‌نویس", body_html="<p>x</p>",
+                               content_sha="b" * 64, is_published=False, published_at=now)
+        parent_svc = Service.objects.create(name="دسته خدمت", is_active=True, show_to_clients=True)
+        svc_live = Service.objects.create(name="خدمت منتشر", parent=parent_svc, is_active=True, show_to_clients=True)
+        svc_hidden = Service.objects.create(name="خدمت مخفی", is_active=True, show_to_clients=False)
+        item_live = Item.objects.create(
+            name="کالای منتشر", item_type=Item.ItemType.MATERIAL, unit=Item.Unit.METER,
+            is_active=True, show_to_clients=True,
+        )
+        item_hidden = Item.objects.create(
+            name="کالای مخفی", item_type=Item.ItemType.MATERIAL, unit=Item.Unit.METER,
+            is_active=True, show_to_clients=False,
+        )
+        resp = self.client.get("/sitemap.xml")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("application/xml", resp["Content-Type"])
+        body = resp.content.decode()
+        for path in (
+            "/",
+            "/articles/",
+            "/articles/seo-live/",
+            "/services/",
+            "/products/",
+            f"/services/{svc_live.pk}/",
+            f"/products/{item_live.pk}/",
+        ):
+            self.assertIn(f"<loc>https://example.test{path}</loc>", body)
+        self.assertNotIn("seo-draft", body)
+        self.assertNotIn("/resume", body)
+        self.assertNotIn(f"/services/{parent_svc.pk}/", body)
+        self.assertNotIn(f"/services/{svc_hidden.pk}/", body)
+        self.assertNotIn(f"/products/{item_hidden.pk}/", body)
+
+    def test_resume_empty_uses_public_header(self):
+        resp = self.client.get("/resume")
+        self.assertEqual(resp.status_code, 404)
+        self.assertContains(resp, "fb-site-header", status_code=404)
+        self.assertContains(resp, "fb-site-footer", status_code=404)

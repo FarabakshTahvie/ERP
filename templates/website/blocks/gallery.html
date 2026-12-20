@@ -1,19 +1,23 @@
-<section id="{{ block.dom_id }}" aria-labelledby="{{ block.dom_id }}-h" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col gap-4">
-    {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="text-lg sm:text-xl font-bold">{{ block.heading }}</h2>{% endif %}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {% for im in block.images %}
-        <figure class="fb-card overflow-hidden">
-            <img src="{{ im.src }}"
-                 srcset="{{ im.srcset }}"
-                 sizes="{{ im.sizes }}"
-                 width="{{ im.w }}"
-                 height="{{ im.h }}"
-                 alt="{{ im.alt }}"
-                 loading="lazy"
-                 decoding="async"
-                 class="w-full aspect-4/3 object-cover block">
-            {% if im.alt %}<figcaption class="p-2.5 text-xs fb-muted">{{ im.alt }}</figcaption>{% endif %}
-        </figure>
-        {% endfor %}
+<section id="{{ block.dom_id }}" {% if block.heading %}aria-labelledby="{{ block.dom_id }}-h" {% endif %}class="fb-site-section{% if band %} fb-site-section--band{% endif %}">
+    <div class="fb-site-wrap flex flex-col gap-8">
+        {% if block.heading %}<h2 id="{{ block.dom_id }}-h" class="fb-site-h2">{{ block.heading }}</h2>{% endif %}
+        {% with n=block.images|length %}
+        <div class="grid grid-cols-1 gap-4 {% if n == 1 %}max-w-3xl w-full mx-auto{% elif n == 2 or n == 4 %}sm:grid-cols-2{% else %}sm:grid-cols-2 lg:grid-cols-3{% endif %}">
+            {% for im in block.images %}
+            <figure class="fb-card overflow-hidden flex flex-col">
+                <img src="{{ im.src }}"
+                     srcset="{{ im.srcset }}"
+                     sizes="{{ im.sizes }}"
+                     width="{{ im.w }}"
+                     height="{{ im.h }}"
+                     alt="{{ im.alt }}"
+                     loading="lazy"
+                     decoding="async"
+                     class="w-full aspect-4/3 object-cover block bg-base-300">
+                {% if im.alt %}<figcaption class="px-4 py-3 text-xs fb-muted">{{ im.alt }}</figcaption>{% endif %}
+            </figure>
+            {% endfor %}
+        </div>
+        {% endwith %}
     </div>
 </section>
