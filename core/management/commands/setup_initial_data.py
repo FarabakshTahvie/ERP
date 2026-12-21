@@ -15,7 +15,7 @@ SPECIALTIES = ["بازدیدکننده", "کانال‌کش", "طراح اتوک
 
 class Command(BaseCommand):
     help = ("ساخت داده‌ی اولیه‌ی لازم (idempotent؛ داده‌ی موجود را خراب نمی‌کند): تخصص‌ها، طرف‌حساب داخلی، "
-            "انبار پیش‌فرض، گردش‌کار v3 (پیش‌فرض)، سیاست‌های اطلاع‌رسانی و در صورت دادن --margin قانون سود سراسری.")
+            "انبار پیش‌فرض، گردش‌کار v3 (پیش‌فرض)، تب‌های ثابتِ کارت‌های بانکی، سیاست‌های اطلاع‌رسانی و در صورت دادن --margin قانون سود سراسری.")
 
     def add_arguments(self, parser):
         parser.add_argument("--margin", default="", help="درصد سود سراسری؛ فقط اگر قانون سراسری فعالی نباشد ساخته می‌شود")
@@ -38,6 +38,9 @@ class Command(BaseCommand):
         call_command("setup_notification_policies", force=True)
         from messenger.services import ensure_main_group
         ensure_main_group()
+
+        from finance.bank_cards import ensure_locked_tabs
+        ensure_locked_tabs()
 
         raw = (opts["margin"] or "").strip()
         if raw:

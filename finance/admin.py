@@ -8,7 +8,7 @@ from unfold.decorators import display, action
 from simple_history.admin import SimpleHistoryAdmin
 from core.capabilities import can
 from utils.admin_helpers import jalali_column, JalaliAdminMixin
-from .models import Invoice, InvoiceLine, Payment, BankCard, GatewayTransaction
+from .models import Invoice, InvoiceLine, Payment, BankCard, BankCardTab, GatewayTransaction
 from .services import refresh_invoice_lines, approve_payment, add_manual_invoice_line, PROOF_METHODS
 from .forms import AddInvoiceLineForm, PaymentInlineForm
 
@@ -167,6 +167,33 @@ class BankCardAdmin(ModelAdmin):
     search_fields = ("holder_name", "card_number", "other_bank_name")
     ordering = ("order", "id")
     fields = ("category", "bank", "other_bank_name", "holder_name", "card_number", "sheba", "cvv2", "expiry", "is_active", "order")
+
+    def has_module_permission(self, request):
+        return can(request.user, "admin.panel")
+
+    def has_view_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_add_permission(self, request):
+        return self.has_module_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_module_permission(request)
+
+
+@admin.register(BankCardTab)
+class BankCardTabAdmin(ModelAdmin):
+    """راه فرار مدیریتی: تب‌های ثابت هم از اینجا اصلاح می‌شوند، ولی در برنامه قفل‌اند."""
+
+    list_display = ("title", "key", "is_locked", "order")
+    list_editable = ("order",)
+    list_filter = ("is_locked",)
+    search_fields = ("title", "key")
+    ordering = ("-is_locked", "order", "id")
+    fields = ("title", "key", "is_locked", "order")
 
     def has_module_permission(self, request):
         return can(request.user, "admin.panel")

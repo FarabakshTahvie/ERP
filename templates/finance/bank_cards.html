@@ -9,16 +9,21 @@
             {% if not can_manage %}<p class="fb-page-sub">برای کارت به کارت، شماره را کپی کنید و رسید را در پرتال ثبت کنید.</p>{% endif %}
         </div>
         {% if can_manage %}
-        <button type="button" class="btn btn-primary btn-sm" data-bankcard-add>
-            {% icon "plus" "w-4 h-4" %} افزودن کارت
-        </button>
+        <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" class="btn btn-soft btn-sm" data-bankcard-tab-add>
+                {% icon "folder-kanban" "w-4 h-4" %} افزودن تب
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" data-bankcard-add>
+                {% icon "plus" "w-4 h-4" %} افزودن کارت
+            </button>
+        </div>
         {% endif %}
     </div>
 
-    {% if can_manage %}
+    {% if tabs|length > 1 %}
     <div role="tablist" class="tabs tabs-border">
-        {% for value, label in category_choices %}
-        <a href="?tab={{ value }}" role="tab" class="tab {% if active_tab == value %}tab-active{% endif %}">{{ label }}</a>
+        {% for t in tabs %}
+        <a href="?tab={{ t.key }}" role="tab" class="tab {% if active_tab.key == t.key %}tab-active{% endif %}">{{ t.title }}</a>
         {% endfor %}
     </div>
     {% endif %}
@@ -49,6 +54,35 @@
         </div>
         {% endfor %}
         <p class="fb-error hidden" data-bankcard-list-error></p>
+    </section>
+    {% endif %}
+
+    {% if can_manage %}
+    <section class="fb-card fb-pad flex flex-col gap-2">
+        <h2 class="fb-section-title">مدیریت تب‌ها</h2>
+        <p class="fb-hint">تب‌های «فرابخش» و «نیروها» ثابت‌اند و تغییر نام، جابه‌جایی و حذف نمی‌گیرند. تب‌های دیگر را فقط شما (مدیر و حسابدار) می‌بینید؛ کارت مشتری همیشه تبِ «فرابخش» است. تبی که کارت دارد حذف نمی‌شود؛ اول کارت‌هایش را جابه‌جا یا حذف کنید.</p>
+        {% for t in tabs %}
+        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <span class="text-sm font-semibold truncate">{{ t.title }}</span>
+                {% if t.is_locked %}<span class="fb-badge fb-badge-neutral">{% icon "lock" "w-3.5 h-3.5" %} ثابت</span>{% endif %}
+                <span class="text-xs fb-muted">{{ t.cards.count|fa_digits }} کارت</span>
+            </div>
+            <div class="flex items-center gap-1 flex-wrap">
+                {% if not t.is_locked %}
+                <button type="button" class="btn btn-ghost btn-xs btn-square" data-bankcard-tab-move
+                        data-url="{% url 'finance:bank_card_tab_move' t.id %}" data-direction="-1" aria-label="جابه‌جایی به بالا">{% icon "arrow-right" "w-4 h-4 -rotate-90" %}</button>
+                <button type="button" class="btn btn-ghost btn-xs btn-square" data-bankcard-tab-move
+                        data-url="{% url 'finance:bank_card_tab_move' t.id %}" data-direction="1" aria-label="جابه‌جایی به پایین">{% icon "arrow-right" "w-4 h-4 rotate-90" %}</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-bankcard-tab-edit
+                        data-url="{% url 'finance:bank_card_tab_update' t.id %}" data-title="{{ t.title }}">ویرایش</button>
+                <button type="button" class="btn btn-soft btn-error btn-xs" data-bankcard-tab-delete
+                        data-url="{% url 'finance:bank_card_tab_delete' t.id %}" data-label="{{ t.title }}">حذف</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+        <p class="fb-error hidden" data-bankcard-tab-list-error></p>
     </section>
     {% endif %}
 </div>
@@ -91,6 +125,58 @@
         <p class="fb-error hidden mt-2" data-delete-error></p>
         <div class="flex gap-2 pt-4">
             <button type="button" class="btn btn-soft btn-error flex-1" data-delete-ok>حذف</button>
+            <button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<dialog id="bankcard-tab-dialog" class="modal">
+    <div class="modal-box max-w-sm">
+        <h3 class="font-bold text-base mb-4">تب جدید</h3>
+        <form method="post" action="{% url 'finance:bank_card_tab_create' %}" data-bankcard-tab-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <div class="fb-field">
+                <label class="fb-label" for="tab-add-title">عنوان تب</label>
+                <input type="text" id="tab-add-title" name="title" required maxlength="60" class="input w-full">
+            </div>
+            <span class="fb-hint">تبِ جدید فقط برای مدیر و حسابدار دیده می‌شود؛ بعد از ساخت، کارت‌هایش را ثبت کنید.</span>
+            <p class="fb-error hidden" data-bankcard-tab-error></p>
+            <div class="flex gap-2 pt-1">
+                <button type="submit" class="btn btn-primary flex-1">ثبت</button>
+                <button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<dialog id="bankcard-tab-edit-dialog" class="modal">
+    <div class="modal-box max-w-sm">
+        <h3 class="font-bold text-base mb-4">ویرایش تب</h3>
+        <form method="post" data-bankcard-tab-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <div class="fb-field">
+                <label class="fb-label" for="tab-edit-title">عنوان تب</label>
+                <input type="text" id="tab-edit-title" name="title" required maxlength="60" class="input w-full">
+            </div>
+            <p class="fb-error hidden" data-bankcard-tab-error></p>
+            <div class="flex gap-2 pt-1">
+                <button type="submit" class="btn btn-primary flex-1">ذخیره</button>
+                <button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<dialog id="bankcard-tab-delete-dialog" class="modal">
+    <div class="modal-box max-w-sm">
+        <h3 class="font-bold text-base mb-2">حذف تب</h3>
+        <p class="text-sm">تبِ <span data-tab-delete-label class="font-semibold"></span> حذف شود؟ کارت‌های داخلش پاک نمی‌شوند.</p>
+        <p class="fb-error hidden mt-2" data-tab-delete-error></p>
+        <div class="flex gap-2 pt-4">
+            <button type="button" class="btn btn-soft btn-error flex-1" data-bankcard-tab-delete-ok>حذف</button>
             <button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button>
         </div>
     </div>

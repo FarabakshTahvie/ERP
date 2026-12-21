@@ -1,7 +1,7 @@
 {% load custom_tags %}
 {% if cards %}
 <div class="mx-auto w-full max-w-sm" data-bankcards>
-    <div class="fb-bankcards-track" data-track tabindex="0" role="region" aria-label="کارتهای بانکی">
+    <div class="fb-bankcards-track" data-track tabindex="0" role="region" aria-label="کارت‌های بانکی">
         {% for c in cards %}
         <article class="fb-bankcard" data-card-id="{{ c.id }}" style="--c1: {{ c.colors.0 }}; --c2: {{ c.colors.1 }};">
             <div class="flex items-center justify-between gap-2">

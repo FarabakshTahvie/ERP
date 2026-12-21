@@ -15,7 +15,7 @@ import weasyprint
 
 from core.capabilities import can, cap_required
 from . import gateway
-from .bank_cards import BANK_CHOICES
+from .bank_cards import BANK_CHOICES, resolve_tab, visible_tabs
 from .deadline import deadline_info, expired_message
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
@@ -23,9 +23,10 @@ from utils.jalali_forms import JalaliDateField
 from utils.utils import separate_digits
 from utils.templatetags.custom_tags import person_name
 from .aging import debt_invoices, get_customer_aging_data
-from .models import CHEQUE_ACTIVE, BankCard, Invoice, Payment
+from .models import CHEQUE_ACTIVE, Invoice, Payment
 from .services import (
     approve_payment, reject_payment, create_customer_payment, create_bank_card, update_bank_card, set_bank_card_active, delete_bank_card, PROOF_METHODS,
+    create_bank_card_tab, update_bank_card_tab, move_bank_card_tab, delete_bank_card_tab,
     CHEQUE_REASON_REQUIRED, CHEQUE_TRANSITIONS, cheque_due_warning, set_cheque_status, update_cheque_info,
     CHEQUE_SOON_DAYS, cheque_soon_q,
 )
@@ -376,16 +377,17 @@ def statement(request):
 
 @login_required
 def bank_cards_page(request):
-    """هر کاربر واردشده کارت‌های «فرابخش» را می‌بیند. تب «نیروها»، CVV2، انقضا و مدیریت فقط با bank_cards.manage."""
+    """هر کاربر واردشده فقط تبِ «فرابخش» را می‌بیند. تب‌های دیگر، CVV2، انقضا و مدیریت فقط با bank_cards.manage."""
     manage = can(request.user, "bank_cards.manage")
-    requested = (request.GET.get("tab") or "").strip()
-    active_tab = requested if (manage and requested in BankCard.Category.values) else BankCard.Category.FARABAKHSH
+    tabs = visible_tabs(request.user)
+    active_tab = resolve_tab(tabs, (request.GET.get("tab") or "").strip()) or (tabs[0] if tabs else None)
     return render(request, "finance/bank_cards.html", {
         "bank_choices": BANK_CHOICES,
-        "category_choices": BankCard.Category.choices,
+        "tabs": tabs,
+        "tab_choices": [(t.key, t.title) for t in tabs],
         "can_manage": manage,
         "active_tab": active_tab,
-        "all_cards": list(BankCard.objects.filter(category=active_tab)) if manage else [],
+        "all_cards": list(active_tab.cards.all()) if (manage and active_tab) else [],
     })
 
 
@@ -395,7 +397,7 @@ def bank_card_create(request):
     try:
         card = create_bank_card(
             actor=request.user,
-            category=request.POST.get("category", BankCard.Category.FARABAKHSH),
+            category=request.POST.get("category", ""),
             bank=request.POST.get("bank", ""),
             other_bank_name=request.POST.get("other_bank_name", ""),
             holder_name=request.POST.get("holder_name", ""), card_number=request.POST.get("card_number", ""),
@@ -403,7 +405,7 @@ def bank_card_create(request):
             expiry=request.POST.get("expiry", ""))
     except ValueError as e:
         return JsonResponse({"ok": False, "error": str(e)}, status=400)
-    return JsonResponse({"ok": True, "category": card.category})
+    return JsonResponse({"ok": True, "category": card.category.key})
 
 
 @cap_required("bank_cards.manage")
@@ -419,7 +421,7 @@ def bank_card_update(request, card_id):
             expiry=request.POST.get("expiry", ""), **kw)
     except ValueError as e:
         return JsonResponse({"ok": False, "error": str(e)}, status=400)
-    return JsonResponse({"ok": True, "category": card.category})
+    return JsonResponse({"ok": True, "category": card.category.key})
 
 
 @cap_required("bank_cards.manage")
@@ -440,6 +442,50 @@ def bank_card_active(request, card_id):
 def bank_card_delete(request, card_id):
     try:
         delete_bank_card(actor=request.user, card_id=card_id)
+    except ValueError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@cap_required("bank_cards.manage")
+@require_POST
+def bank_card_tab_create(request):
+    try:
+        tab = create_bank_card_tab(actor=request.user, title=request.POST.get("title", ""))
+    except ValueError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+    return JsonResponse({"ok": True, "key": tab.key})
+
+
+@cap_required("bank_cards.manage")
+@require_POST
+def bank_card_tab_update(request, tab_id):
+    try:
+        update_bank_card_tab(actor=request.user, tab_id=tab_id, title=request.POST.get("title", ""))
+    except ValueError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@cap_required("bank_cards.manage")
+@require_POST
+def bank_card_tab_move(request, tab_id):
+    try:
+        direction = int(request.POST.get("direction", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False, "error": "جهت جابه‌جایی نامعتبر است."}, status=400)
+    try:
+        move_bank_card_tab(actor=request.user, tab_id=tab_id, direction=direction)
+    except ValueError as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+    return JsonResponse({"ok": True})
+
+
+@cap_required("bank_cards.manage")
+@require_POST
+def bank_card_tab_delete(request, tab_id):
+    try:
+        delete_bank_card_tab(actor=request.user, tab_id=tab_id)
     except ValueError as e:
         return JsonResponse({"ok": False, "error": str(e)}, status=400)
     return JsonResponse({"ok": True})

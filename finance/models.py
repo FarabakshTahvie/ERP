@@ -265,16 +265,30 @@ class ChequeEvent(models.Model):
         ordering = ["created_at", "id"]
 
 
+class BankCardTab(models.Model):
+    """تبِ کارت‌های بانکی. تب‌های «فرابخش» و «نیروها» ثابت‌اند: تغییر نام، جابه‌جایی و حذف نمی‌گیرند.
+    تبِ تازه‌ساخته فقط برای مدیر و حسابدار دیده می‌شود؛ کارت مشتری همیشه تبِ «فرابخش» است."""
+
+    key = models.SlugField(max_length=32, unique=True, verbose_name="کلید")
+    title = models.CharField(max_length=60, unique=True, verbose_name="عنوان", error_messages={
+        "unique": "تبی با همین عنوان ساخته شده است.", "blank": "عنوان تب را بنویسید."})
+    is_locked = models.BooleanField(default=False, verbose_name="تبِ ثابت")
+    order = models.PositiveSmallIntegerField(default=0, verbose_name="ترتیب نمایش")
+
+    class Meta:
+        verbose_name = "تبِ کارت‌های بانکی"
+        verbose_name_plural = "تب‌های کارت‌های بانکی"
+        ordering = ["-is_locked", "order", "id"]
+
+    def __str__(self):
+        return self.title
+
+
 class BankCard(TimeStampedModel):
-    """کارت بانکی (فرابخش برای دریافت از مشتری، و نیروها برای پرداخت به همکاران؛ تب نیروها فقط با bank_cards.manage)."""
+    """کارت بانکی (فرابخش برای دریافت از مشتری، و نیروها برای پرداخت به همکاران؛ تبِ نیروها فقط با bank_cards.manage)."""
 
-    class Category(models.TextChoices):
-        FARABAKHSH = "farabakhsh", "فرابخش"
-        STAFF = "staff", "نیروها"
-
-    category = models.CharField(
-        max_length=20, choices=Category.choices, default=Category.FARABAKHSH,
-        db_index=True, verbose_name="بخش",
+    category = models.ForeignKey(
+        BankCardTab, on_delete=models.PROTECT, related_name="cards", verbose_name="تب",
     )
     bank = models.CharField(max_length=20, choices=BANK_CHOICES, default="other", verbose_name="بانک")
     other_bank_name = models.CharField(max_length=60, blank=True, verbose_name="نام بانک (وقتی «سایر» است)")

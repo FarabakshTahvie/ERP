@@ -27,3 +27,6 @@ class SetupInitialDataTests(TestCase):
         self.assertTrue(Specialty.objects.filter(name__in=["حسابدار", "انباردار", "پذیرش"]).count() == 3)
         self.assertEqual(MarginRule.objects.count(), 0)
 
+        from finance.models import BankCardTab
+        self.assertEqual({t.key for t in BankCardTab.objects.filter(is_locked=True)}, {"farabakhsh", "staff"})
+

@@ -28,6 +28,51 @@ BANKS = {
 }
 BANK_CHOICES = [(key, spec[0]) for key, spec in BANKS.items()]
 
+# دو تبِ ثابتِ کارت‌ها: قفل‌اند (نه تغییر نام، نه جابه‌جایی، نه حذف).
+# (کلید، عنوان، ترتیب)
+LOCKED_TABS = (
+    ("farabakhsh", "فرابخش", 0),
+    ("staff", "نیروها", 1),
+)
+DEFAULT_TAB_KEY = "farabakhsh"
+
+
+def visible_tabs(user):
+    """تب‌هایی که این کاربر می‌بیند: مدیر و حسابدار همه؛ بقیه فقط تبِ «فرابخش» (تنها تبِ مشتری)."""
+    from core.capabilities import can
+    from .models import BankCardTab
+    if user is not None and getattr(user, "is_authenticated", False) and can(user, "bank_cards.manage"):
+        return list(BankCardTab.objects.all())
+    tab = BankCardTab.objects.filter(key=DEFAULT_TAB_KEY).first()
+    return [tab] if tab else []
+
+
+def resolve_tab(tabs, target):
+    """از بین تب‌های مجاز، تبِ خواسته‌شده را می‌دهد (کلید، تب، یا None)؛ نبود ← None."""
+    key = target if isinstance(target, str) else getattr(target, "key", "")
+    if not key:
+        return None
+    for tab in tabs:
+        if tab.key == key:
+            return tab
+    return None
+
+
+def default_tab():
+    """تبِ پیش‌فرض: «فرابخش»؛ نبود ← اولین تب؛ نبود ← None."""
+    from .models import BankCardTab
+    tab = BankCardTab.objects.filter(key=DEFAULT_TAB_KEY).first()
+    return tab or BankCardTab.objects.first()
+
+
+def ensure_locked_tabs():
+    """تب‌های ثابت را می‌سازد؛ تبِ موجود دست نمی‌خورد (idempotent)."""
+    from .models import BankCardTab
+    for key, title, order in LOCKED_TABS:
+        BankCardTab.objects.get_or_create(
+            key=key, defaults={"title": title, "order": order, "is_locked": True},
+        )
+
 
 def normalize_card(raw):
     return _JUNK.sub("", str(raw or "").translate(_FA_DIGITS))

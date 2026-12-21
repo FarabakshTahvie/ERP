@@ -5,7 +5,7 @@ from django.db import models, transaction, IntegrityError
 from django.utils import timezone
 from utils.image_utils import optimize_receipt_image
 from utils.utils import separate_digits, monthly_prefix, next_monthly_code
-from .models import BankCard, Invoice, InvoiceLine, Payment, ChequeEvent, CHEQUE_ACTIVE, CHEQUE_NOT_COUNTED
+from .models import BankCard, BankCardTab, Invoice, InvoiceLine, Payment, ChequeEvent, CHEQUE_ACTIVE, CHEQUE_NOT_COUNTED
 
 # روش‌هایی که مبلغشان را کارشناس از روی مدرک تایید می‌کند
 PROOF_METHODS = (Payment.Method.CARD_TO_CARD, Payment.Method.RECEIPT, Payment.Method.CHEQUE)
@@ -726,33 +726,46 @@ def update_cheque_info(*, payment, number, bank, due_date, actor):
 
 
 def _clean_card_category(raw):
+    """تبِ انتخاب‌شده را می‌دهد: کلید (یا خودِ تب) می‌گیرد و BankCardTab برمی‌گرداند؛ نامعتبر ValueError فارسی."""
+    if isinstance(raw, BankCardTab):
+        return raw
     value = (raw or "").strip()
-    if value not in BankCard.Category.values:
+    tab = BankCardTab.objects.filter(key=value).first()
+    if tab is None:
         raise ValueError("تب انتخاب‌شده معتبر نیست.")
-    return value
+    return tab
+
+
+def _raise_from(instance, fallback="کارت معتبر نیست."):
+    """full_clean و تبدیل خطاهایش به یک ValueError فارسی."""
+    from django.core.exceptions import ValidationError
+    try:
+        instance.full_clean()
+    except ValidationError as e:
+        parts = [m for msgs in e.message_dict.values() for m in msgs]
+        raise ValueError(" ".join(parts) or fallback)
 
 
 @transaction.atomic
 def create_bank_card(*, actor, bank, holder_name, card_number, other_bank_name="", sheba="", cvv2="", expiry="",
-                     category=BankCard.Category.FARABAKHSH):
-    """ثبت کارت بانکی (فقط مدیر یا حسابدار). هر ایرادی ValueError فارسی؛ کارت همان لحظه فعال و آخر فهرست می‌نشیند."""
-    from django.core.exceptions import ValidationError
+                     category=None):
+    """ثبت کارت بانکی (فقط مدیر یا حسابدار). هر ایرادی ValueError فارسی؛ کارت همان لحظه فعال و آخر فهرست می‌نشیند.
+    category خالی یعنی تبِ پیش‌فرض («فرابخش»)."""
     from core.capabilities import can
+    from .bank_cards import default_tab
     if not can(actor, "bank_cards.manage"):
         raise ValueError("فقط مدیر یا حسابدار می‌تواند کارت بانکی ثبت کند.")
-    cat = _clean_card_category(category)
+    tab = default_tab() if category is None else _clean_card_category(category)
+    if tab is None:
+        raise ValueError("هیچ تبی برای کارت‌ها تعریف نشده است.")
     last = BankCard.objects.aggregate(m=models.Max("order"))["m"]
     card = BankCard(
-        category=cat, bank=(bank or "").strip(), other_bank_name=(other_bank_name or "").strip(),
+        category=tab, bank=(bank or "").strip(), other_bank_name=(other_bank_name or "").strip(),
         holder_name=holder_name or "", card_number=card_number or "", sheba=sheba or "",
         cvv2=cvv2 or "", expiry=expiry or "", is_active=True,
         order=0 if last is None else last + 1,
     )
-    try:
-        card.full_clean()
-    except ValidationError as e:
-        parts = [m for msgs in e.message_dict.values() for m in msgs]
-        raise ValueError(" ".join(parts) or "کارت معتبر نیست.")
+    _raise_from(card)
     card.save()
     return card
 
@@ -774,7 +787,6 @@ def _locked_bank_card(card_id):
 def update_bank_card(*, actor, card_id, bank, holder_name, card_number, other_bank_name="",
                      sheba="", cvv2="", expiry="", category=None):
     """ویرایش کارت. فیلد خالی یعنی پاک‌شدن (فرم همیشه همه‌ی فیلدها را می‌فرستد). category=None یعنی تغییر نکند."""
-    from django.core.exceptions import ValidationError
     _require_bank_card_manager(actor)
     card = _locked_bank_card(card_id)
     if category is not None:
@@ -786,11 +798,7 @@ def update_bank_card(*, actor, card_id, bank, holder_name, card_number, other_ba
     card.sheba = sheba or ""
     card.cvv2 = cvv2 or ""
     card.expiry = expiry or ""
-    try:
-        card.full_clean()
-    except ValidationError as e:
-        parts = [m for msgs in e.message_dict.values() for m in msgs]
-        raise ValueError(" ".join(parts) or "کارت معتبر نیست.")
+    _raise_from(card)
     card.save()
     return card
 
@@ -810,6 +818,95 @@ def set_bank_card_active(*, actor, card_id, active):
 def delete_bank_card(*, actor, card_id):
     _require_bank_card_manager(actor)
     _locked_bank_card(card_id).delete()
+
+
+def _locked_bank_card_tab(tab_id):
+    try:
+        return BankCardTab.objects.select_for_update(of=("self",)).get(pk=int(tab_id))
+    except (TypeError, ValueError, BankCardTab.DoesNotExist):
+        raise ValueError("تب پیدا نشد.")
+
+
+def _next_tab_key():
+    """کلید خودکار و یکتا برای تبِ جدید (tab-1، tab-2، ...)."""
+    n = 1
+    while BankCardTab.objects.filter(key=f"tab-{n}").exists():
+        n += 1
+    return f"tab-{n}"
+
+
+def _renumber_tabs(tabs):
+    """ترتیب تب‌های آزاد را از ۲ به بعد پشت‌سرهم می‌چیند (تب‌های ثابت ترتیب خودشان را دارند)."""
+    changed = []
+    for pos, tab in enumerate(tabs, start=2):
+        if tab.order != pos:
+            tab.order = pos
+            changed.append(tab)
+    if changed:
+        BankCardTab.objects.bulk_update(changed, ["order"])
+
+
+@transaction.atomic
+def create_bank_card_tab(*, actor, title):
+    """تبِ جدید کارت‌ها (فقط مدیر یا حسابدار). کلیدش خودکار است و فقط مدیر و حسابدار آن را می‌بینند."""
+    _require_bank_card_manager(actor)
+    last = BankCardTab.objects.aggregate(m=models.Max("order"))["m"]
+    tab = BankCardTab(key=_next_tab_key(), title=" ".join((title or "").split()),
+                      is_locked=False, order=2 if last is None else last + 1)
+    _raise_from(tab, "تب معتبر نیست.")
+    tab.save()
+    return tab
+
+
+@transaction.atomic
+def update_bank_card_tab(*, actor, tab_id, title):
+    """تغییر نام تبِ آزاد. تب‌های ثابت دست نمی‌خورند."""
+    _require_bank_card_manager(actor)
+    tab = _locked_bank_card_tab(tab_id)
+    if tab.is_locked:
+        raise ValueError("تب‌های «فرابخش» و «نیروها» ثابت‌اند و تغییر نمی‌کنند.")
+    tab.title = " ".join((title or "").split())
+    _raise_from(tab, "تب معتبر نیست.")
+    tab.save(update_fields=["title"])
+    return tab
+
+
+@transaction.atomic
+def move_bank_card_tab(*, actor, tab_id, direction):
+    """جابه‌جایی تبِ آزاد بین تب‌های آزاد (direction=1 پایین، -1 بالا). لبه ← بی‌اثر."""
+    _require_bank_card_manager(actor)
+    if direction not in (-1, 1):
+        raise ValueError("جهت جابه‌جایی نامعتبر است.")
+    tab = _locked_bank_card_tab(tab_id)
+    if tab.is_locked:
+        raise ValueError("تب‌های «فرابخش» و «نیروها» ثابت‌اند و جابه‌جا نمی‌شوند.")
+    tabs = list(BankCardTab.objects.filter(is_locked=False).order_by("order", "id"))
+    index = next((i for i, t in enumerate(tabs) if t.pk == tab.pk), None)
+    if index is None:
+        raise ValueError("تب پیدا نشد.")
+    target = index + direction
+    if 0 <= target < len(tabs):
+        tabs.insert(target, tabs.pop(index))
+        _renumber_tabs(tabs)
+    return tab
+
+
+@transaction.atomic
+def delete_bank_card_tab(*, actor, tab_id):
+    """حذف تبِ آزاد و خالی. تبی که کارت دارد یا ثابت است حذف نمی‌شود (کارت‌ها پاک نمی‌شوند)."""
+    from django.db.models import ProtectedError
+    from utils.jalali import to_fa_digits
+    _require_bank_card_manager(actor)
+    tab = _locked_bank_card_tab(tab_id)
+    if tab.is_locked:
+        raise ValueError("تب‌های «فرابخش» و «نیروها» ثابت‌اند و حذف نمی‌شوند.")
+    count = tab.cards.count()
+    if count:
+        raise ValueError(f"این تب {to_fa_digits(count)} کارت دارد؛ اول کارت‌ها را به تب دیگری منتقل یا حذف کنید.")
+    try:
+        tab.delete()
+    except ProtectedError:
+        raise ValueError("این تب کارت دارد؛ حذف نشد.")
 
 
 SMS_RESEND_SECONDS = 60

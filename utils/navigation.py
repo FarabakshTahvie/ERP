@@ -113,6 +113,7 @@ NON_PAGE = {
     "finance:accounting_adjust_invoice", "finance:accounting_cancel_invoice",
     "finance:accounting_delete_cost",    "finance:accounting_period_toggle",
     "finance:bank_card_create", "finance:bank_card_update", "finance:bank_card_active", "finance:bank_card_delete",
+    "finance:bank_card_tab_create", "finance:bank_card_tab_update", "finance:bank_card_tab_move", "finance:bank_card_tab_delete",
     "finance:accounting_projects_table", "finance:accounting_purchases_table", "finance:accounting_inventory_table",
     "finance:accounting_purchase_line_add",
     "finance:accounting_set_due", "finance:accounting_stock_table", "finance:accounting_suppliers_table",

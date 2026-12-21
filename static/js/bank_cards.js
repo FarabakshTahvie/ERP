@@ -212,9 +212,109 @@
     }
   });
 
+  function tabListError(text) {
+    var box = document.querySelector('[data-bankcard-tab-list-error]');
+    if (!box) return;
+    box.textContent = text || '';
+    box.classList.toggle('hidden', !text);
+  }
+
+  // مودال‌های تب (ثبت و ویرایش)؛ خطا داخل خود مودال دیده می‌شود
+  function initTabForms() {
+    if (!window.fbSend) return;
+    document.querySelectorAll('[data-bankcard-tab-form]').forEach(function (form) {
+      var err = form.querySelector('[data-bankcard-tab-error]');
+      var btn = form.querySelector('button[type="submit"]');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var url = form.getAttribute('action');
+        if (!url) return;
+        err.classList.add('hidden');
+        btn.disabled = true;
+        window.fbSend(url, new FormData(form), window.FB_CSRF).then(function (res) {
+          if (res.ok) { window.location.reload(); return; }
+          btn.disabled = false;
+          err.textContent = res.error || 'ثبت نشد.';
+          err.classList.remove('hidden');
+        });
+      });
+    });
+  }
+
+  // تب‌ها: افزودن، تغییر نام، جابه‌جایی و حذف (شنونده‌ی تفویضی)
+  document.addEventListener('click', function (e) {
+    if (!window.fbSend || !e.target.closest) return;
+
+    var add = e.target.closest('[data-bankcard-tab-add]');
+    if (add) {
+      var addDialog = document.getElementById('bankcard-tab-dialog');
+      var addForm = addDialog && addDialog.querySelector('[data-bankcard-tab-form]');
+      if (!addForm) return;
+      addForm.reset();
+      addForm.querySelector('[data-bankcard-tab-error]').classList.add('hidden');
+      addForm.querySelector('button[type="submit"]').disabled = false;
+      addDialog.showModal();
+      return;
+    }
+
+    var edit = e.target.closest('[data-bankcard-tab-edit]');
+    if (edit) {
+      var editDialog = document.getElementById('bankcard-tab-edit-dialog');
+      var editForm = editDialog && editDialog.querySelector('[data-bankcard-tab-form]');
+      if (!editForm) return;
+      editForm.setAttribute('action', edit.dataset.url);
+      editForm.querySelector('[name="title"]').value = edit.dataset.title || '';
+      editForm.querySelector('[data-bankcard-tab-error]').classList.add('hidden');
+      editForm.querySelector('button[type="submit"]').disabled = false;
+      editDialog.showModal();
+      return;
+    }
+
+    var move = e.target.closest('[data-bankcard-tab-move]');
+    if (move) {
+      tabListError('');
+      move.disabled = true;
+      var moveData = new FormData();
+      moveData.append('direction', move.dataset.direction);
+      window.fbSend(move.dataset.url, moveData, window.FB_CSRF).then(function (res) {
+        if (res.ok) { window.location.reload(); return; }
+        move.disabled = false;
+        tabListError(res.error || 'ثبت نشد.');
+      });
+      return;
+    }
+
+    var del = e.target.closest('[data-bankcard-tab-delete]');
+    if (del) {
+      var delDialog = document.getElementById('bankcard-tab-delete-dialog');
+      if (!delDialog) return;
+      delDialog.querySelector('[data-tab-delete-label]').textContent = del.dataset.label;
+      delDialog.querySelector('[data-tab-delete-error]').classList.add('hidden');
+      var delOk = delDialog.querySelector('[data-bankcard-tab-delete-ok]');
+      delOk.dataset.url = del.dataset.url;
+      delOk.disabled = false;
+      delDialog.showModal();
+      return;
+    }
+
+    var delOkBtn = e.target.closest('[data-bankcard-tab-delete-ok]');
+    if (delOkBtn && delOkBtn.dataset.url) {
+      var delErr = document.querySelector('[data-tab-delete-error]');
+      delErr.classList.add('hidden');
+      delOkBtn.disabled = true;
+      window.fbSend(delOkBtn.dataset.url, new FormData(), window.FB_CSRF).then(function (res) {
+        if (res.ok) { window.location.reload(); return; }
+        delOkBtn.disabled = false;
+        delErr.textContent = res.error || 'حذف نشد.';
+        delErr.classList.remove('hidden');
+      });
+    }
+  });
+
   function init() {
     document.querySelectorAll('[data-bankcards]').forEach(initSlider);
     initCardForms();
+    initTabForms();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
