@@ -1,5 +1,5 @@
 (function () {
-  // opts: {url, name, multi, placeholder, ariaLabel, onSelect}
+  // opts: {url, name, multi, placeholder, ariaLabel, initial, initialValue, onSelect}
   window.fbRemotePicker = function (opts) {
     var container = document.createElement('div');
     container.className = 'flex flex-col gap-2';
@@ -203,6 +203,9 @@
     });
 
     (opts.initial || []).forEach(addChip);
+    if (!opts.multi && opts.initialValue) {
+      input.value = String(opts.initialValue);
+    }
     return container;
   };
 })();

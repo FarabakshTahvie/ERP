@@ -1,0 +1,57 @@
+{% load custom_tags %}
+<section class="fb-card fb-pad flex flex-col gap-4" aria-label="تفکیک سن بدهی">
+    <div class="flex items-baseline justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <h2 class="fb-section-title">تفکیک سن بدهی</h2>
+            <p class="text-xs fb-muted mt-1">
+                {% if aging_summary.invoice_count %}
+                    {{ aging_summary.invoice_count|fa_digits }} فاکتور باز
+                    {% if aging_summary.overdue_count %}
+                        · {{ aging_summary.overdue_count|fa_digits }} فاکتور سررسیدگذشته
+                    {% endif %}
+                {% else %}
+                    بدون فاکتور باز
+                {% endif %}
+            </p>
+        </div>
+        <div class="text-sm font-semibold">
+            <span class="fb-muted font-normal">جمع مانده:</span>
+            <span class="font-technical">{{ aging_summary.total_outstanding|intcomma_fa }}</span>
+            <span class="text-xs fb-muted font-normal">تومان</span>
+        </div>
+    </div>
+
+    <div class="flex w-full h-3 overflow-hidden rounded-field bg-base-200 border border-base-300"
+         role="img"
+         aria-label="نمودار انباشته‌ی سن بدهی بر اساس ۵ بازه‌ی زمانی">
+        {% for b in aging_summary.buckets %}
+            {% if b.has_amount %}
+            <span class="{{ b.bar_class }} h-full shrink-0"
+                  style="width: {{ b.percent }}%;"
+                  title="{{ b.label }}: {{ b.amount|intcomma_fa }} تومان ({{ b.percent|fa_digits }}٪)"></span>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {% for b in aging_summary.buckets %}
+        <div class="fb-inset flex flex-col gap-1 min-w-0 {% if not b.has_amount %}opacity-60{% endif %}">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0 {{ b.bar_class }}" aria-hidden="true"></span>
+                <span class="text-xs fb-muted truncate">{{ b.label }}</span>
+            </div>
+            <div class="text-sm {% if b.has_amount %}font-semibold{% else %}fb-muted{% endif %} min-w-0">
+                <span class="font-technical">{{ b.amount|intcomma_fa }}</span>
+                <span class="text-xs fb-muted font-normal">تومان</span>
+            </div>
+            <div class="text-xs fb-muted">
+                {% if b.count %}
+                    {{ b.count|fa_digits }} فاکتور · {{ b.percent|fa_digits }}٪
+                {% else %}
+                    بدون فاکتور
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>

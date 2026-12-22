@@ -1,0 +1,70 @@
+{% load custom_tags %}
+<section class="fb-card fb-pad flex flex-col gap-3">
+    <div class="flex items-baseline justify-between gap-2 flex-wrap">
+        <h2 class="fb-section-title">فاکتورهای باز و سن بدهی</h2>
+        {% if aging_summary.invoice_count %}
+        <span class="text-xs fb-muted">مرتب‌شده از پرتأخیرترین فاکتور · {{ aging_summary.invoice_count|fa_digits }} ردیف</span>
+        {% endif %}
+    </div>
+    <div class="overflow-x-auto">
+        <table class="table table-sm w-full text-sm">
+            <caption class="sr-only">جدول فاکتورهای باز و سن بدهی مشتری همراه با مبنای محاسبه و وضعیت موعد</caption>
+            <thead>
+                <tr class="fb-muted">
+                    <th scope="col">شماره فاکتور</th>
+                    <th scope="col">پروژه</th>
+                    <th scope="col">تاریخ صدور</th>
+                    <th scope="col">سررسید / مبنا</th>
+                    <th scope="col">مانده (تومان)</th>
+                    <th scope="col">وضعیت موعد</th>
+                    <th scope="col">بازه</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in aging_rows %}
+                <tr>
+                    <td>
+                        <a href="{% nav_url 'finance:portal_invoice_detail' r.invoice.uuid %}" class="link link-hover">
+                            <span class="font-technical">{{ r.invoice.number|fa_digits }}</span>
+                        </a>
+                    </td>
+                    <td class="min-w-0">
+                        <a href="{% nav_url 'finance:accounting_project' r.invoice.project_id %}" class="link link-hover">
+                            {{ r.invoice.project.name }}
+                        </a>
+                    </td>
+                    <td>
+                        <span class="font-technical">{{ r.invoice.issue_date|to_jalali }}</span>
+                    </td>
+                    <td>
+                        {% if r.invoice.due_date %}
+                            <span class="font-technical">{{ r.invoice.due_date|to_jalali }}</span>
+                            <span class="text-xs fb-muted block">مبنا: سررسید</span>
+                        {% else %}
+                            <span class="fb-muted">—</span>
+                            <span class="text-xs fb-muted block">مبنا: صدور</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right">
+                        <span class="font-technical font-semibold">{{ r.remaining|intcomma_fa }}</span>
+                    </td>
+                    <td>
+                        {% if r.delta_days > 0 %}
+                            <span class="{% if r.variant == 'warning' %}text-warning{% else %}text-error{% endif %} font-medium">{{ r.timing_label }}</span>
+                        {% else %}
+                            <span class="fb-muted">{{ r.timing_label }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="fb-badge fb-badge-{{ r.variant }}">{{ r.bucket_label }}</span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="fb-empty">فاکتور بازی برای این مشتری ثبت نشده</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>

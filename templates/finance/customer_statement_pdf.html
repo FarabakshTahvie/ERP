@@ -1,0 +1,244 @@
+{% load static custom_tags %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>صورت‌حساب {{ party.name }}</title>
+    <style>
+        @font-face {
+            font-family: 'Vazirmatn';
+            src: url("{% static 'fonts/Vazirmatn[wght].woff2' %}") format('woff2');
+            font-weight: 100 900;
+            font-style: normal;
+        }
+        @page {
+            size: A4;
+            margin: 14mm;
+            @bottom-center {
+                content: "صفحه " counter(page, persian) " از " counter(pages, persian);
+                font-family: 'Vazirmatn', sans-serif;
+                font-size: 8pt;
+                color: #6b7280;
+            }
+        }
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            direction: rtl;
+            color: #1B2430;
+            font-size: 9.5pt;
+            line-height: 1.5;
+            margin: 0;
+            padding: 0;
+        }
+        .header {
+            border-bottom: 2px solid #1A4A8A;
+            padding-bottom: 10px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+        .brand-wrap img { height: 38px; width: auto; display: block; }
+        .brand { font-size: 13pt; font-weight: 800; color: #1A4A8A; }
+        .doc-title { text-align: left; }
+        .doc-title h1 { margin: 0; font-size: 14pt; font-weight: 700; color: #1B2430; }
+        .doc-title .stamp { font-size: 8.5pt; color: #64748b; margin-top: 2px; }
+        .meta-grid {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 14px;
+            background: #F6F7F9;
+            border: 1px solid #E3E7EC;
+        }
+        .meta-grid td { padding: 6px 10px; font-size: 9pt; }
+        .meta-label { color: #64748b; font-weight: 600; width: 16%; }
+        .kpi-table { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 14px -6px; }
+        .kpi-table td {
+            width: 25%;
+            border: 1px solid #E3E7EC;
+            background: #FFFFFF;
+            padding: 8px 10px;
+            vertical-align: top;
+        }
+        .kpi-val { font-size: 11pt; font-weight: 700; direction: ltr; text-align: right; font-variant-numeric: tabular-nums; }
+        .kpi-label { font-size: 8pt; color: #64748b; margin-top: 2px; }
+        .error { color: #B91C1C; }
+        .success { color: #15803D; }
+        .warning { color: #B45309; }
+        h2 {
+            font-size: 10.5pt;
+            font-weight: 700;
+            color: #1A4A8A;
+            margin: 14px 0 6px 0;
+            padding-bottom: 3px;
+            border-bottom: 1px solid #E3E7EC;
+        }
+        table.data { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        table.data thead { display: table-header-group; }
+        table.data tr { page-break-inside: avoid; }
+        table.data th, table.data td {
+            border: 1px solid #E3E7EC;
+            padding: 5px 7px;
+            font-size: 8.5pt;
+            text-align: right;
+        }
+        table.data th { background: #F6F7F9; color: #334155; font-weight: 700; }
+        .num { direction: ltr; text-align: left; font-variant-numeric: tabular-nums; }
+        .muted { color: #64748b; }
+        .empty { text-align: center; color: #64748b; padding: 10px; }
+        .note { font-size: 8pt; color: #64748b; margin-top: 4px; }
+        .footer {
+            margin-top: 22px;
+            border-top: 1px solid #E3E7EC;
+            padding-top: 8px;
+            font-size: 8pt;
+            color: #64748b;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="brand-wrap">
+            <img src="{% static 'icons/logo-invoice.svg' %}" alt="">
+            <span class="brand">فرابخش تهویه</span>
+        </div>
+        <div class="doc-title">
+            <h1>صورت‌حساب و سن بدهی مشتری</h1>
+            <div class="stamp">تاریخ تهیه: {{ stamp }}</div>
+        </div>
+    </div>
+
+    <table class="meta-grid">
+        <tr>
+            <td class="meta-label">نام مشتری:</td>
+            <td>{{ party.name }}</td>
+            <td class="meta-label">نقش:</td>
+            <td>{{ roles }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">شماره تماس:</td>
+            <td class="num">{{ party.phone_number|fa_digits|default:"—" }}</td>
+            <td class="meta-label">نام برند:</td>
+            <td>{{ party.brand_name|default:"—" }}</td>
+        </tr>
+    </table>
+
+    <table class="kpi-table">
+        <tr>
+            <td>
+                <div class="kpi-val">{{ aging_summary.total_outstanding|intcomma_fa }}</div>
+                <div class="kpi-label">کل مانده بدهی (تومان)</div>
+            </td>
+            <td>
+                <div class="kpi-val {% if aging_summary.overdue > 0 %}error{% endif %}">{{ aging_summary.overdue|intcomma_fa }}</div>
+                <div class="kpi-label">سررسیدگذشته (تومان)</div>
+            </td>
+            <td>
+                <div class="kpi-val success">{{ snapshot.paid_total|intcomma_fa }}</div>
+                <div class="kpi-label">دریافت‌شده (تومان)</div>
+            </td>
+            <td>
+                <div class="kpi-val {% if snapshot.pending_total > 0 %}warning{% endif %}">{{ snapshot.pending_total|intcomma_fa }}</div>
+                <div class="kpi-label">منتظر تایید رسید (تومان)</div>
+            </td>
+        </tr>
+    </table>
+
+    <h2>تفکیک سن بدهی (۵ بازه)</h2>
+    <table class="data">
+        <thead>
+            <tr>
+                {% for b in aging_summary.buckets %}
+                <th>{{ b.label }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                {% for b in aging_summary.buckets %}
+                <td>
+                    <span class="num">{{ b.amount|intcomma_fa }}</span>
+                    <span class="muted"> ({{ b.count|fa_digits }} فاکتور)</span>
+                </td>
+                {% endfor %}
+            </tr>
+        </tbody>
+    </table>
+
+    <h2>فاکتورهای باز</h2>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>شماره فاکتور</th>
+                <th>پروژه</th>
+                <th>تاریخ صدور</th>
+                <th>سررسید / مبنا</th>
+                <th>مانده (تومان)</th>
+                <th>وضعیت موعد</th>
+                <th>بازه</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in aging_rows %}
+            <tr>
+                <td class="num">{{ r.invoice.number|fa_digits }}</td>
+                <td>{{ r.invoice.project.name }}</td>
+                <td class="num">{{ r.invoice.issue_date|to_jalali }}</td>
+                <td>
+                    {% if r.invoice.due_date %}
+                        <span class="num">{{ r.invoice.due_date|to_jalali }}</span> (سررسید)
+                    {% else %}
+                        — (صدور)
+                    {% endif %}
+                </td>
+                <td class="num">{{ r.remaining|intcomma_fa }}</td>
+                <td>{{ r.timing_label }}</td>
+                <td>{{ r.bucket_label }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="empty">فاکتور بازی برای این مشتری ثبت نشده</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <h2>پرداخت‌های ثبت‌شده</h2>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>تاریخ</th>
+                <th>شماره فاکتور</th>
+                <th>روش پرداخت</th>
+                <th>مبلغ (تومان)</th>
+                <th>وضعیت</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in payments %}
+            <tr>
+                <td class="num">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</td>
+                <td class="num">{{ p.invoice.number|fa_digits }}</td>
+                <td>{{ p.get_method_display }}</td>
+                <td class="num">{{ p.amount|intcomma_fa }}</td>
+                <td>{{ p.status_label }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="empty">پرداختی برای این مشتری ثبت نشده</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% if payments_truncated %}
+    <p class="note">فقط {{ payments_limit|fa_digits }} پرداخت اخیر از مجموع {{ payments_total|fa_digits }} پرداخت در این فایل نمایش داده شده است.</p>
+    {% endif %}
+
+    <div class="footer">
+        این گزارش بر اساس فاکتورهای بدهی‌ساز و پرداخت‌های ثبت‌شده در سیستم فرابخش تهویه تهیه شده است.
+    </div>
+</body>
+</html>
