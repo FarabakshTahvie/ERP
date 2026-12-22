@@ -708,27 +708,329 @@ def financial_report_page(request):
     })
 
 
-@login_required
-@user_passes_test(_can)
-def customers_center_page(request):
-    from finance.aging import get_customer_aging_data
-    from finance.models import Payment
+def _party_roles_text(party):
+    names = [
+        label
+        for flag, label in (
+            (party.is_client, "کارفرما"),
+            (party.is_partner, "شریک تجاری"),
+            (party.is_contractor, "پیمانکار"),
+            (party.is_supplier, "تأمین‌کننده"),
+        )
+        if flag
+    ]
+    return "، ".join(names) or "—"
 
-    selected_client = aging_summary = aging_rows = payments = None
+
+DEBTOR_EXPORT_EXTRA = [
+    {"label": "کد ملی / ثبت", "value": lambda p: p.national_code or p.company_registration_number or p.company_economic_code or ""},
+    {"label": "نام برند", "value": lambda p: p.brand_name},
+    {"label": "سقف اعتبار (تومان)", "value": lambda p: p.credit_limit},
+    {"label": "تعداد فاکتور سررسیدگذشته", "value": lambda p: p.overdue_count},
+    {"label": "آخرین پرداخت", "value": lambda p: p.last_payment_at},
+]
+
+
+def _debtors_ctx(request):
+    from django.utils import timezone
+    from finance.aging import debtors_queryset, format_timing_label
+    from utils.navigation import nav_reverse
+
+    today = timezone.localdate()
+    qs = debtors_queryset(today=today)
+
+    def row_builder(p):
+        if p.oldest_base:
+            delta = (today - p.oldest_base).days
+            base_text = f"{jalali_str(p.oldest_base, fmt='%Y/%m/%d')} ({format_timing_label(delta)})"
+        else:
+            base_text = "—"
+        overdue_cell = (
+            {"type": "badge", "value": f"{_m(p.overdue_amount)} تومان", "variant": "error"}
+            if p.overdue_amount > 0
+            else {"type": "muted", "value": "—"}
+        )
+        return {
+            "url": nav_reverse(request, "finance:accounting_customers") + (
+                f"&client_id={p.id}" if "?" in nav_reverse(request, "finance:accounting_customers") else f"?client_id={p.id}"
+            ),
+            "cells": [
+                {"type": "text", "value": p.name},
+                {"type": "muted", "value": to_fa_digits(p.phone_number) or "—"},
+                {"type": "muted", "value": to_fa_digits(p.n_open)},
+                overdue_cell,
+                {"type": "muted", "value": base_text},
+                {"type": "text", "value": _m(p.outstanding)},
+            ],
+        }
+
+    return build_table_context(
+        request,
+        qs,
+        columns=[
+            {"label": "مشتری", "sort_field": "name"},
+            {"label": "تلفن"},
+            {"label": "فاکتور باز", "sort_field": "n_open"},
+            {
+                "label": "سررسیدگذشته",
+                "sort_field": "overdue_amount",
+                "filter_key": "has_overdue",
+                "filter_type": "boolean",
+                "filter_field": "has_overdue",
+                "true_label": "دارای سررسیدگذشته",
+                "false_label": "بدون سررسیدگذشته",
+            },
+            {"label": "قدیمی‌ترین مبنا", "sort_field": "oldest_base"},
+            {
+                "label": "مانده‌ی کل (تومان)",
+                "sort_field": "outstanding",
+                "filter_key": "outstanding",
+                "filter_type": "number_range",
+            },
+        ],
+        row_builder=row_builder,
+        container_id="table-acc-debtors",
+        param_prefix="cd_",
+        empty_icon="users",
+        empty_text="مشتری دارای بدهی باز ثبت نشده.",
+        list_url=reverse("finance:accounting_customers_table"),
+        search_fields=["name", "brand_name", "phone_number"],
+        search_placeholder="جستجو در نام، برند یا شماره مشتری...",
+        export_extra=DEBTOR_EXPORT_EXTRA,
+    )
+
+
+def _customer_payments_ctx(request, party):
+    from finance.models import Payment
+    from utils.navigation import nav_reverse
+
+    qs = (
+        Payment.objects.filter(invoice__billed_party=party)
+        .select_related("invoice")
+        .order_by("-created_at", "-id")
+    )
+
+    def row_builder(p):
+        return {
+            "url": nav_reverse(request, "finance:payment_detail", args=[p.id]),
+            "cells": [
+                {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d")},
+                {"type": "text", "value": to_fa_digits(p.invoice.number)},
+                {"type": "muted", "value": p.get_method_display()},
+                {"type": "text", "value": _m(p.amount)},
+                {"type": "badge", "value": p.status_label, "variant": p.status_variant},
+            ],
+        }
+
+    return build_table_context(
+        request,
+        qs,
+        columns=[
+            {
+                "label": "تاریخ",
+                "sort_field": "created_at",
+                "filter_key": "date",
+                "filter_type": "date_range",
+                "filter_field": "created_at",
+            },
+            {"label": "فاکتور", "sort_field": "invoice__number"},
+            {
+                "label": "روش",
+                "filter_key": "method",
+                "filter_type": "select",
+                "filter_field": "method",
+                "choices": Payment.Method.choices,
+            },
+            {"label": "مبلغ (تومان)", "sort_field": "amount"},
+            {
+                "label": "وضعیت",
+                "filter_key": "status",
+                "filter_type": "select",
+                "filter_field": "status",
+                "choices": Payment.Status.choices,
+            },
+        ],
+        row_builder=row_builder,
+        container_id="table-acc-customer-payments",
+        param_prefix="cp_",
+        page_size_default=10,
+        empty_icon="credit-card",
+        empty_text="پرداختی برای این مشتری ثبت نشده.",
+        list_url=reverse("finance:customer_payments_table", args=[party.id]),
+        search_fields=["invoice__number", "reference_number", "cheque_number", "note"],
+        search_placeholder="جستجو در شماره فاکتور، پیگیری یا چک...",
+    )
+
+
+@cap_required("accounting.access")
+def customers_debtors_table(request):
+    return render_table(request, _debtors_ctx(request))
+
+
+@cap_required("accounting.access")
+def customer_payments_table(request, party_id):
+    party = get_object_or_404(Party, pk=party_id, is_internal=False)
+    return render_table(request, _customer_payments_ctx(request, party))
+
+
+@cap_required("accounting.access")
+def customers_center_page(request):
+    from finance.aging import customer_financial_snapshot, customer_goods_sales, debtors_stats
+
     client_id = (request.GET.get("client_id") or "").strip()
     if client_id:
         if not client_id.isdigit():
-            raise Http404
-        selected_client = get_object_or_404(
-            Party.objects.filter(is_internal=False, invoices__isnull=False).distinct(), pk=int(client_id))
-        aging_summary, aging_rows = get_customer_aging_data(selected_client)
-        payments = (Payment.objects.filter(invoice__billed_party=selected_client)
-                    .select_related("invoice").order_by("-created_at")[:50])
+            messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")
+            return redirect("finance:accounting_customers")
+        selected_client = Party.objects.filter(is_internal=False, pk=int(client_id)).first()
+        if selected_client is None:
+            messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")
+            return redirect("finance:accounting_customers")
 
-    return render(request, "finance/accounting_customers.html", {
-        "nav_active": "customers", "selected_client": selected_client,
-        "aging_summary": aging_summary, "aging_rows": aging_rows, "payments": payments,
-    })
+        snapshot = customer_financial_snapshot(selected_client)
+        goods_sales = customer_goods_sales(selected_client)
+        ctx = _customer_payments_ctx(request, selected_client)
+        ctx.update(
+            nav_active="customers",
+            selected_client=selected_client,
+            selected_roles=_party_roles_text(selected_client),
+            aging_summary=snapshot["aging_summary"],
+            aging_rows=snapshot["aging_rows"],
+            snapshot=snapshot,
+            goods_sales=goods_sales,
+            picker_initial_value=selected_client.name,
+        )
+        return render(request, "finance/accounting_customers.html", ctx)
+
+    ctx = _debtors_ctx(request)
+    ctx.update(
+        nav_active="customers",
+        selected_client=None,
+        debtors_summary=debtors_stats(),
+        picker_initial_value="",
+    )
+    return render(request, "finance/accounting_customers.html", ctx)
+
+
+@cap_required("accounting.access")
+def customer_statement_pdf(request, party_id):
+    import io
+
+    import weasyprint
+    from django.http import FileResponse
+    from django.template.loader import render_to_string
+    from django.utils import timezone
+
+    from finance.aging import customer_financial_snapshot
+    from finance.models import AccountingEvent, Payment
+
+    if not can(request.user, "tables.export"):
+        raise Http404
+    party = get_object_or_404(Party, pk=party_id, is_internal=False)
+    snapshot = customer_financial_snapshot(party)
+    payments_qs = (
+        Payment.objects.filter(invoice__billed_party=party)
+        .select_related("invoice")
+        .order_by("-created_at", "-id")
+    )
+    payments_total = payments_qs.count()
+    payments_limit = 500
+    payments = list(payments_qs[:payments_limit])
+
+    accounting.log_event(
+        kind=AccountingEvent.Kind.EXPORT,
+        actor=request.user,
+        text=f"خروجی PDF صورت‌حساب مشتری «{party.name}» (#{party.id})",
+    )
+
+    html = render_to_string(
+        "finance/customer_statement_pdf.html",
+        {
+            "party": party,
+            "roles": _party_roles_text(party),
+            "snapshot": snapshot,
+            "aging_summary": snapshot["aging_summary"],
+            "aging_rows": snapshot["aging_rows"],
+            "payments": payments,
+            "payments_truncated": payments_total > payments_limit,
+            "payments_total": payments_total,
+            "payments_limit": payments_limit,
+            "stamp": jalali_str(timezone.now(), fmt="%Y/%m/%d %H:%M"),
+        },
+        request=request,
+    )
+    pdf = weasyprint.HTML(string=html, base_url=request.build_absolute_uri("/")).write_pdf()
+    stamp = jalali_str(timezone.localdate(), fmt="%Y-%m-%d", persian=False)
+    response = FileResponse(
+        io.BytesIO(pdf),
+        as_attachment=True,
+        filename=f"customer-statement-{party.id}-{stamp}.pdf",
+        content_type="application/pdf",
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@cap_required("accounting.access")
+def customer_aging_csv(request, party_id):
+    import csv
+
+    from django.http import HttpResponse
+    from django.utils import timezone
+    from django.utils.http import content_disposition_header
+
+    from finance.aging import get_customer_aging_data
+    from finance.models import AccountingEvent
+    from utils.table_export import export_value
+
+    if not can(request.user, "tables.export"):
+        raise Http404
+    party = get_object_or_404(Party, pk=party_id, is_internal=False)
+    _summary, rows = get_customer_aging_data(party)
+
+    accounting.log_event(
+        kind=AccountingEvent.Kind.EXPORT,
+        actor=request.user,
+        text=f"خروجی CSV سن بدهی مشتری «{party.name}» (#{party.id}): {to_fa_digits(len(rows))} ردیف",
+    )
+
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response.write("\ufeff")
+    writer = csv.writer(response)
+    writer.writerow([
+        "شماره فاکتور",
+        "پروژه",
+        "تاریخ صدور",
+        "تاریخ سررسید",
+        "مبنای محاسبه",
+        "مبلغ فاکتور (تومان)",
+        "پرداخت‌شده (تومان)",
+        "مانده (تومان)",
+        "روز نسبت به موعد",
+        "بازه سنی",
+    ])
+    for r in rows:
+        inv = r["invoice"]
+        writer.writerow([
+            export_value(inv.number),
+            export_value(inv.project.name),
+            export_value(inv.issue_date),
+            export_value(inv.due_date),
+            export_value(r["base_label"]),
+            export_value(inv.total_amount),
+            export_value(inv.paid_amount),
+            export_value(r["remaining"]),
+            export_value(r["delta_days"]),
+            export_value(r["bucket_label"]),
+        ])
+    stamp = jalali_str(timezone.localdate(), fmt="%Y-%m-%d", persian=False)
+    response["Content-Disposition"] = content_disposition_header(
+        True, f"customer-aging-{party.id}-{stamp}.csv"
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 # ---------- تأمین‌کننده‌ها ----------

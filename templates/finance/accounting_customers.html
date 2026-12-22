@@ -1,102 +1,174 @@
 {% extends "base.html" %}
 {% load custom_tags %}
 {% load static %}
-{% block title %}مرکز مشتریان و سن بدهی | حسابداری{% endblock %}
+{% block title %}{% if selected_client %}{{ selected_client.name }} | مرکز مشتریان{% else %}مرکز مشتریان | حسابداری{% endif %}{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
-    <div>
-        <h1 class="fb-page-title">مرکز مشتریان (صورت‌حساب و سن بدهی)</h1>
-        <p class="fb-page-sub">بررسی وضعیت مالی مشتریان، صورت‌حساب‌ها و جدول سن بدهی (Aging) فاکتورهای معوق.</p>
+    {% if not selected_client %}
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <h1 class="fb-page-title">مرکز مشتریان</h1>
+            <p class="fb-page-sub">پیگیری مانده بدهی و سن فاکتورهای مشتریان</p>
+        </div>
     </div>
     {% include "finance/partials/accounting_nav.html" %}
 
-    <div class="fb-card p-4 space-y-3">
+    <section class="fb-card fb-pad flex flex-col gap-3">
         <div class="fb-field">
-            <label class="fb-label">جستجوی مشتری / کارفرما</label>
+            <label class="fb-label" for="party-picker-input">جستجوی سریع مشتری</label>
             <div id="party-picker-container"></div>
         </div>
-        {% if not selected_client %}
-        <div class="fb-hint">برای دیدن صورت‌حساب و سن بدهی، نام یا شماره‌ی مشتری را جستجو کنید.</div>
+    </section>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {% include "finance/partials/stat_card.html" with label="کل مانده بدهی (تومان)" value=debtors_summary.total_outstanding tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="سررسیدگذشته (تومان)" value=debtors_summary.total_overdue tone="text-error" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="مشتری دارای بدهی" value=debtors_summary.debtors_count tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="مشتری سررسیدگذشته" value=debtors_summary.overdue_debtors_count tone="text-warning" hint="" %}
+    </div>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">فهرست بدهکاران</h2>
+        {% include "utils/partials/generic_table.html" %}
+    </section>
+    {% else %}
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <a href="{% url 'finance:accounting_customers' %}" class="link link-hover text-sm fb-muted">بازگشت به فهرست بدهکاران</a>
+            <div class="flex items-center gap-2 flex-wrap mt-2">
+                <h1 class="fb-page-title">{{ selected_client.name }}</h1>
+                {% if selected_roles and selected_roles != '—' %}
+                <span class="fb-badge fb-badge-neutral">{{ selected_roles }}</span>
+                {% endif %}
+            </div>
+            <div class="flex items-center gap-3 flex-wrap mt-1 text-xs fb-muted">
+                {% if selected_client.phone_number %}
+                <a href="tel:{{ selected_client.phone_number }}" class="link link-hover" dir="ltr">
+                    <span class="font-technical">{{ selected_client.phone_number|fa_digits }}</span>
+                </a>
+                {% endif %}
+                {% if selected_client.brand_name %}
+                <span>برند: {{ selected_client.brand_name }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% nav_url 'people:party_detail' selected_client.id %}" class="btn btn-soft btn-sm">
+                {% icon "user" "w-4 h-4" %} پرونده طرف‌حساب
+            </a>
+            {% if caps.tables_export %}
+            <a href="{% url 'finance:accounting_customer_aging_csv' selected_client.id %}" class="btn btn-soft btn-sm">
+                {% icon "file-spreadsheet" "w-4 h-4" %} خروجی CSV
+            </a>
+            <a href="{% url 'finance:accounting_customer_statement_pdf' selected_client.id %}" class="btn btn-primary btn-sm">
+                {% icon "file-down" "w-4 h-4" %} چاپ صورت‌حساب PDF
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% include "finance/partials/accounting_nav.html" %}
+
+    <section class="fb-card fb-pad flex flex-col gap-2">
+        <div class="flex items-end gap-3 flex-wrap">
+            <div class="fb-field grow min-w-60">
+                <label class="fb-label" for="party-picker-input">تعویض سریع مشتری</label>
+                <div id="party-picker-container"></div>
+            </div>
+            <a href="{% url 'finance:accounting_customers' %}" class="btn btn-ghost btn-sm shrink-0">همه‌ی بدهکاران</a>
+        </div>
+    </section>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {% include "finance/partials/stat_card.html" with label="کل مانده بدهی (تومان)" value=aging_summary.total_outstanding tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="سررسیدگذشته (تومان)" value=aging_summary.overdue tone="text-error" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تومان)" value=snapshot.paid_total tone="text-success" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="منتظر تایید رسید (تومان)" value=snapshot.pending_total tone="text-warning" hint="تا تایید از مانده کم نمی‌شود" %}
+    </div>
+
+    {% include "finance/partials/customer_aging_breakdown.html" %}
+
+    {% if snapshot.credit_limit > 0 %}
+    <section class="fb-inset flex flex-col gap-2">
+        <div class="flex items-baseline justify-between gap-3 flex-wrap text-sm">
+            <span class="font-semibold">سقف اعتبار</span>
+            <span class="fb-muted">
+                مصرف‌شده: <span class="font-technical text-base-content font-semibold">{{ aging_summary.total_outstanding|intcomma_fa }}</span>
+                از <span class="font-technical text-base-content">{{ snapshot.credit_limit|intcomma_fa }}</span>
+                <span class="text-xs">تومان</span>
+                (<span class="font-technical">{{ snapshot.credit_usage_pct|fa_digits }}</span>٪)
+            </span>
+        </div>
+        <progress class="progress w-full {% if snapshot.credit_exceeded %}progress-error{% else %}progress-primary{% endif %}"
+                  value="{{ snapshot.credit_bar_pct }}"
+                  max="100"
+                  aria-valuenow="{{ snapshot.credit_usage_pct }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-label="درصد مصرف سقف اعتبار مشتری"></progress>
+        {% if snapshot.credit_exceeded %}
+        <div class="alert alert-soft alert-error text-xs">
+            {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+            <span>مانده‌ی مشتری از سقف اعتبار تعیین‌شده عبور کرده است.</span>
+        </div>
         {% else %}
-        <div class="text-sm font-semibold text-primary">مشتری انتخاب‌شده: {{ selected_client.name }} {% if selected_client.phone_number %}({{ selected_client.phone_number|fa_digits }}){% endif %}</div>
+        <p class="text-xs fb-muted">
+            مانده‌ی اعتبار قابل استفاده:
+            <span class="font-technical">{{ snapshot.credit_remaining|intcomma_fa }}</span>
+            تومان
+        </p>
         {% endif %}
-    </div>
+    </section>
+    {% endif %}
 
-    {% if selected_client %}
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">کل بدهی معوق</span>
-            <div class="fb-stat-value font-technical">{{ aging_summary.total_outstanding|intcomma_fa }} تومان</div>
-        </div>
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">سررسیدنشده (جاری)</span>
-            <div class="fb-stat-value font-technical">{{ aging_summary.current|intcomma_fa }} تومان</div>
-        </div>
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">۱ تا ۳۰ روز گذشته</span>
-            <div class="fb-stat-value font-technical">{{ aging_summary.days_1_30|intcomma_fa }} تومان</div>
-        </div>
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">بیش از ۹۰ روز گذشته</span>
-            <div class="fb-stat-value font-technical text-warning">{{ aging_summary.days_over_90|intcomma_fa }} تومان</div>
-        </div>
-    </div>
+    {% include "finance/partials/customer_aging_table.html" %}
 
-    <div class="fb-card p-4 space-y-4">
-        <h2 class="fb-section-title">جدول سن بدهی (Aging) فاکتورها</h2>
-        <div class="overflow-x-auto">
-            <table class="table table-sm w-full">
-                <thead>
-                    <tr class="fb-muted">
-                        <th>شماره فاکتور</th>
-                        <th>پروژه</th>
-                        <th>تاریخ صدور / سررسید</th>
-                        <th>باقی‌مانده (تومان)</th>
-                        <th>تاخیر (روز)</th>
-                        <th>بازه سنی</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in aging_rows %}
-                    <tr>
-                        <td class="font-semibold font-technical">{{ row.invoice.number|fa_digits }}</td>
-                        <td>{{ row.invoice.project.name }}</td>
-                        <td class="font-technical">{{ row.invoice.issue_date|to_jalali }}</td>
-                        <td class="font-technical font-bold">{{ row.remaining|intcomma_fa }}</td>
-                        <td class="font-technical">{{ row.delta_days|fa_digits }} روز</td>
-                        <td><span class="fb-badge fb-badge-neutral">{{ row.bucket_label }}</span></td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="6" class="fb-empty">هیچ فاکتور معوقی وجود ندارد.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    {% if snapshot.waiting_proformas %}
+    <section class="fb-card fb-pad flex flex-col gap-2">
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title">پیش‌فاکتورهای منتظر تایید مشتری</h2>
+            <span class="fb-badge fb-badge-warning">در بدهی حساب نشده</span>
         </div>
-    </div>
+        {% for inv in snapshot.waiting_proformas %}
+        <a href="{% nav_url 'finance:portal_invoice_detail' inv.uuid %}" class="fb-inset flex items-center justify-between gap-3 flex-wrap text-sm hover:bg-base-300">
+            <span class="min-w-0">
+                {{ inv.project.name }} — <span class="font-technical fb-muted">{{ inv.number|fa_digits }}</span>
+                <span class="text-xs fb-muted">({{ inv.issue_date|to_jalali }})</span>
+            </span>
+            <span class="shrink-0">
+                <span class="font-technical font-semibold">{{ inv.total_amount|intcomma_fa }}</span>
+                <span class="text-xs fb-muted">تومان</span>
+            </span>
+        </a>
+        {% endfor %}
+    </section>
+    {% endif %}
 
-    <div class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">پرداخت‌های ثبت‌شده‌ی این طرف‌حساب</h2>
-        <div class="overflow-x-auto">
-            <table class="table table-sm">
-                <thead><tr class="fb-muted"><th>تاریخ</th><th>فاکتور</th><th>روش</th><th>مبلغ (تومان)</th><th>وضعیت</th></tr></thead>
-                <tbody>
-                    {% for p in payments %}
-                    <tr>
-                        <td class="font-technical">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</td>
-                        <td class="font-technical">{{ p.invoice.number|fa_digits }}</td>
-                        <td>{{ p.get_method_display }}</td>
-                        <td class="font-technical font-semibold">{{ p.amount|intcomma_fa }}</td>
-                        <td><span class="fb-badge fb-badge-{{ p.status_variant }}">{{ p.status_label }}</span></td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="5" class="fb-empty">پرداختی ثبت نشده است.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">پرداخت‌های ثبت‌شده‌ی مشتری</h2>
+        {% include "utils/partials/generic_table.html" %}
+    </section>
+
+    {% if goods_sales.count > 0 %}
+    <section class="fb-card fb-pad flex flex-col gap-3">
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title">فروش کالا بیرون از پروژه</h2>
+            <a href="{% url 'finance:accounting_sale_customer' goods_sales.rep_id %}" class="btn btn-soft btn-sm">
+                مشاهده فروش‌های کالا
+            </a>
         </div>
-    </div>
+        <div class="alert alert-soft alert-info text-xs">
+            {% icon "info" "w-4 h-4 shrink-0" %}
+            <span>این فروش‌ها بر اساس شماره تماس مشترک پیدا شده‌اند و در مانده‌ی فاکتور پروژه‌ها حساب نمی‌شوند.</span>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stat_card.html" with label="تعداد فروش کالا" value=goods_sales.count tone="" hint="" %}
+            {% include "finance/partials/stat_card.html" with label="جمع فروش کالا (تومان)" value=goods_sales.total tone="" hint="" %}
+            {% include "finance/partials/stat_card.html" with label="دریافتی فروش کالا (تومان)" value=goods_sales.paid tone="text-success" hint="" %}
+            {% include "finance/partials/stat_card.html" with label="مانده فروش کالا (تومان)" value=goods_sales.remaining tone="text-warning" hint="" %}
+        </div>
+    </section>
+    {% endif %}
     {% endif %}
 </div>
 {% endblock %}
@@ -106,11 +178,21 @@
 document.addEventListener('DOMContentLoaded', function () {
     var container = document.getElementById('party-picker-container');
     if (!container || !window.fbRemotePicker) return;
-    container.appendChild(window.fbRemotePicker({
-        url: "{% url 'people:search' %}?kind=parties", multi: false,
-        placeholder: 'نام یا شماره‌ی مشتری را جستجو کنید...', ariaLabel: 'جستجوی مشتری',
-        onSelect: function (item) { if (item && item.id) window.location.href = "?client_id=" + item.id; }
-    }));
+    var picker = window.fbRemotePicker({
+        url: "{% url 'people:search' %}?kind=parties",
+        multi: false,
+        initialValue: "{{ picker_initial_value|escapejs }}",
+        placeholder: 'نام، برند یا شماره‌ی مشتری را جستجو کنید...',
+        ariaLabel: 'جستجوی مشتری',
+        onSelect: function (item) {
+            if (item && item.id) {
+                window.location.href = "?client_id=" + encodeURIComponent(item.id);
+            }
+        }
+    });
+    var input = picker.querySelector('input[type="text"]');
+    if (input) input.id = 'party-picker-input';
+    container.appendChild(picker);
 });
 </script>
 {% endblock %}

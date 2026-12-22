@@ -100,6 +100,7 @@ MULTI_ENTRY = {
     "finance:accounting_sale",
     "catalog:manage",
     "catalog:service_detail", "catalog:item_detail",
+    "finance:accounting_customers",
 }
 
 # هر نام URL پروژه که نه صفحه است و نه ریشه (POST، JSON، جزء htmx، فایل، ریدایرکت)
@@ -116,6 +117,8 @@ NON_PAGE = {
     "finance:bank_card_tab_create", "finance:bank_card_tab_update", "finance:bank_card_tab_move", "finance:bank_card_tab_delete",
     "finance:accounting_projects_table", "finance:accounting_purchases_table", "finance:accounting_inventory_table",
     "finance:accounting_purchase_line_add",
+    "finance:accounting_customers_table", "finance:customer_payments_table",
+    "finance:accounting_customer_statement_pdf", "finance:accounting_customer_aging_csv",
     "finance:accounting_set_due", "finance:accounting_stock_table", "finance:accounting_suppliers_table",
     "finance:accounting_supplier_items_table",
     "finance:accounting_sales_table", "finance:accounting_leads_table",

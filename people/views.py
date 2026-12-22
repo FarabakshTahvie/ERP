@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from django.contrib import messages
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Count, DecimalField, Exists, ExpressionWrapper, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from core.capabilities import can, cap_required
 from core.models import Party, Specialty
-from finance.aging import debt_invoices, get_customer_aging_data
+from finance.aging import customer_financial_snapshot, debt_invoices
 from finance.models import Invoice, Payment
 from projects.models import Project
 from utils.generic_table import build_table_context, render_table
@@ -186,9 +186,13 @@ def user_detail(request, user_id):
 @cap_required("people.view")
 def party_detail(request, party_id):
     party = get_object_or_404(Party, pk=party_id, is_internal=False)
-    summary, aging_rows = get_customer_aging_data(party)
+    snapshot = customer_financial_snapshot(party)
     return render(request, "people/party_detail.html", {
-        "party": party, "summary": summary, "aging_rows": aging_rows,
+        "party": party,
+        "summary": snapshot["aging_summary"],
+        "aging_summary": snapshot["aging_summary"],
+        "aging_rows": snapshot["aging_rows"],
+        "snapshot": snapshot,
         "can_edit": can(request.user, "people.edit"),
         "accounts": party.users.all(),
         "projects": Project.objects.filter(Q(owner=party) | Q(partner=party)).order_by("-created_at")[:30],
@@ -296,9 +300,22 @@ def people_search(request):
     if kind == "parties":
         for v in _variants(q):
             cond |= Q(name__icontains=v) | Q(brand_name__icontains=v) | Q(phone_number__icontains=v)
-        qs = (Party.objects.filter(is_internal=False, invoices__isnull=False).filter(cond)
-              .distinct().order_by("name")[:10])
-        data = [{"id": p.id, "name": p.name, "sub": p.phone_number or ""} for p in qs]
+        has_inv = Exists(Invoice.objects.filter(billed_party=OuterRef("pk")))
+        qs = (Party.objects.filter(is_internal=False).filter(cond)
+              .annotate(has_invoice=has_inv).order_by("name")[:10])
+        data = [
+            {
+                "id": p.id,
+                "name": p.name,
+                "sub": " · ".join(
+                    part for part in (
+                        to_fa_digits(p.phone_number) if p.phone_number else "",
+                        "دارای فاکتور" if p.has_invoice else "بدون فاکتور",
+                    ) if part
+                ),
+            }
+            for p in qs
+        ]
     else:
         for v in _variants(q):
             cond |= (Q(first_name__icontains=v) | Q(last_name__icontains=v)

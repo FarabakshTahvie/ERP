@@ -12,36 +12,20 @@
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
             {% if can_edit %}<a href="{% url 'people:party_edit' party.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>{% endif %}
-            <a href="{% url 'finance:accounting_customers' %}?client_id={{ party.id }}" class="btn btn-soft btn-sm">مرکز مشتریان</a>
+            <a href="{% url 'finance:accounting_customers' %}?client_id={{ party.id }}&amp;next={{ request.get_full_path|urlencode }}" class="btn btn-soft btn-sm">مرکز مشتریان</a>
         </div>
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {% include "finance/partials/stat_card.html" with label="مانده‌ی فاکتورها" value=summary.total_outstanding tone="" hint="" %}
-        {% include "finance/partials/stat_card.html" with label="سررسیدنشده" value=summary.current tone="" hint="" %}
-        {% include "finance/partials/stat_card.html" with label="۱ تا ۹۰ روز گذشته" value=summary.days_1_30 tone="" hint="فقط بازه‌ی ۱ تا ۳۰ روز؛ بقیه در جدول پایین." %}
-        {% include "finance/partials/stat_card.html" with label="سقف اعتبار" value=party.credit_limit tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="مانده‌ی فاکتورها (تومان)" value=summary.total_outstanding tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="سررسیدگذشته (تومان)" value=summary.overdue tone="text-error" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تومان)" value=snapshot.paid_total tone="text-success" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="سقف اعتبار (تومان)" value=party.credit_limit tone="" hint="" %}
     </div>
 
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">فاکتورهای باز و سن بدهی</h2>
-        <div class="overflow-x-auto">
-            <table class="table table-sm text-xs">
-                <thead><tr class="fb-muted"><th>فاکتور</th><th>پروژه</th><th>مانده (تومان)</th><th>تاخیر</th><th>بازه</th></tr></thead>
-                <tbody>
-                {% for r in aging_rows %}
-                    <tr>
-                        <td><a href="{% nav_url 'finance:accounting_project' r.invoice.project_id %}" class="link link-hover font-technical">{{ r.invoice.number|fa_digits }}</a></td>
-                        <td>{{ r.invoice.project.name }}</td>
-                        <td class="font-technical font-semibold">{{ r.remaining|intcomma_fa }}</td>
-                        <td class="font-technical">{{ r.delta_days|fa_digits }} روز</td>
-                        <td><span class="fb-badge fb-badge-neutral">{{ r.bucket_label }}</span></td>
-                    </tr>
-                {% empty %}<tr><td colspan="5" class="fb-empty">فاکتور بازی نیست.</td></tr>{% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </section>
+    {% include "finance/partials/customer_aging_breakdown.html" %}
+
+    {% include "finance/partials/customer_aging_table.html" %}
 
     <section class="fb-card fb-pad flex flex-col gap-2">
         <h2 class="fb-section-title">پروژه‌ها</h2>
