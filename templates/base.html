@@ -220,7 +220,7 @@
     {% if messages and not fb_upload_request %}
     <div class="toast toast-top toast-center z-50 p-4 space-y-2 max-w-md w-full pointer-events-none">
         {% for message in messages %}
-        <div role="alert" class="alert alert-soft {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %} shadow-lg animate-shake pointer-events-auto">
+        <div role="alert" class="alert alert-soft {% if message.tags == 'error' %}alert-error{% elif message.tags == 'success' %}alert-success{% elif message.tags == 'warning' %}alert-warning{% else %}alert-info{% endif %} shadow-lg {% if message.tags == 'error' %}animate-shake{% endif %} pointer-events-auto">
             {% if message.tags == 'error' %}
                 {% icon "alert-circle" "w-5 h-5 shrink-0" %}
             {% elif message.tags == 'success' %}
@@ -254,7 +254,8 @@
 
     <script>
         function fbAttachToastFade(root) {
-            (root || document).querySelectorAll('.toast .alert:not([data-fb-fade-bound])').forEach(function(el) {
+            // پیام خطا خودکار محو نمی‌شود؛ کاربر باید بخواندش و خودش ببندد
+            (root || document).querySelectorAll('.toast .alert:not(.alert-error):not([data-fb-fade-bound])').forEach(function(el) {
                 el.setAttribute('data-fb-fade-bound', '1');
                 setTimeout(function() {
                     el.style.transition = 'opacity 0.4s ease';

@@ -467,6 +467,19 @@ def purchase_line_add(request, purchase_id):
 
 
 
+def _purchase_edit_context(purchase, *, values=None, search=None):
+    """context صفحه‌ی ویرایش خرید. `values` ورودی‌های برگشته از POST و `search` نتیجه‌ی
+    جستجوی تأمین‌کننده است تا بعد از خطا چیزی پاک نشود."""
+    return {
+        "purchase": purchase,
+        "values": values if values is not None else {
+            "supplier_phone": "", "invoice_number": purchase.invoice_number or "", "notes": purchase.notes or "",
+            "party_name": "", "brand_name": "", "entity_type": "individual", "national_code": "",
+        },
+        "supplier_search": search,
+    }
+
+
 @cap_required("purchases.edit")
 def purchase_edit(request, purchase_id):
     from inventory.views import _extract_supplier_party_data
@@ -482,10 +495,25 @@ def purchase_edit(request, purchase_id):
                 notes=request.POST.get("notes", ""))
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("finance:accounting_purchase_edit", purchase.id)
+            # رندر دوباره با همان ورودی‌ها و همان نتیجه‌ی جستجوی تأمین‌کننده
+            from utils.utils import normalize_phone
+            phone = normalize_phone(request.POST.get("supplier_phone_number_search", ""))
+            party = Party.objects.filter(phone_number=phone).first() if phone else None
+            values = {
+                "supplier_phone": request.POST.get("supplier_phone_number_search", ""),
+                "invoice_number": request.POST.get("invoice_number", ""),
+                "notes": request.POST.get("notes", ""),
+                "party_name": request.POST.get("supplier_party_name", ""),
+                "brand_name": request.POST.get("supplier_brand_name", ""),
+                "entity_type": request.POST.get("supplier_entity_type", "individual"),
+                "national_code": request.POST.get("supplier_national_code", ""),
+            }
+            return render(request, "finance/accounting_purchase_edit.html", _purchase_edit_context(
+                purchase, values=values,
+                search={"party": party, "phone_number": phone, "prefix": "supplier_", "context_role": "supplier"}))
         messages.success(request, "خرید ذخیره شد.")
         return redirect("finance:accounting_purchase", purchase.id)
-    return render(request, "finance/accounting_purchase_edit.html", {"purchase": purchase})
+    return render(request, "finance/accounting_purchase_edit.html", _purchase_edit_context(purchase))
 
 
 # ---------- پرونده‌ی مالی پروژه ----------

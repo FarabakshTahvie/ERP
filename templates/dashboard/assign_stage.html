@@ -36,16 +36,16 @@
             <select id="assign-target" name="target_user" required class="select w-full">
                 <option value="">انتخاب کنید...</option>
                 {% if same %}<optgroup label="هم‌تخصص این مرحله">
-                    {% for u in same %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+                    {% for u in same %}<option value="{{ u.id }}" {% if values.target_user == u.id|stringformat:"s" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
                 </optgroup>{% endif %}
                 {% if others %}<optgroup label="{% if specialty and not accountant_only %}خارج از تخصص (در سابقه ثبت می‌شود){% else %}تکنسین‌ها{% endif %}">
-                    {% for u in others %}<option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+                    {% for u in others %}<option value="{{ u.id }}" {% if values.target_user == u.id|stringformat:"s" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
                 </optgroup>{% endif %}
             </select>
         </div>
         <div class="fb-field">
             <label class="fb-label" for="assign-comment">دلیل ارجاع (اجباری)</label>
-            <textarea id="assign-comment" name="comment" required rows="3" class="textarea w-full"></textarea>
+            <textarea id="assign-comment" name="comment" required rows="3" class="textarea w-full">{{ values.comment }}</textarea>
         </div>
         <button type="submit" class="btn btn-primary w-full">ارجاع</button>
     </form>

@@ -15,7 +15,7 @@
             <div>
                 <span class="font-semibold text-sm">{{ p.label }}</span>
                 {% if p.pending_count > 0 %}
-                <span class="text-xs text-warning block mt-0.5">⚠️ {{ p.pending_count|fa_digits }} پرداخت منتظر تایید در این ماه وجود دارد.</span>
+                <span class="text-xs text-warning mt-0.5 inline-flex items-center gap-1">{% icon "alert-triangle" "w-3.5 h-3.5 shrink-0" %} {{ p.pending_count|fa_digits }} پرداخت منتظر تایید در این ماه وجود دارد.</span>
                 {% endif %}
             </div>
             <div class="flex items-center gap-2">

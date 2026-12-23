@@ -269,22 +269,32 @@ def payments_table(request):
     return render_table(request, _payments_table_context(request))
 
 
-@login_required
-@user_passes_test(_can_review_payments)
-def payment_detail(request, payment_id):
-    payment = get_object_or_404(_visible_payments(request.user), pk=payment_id)
+def _payment_detail_context(request, payment, values=None):
+    """context صفحه‌ی بررسی پرداخت. `values` (اختیاری) ورودی‌های برگشته از POST را نگه می‌دارد."""
     is_cheque = payment.method == Payment.Method.CHEQUE
+    due_value = jalali_str(payment.cheque_due_date, fmt="%Y/%m/%d") if payment.cheque_due_date else ""
     ctx = {
         "payment": payment,
         "invoice": payment.invoice,
         "needs_amount": payment.method in PROOF_METHODS,
         "claimed_amount": payment.claimed_amount if payment.claimed_amount is not None else payment.amount,
         "is_cheque": is_cheque,
-        "cheque_due_value": jalali_str(payment.cheque_due_date, fmt="%Y/%m/%d") if payment.cheque_due_date else "",
+        "cheque_due_value": due_value,
+        "values": values if values is not None else {
+            "verified_amount": "", "cheque_number": payment.cheque_number or "",
+            "cheque_bank": payment.cheque_bank or "", "cheque_due": due_value, "reason": "",
+        },
     }
     if is_cheque and payment.cheque_status:
         ctx.update(_cheque_context(payment))
-    return render(request, "finance/payment_detail.html", ctx)
+    return ctx
+
+
+@login_required
+@user_passes_test(_can_review_payments)
+def payment_detail(request, payment_id):
+    payment = get_object_or_404(_visible_payments(request.user), pk=payment_id)
+    return render(request, "finance/payment_detail.html", _payment_detail_context(request, payment))
 
 
 @login_required
@@ -317,7 +327,15 @@ def payment_decide(request, payment_id):
             return redirect("finance:payment_detail", payment.id)
     except ValueError as e:
         messages.error(request, str(e))
-        return redirect("finance:payment_detail", payment.id)
+        # رندر دوباره با همان ورودی‌ها تا مبلغ وارد‌شده و اطلاعات چک پاک نشود
+        return render(request, "finance/payment_detail.html", _payment_detail_context(
+            request, payment,
+            values={"verified_amount": request.POST.get("verified_amount", ""),
+                    "cheque_number": request.POST.get("cheque_number", ""),
+                    "cheque_bank": request.POST.get("cheque_bank", ""),
+                    "cheque_due": request.POST.get("cheque_due_date", ""),
+                    "reason": request.POST.get("reason", "")},
+        ))
     return redirect("finance:payments_review")
 
 

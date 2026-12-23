@@ -1,343 +1,1016 @@
-برنامه‌ی کامل اصلاح صفحه‌ی `/accounting/customers/?client_id=**` (مرکز مشتریان و سن بدهی) با ترکیب **تمام یافته‌های قبلی** + **قوانین `DESIGN_SYSTEM.md`** + **اصول `unslop`** (در حالت **Light slop / Polish** چون پروژه دیزاین سیستم واقعی خودش را دارد و فقط این صفحه از آن عقب مانده).
+# نقشه‌ی راه اجرایی: بازطراحی UX پنل مدیر و حسابدار «فرابخش تهویه»
 
-*(فایل `C:\Users\Ultimax\Documents\skills\unslop` فقط خوانده شود و تغییری نکند.)*
+**مخاطب:** دستیار کدنویس (Claude Code) با دسترسی کامل به ریپو.
+
+**منبع:** این سند از روی خواندن کد و مستندات پروژه نوشته شده و هیچ کدی اجرا نشده است. هر جا کد واقعی با این سند فرق داشت، کد معتبر است: **توقف و گزارش کن، حدس نزن.**
 
 ---
 
-## ۰. جهت طراحی (Direction — برگرفته از `unslop` و هماهنگ با `DESIGN_SYSTEM.md`)
+## ۰. شیوه‌ی اجرا
 
-این صفحه از نوع **Polish mode** روی تم فعلی `farabakhsh` / `farabakhsh-dark` است (پالت، فونت `Vazirmatn`، گوشه‌گردی `rounded-box`/`rounded-field` و آیکون‌های Lucide داخل `sprite.svg` تغییر نمی‌کنند):
+- فازها به ترتیب ۰ تا ۹ اجرا می‌شوند. هر فاز شاخه‌ی خودش (`ux/p<N>-<name>`) را از `main` تازه می‌گیرد و PR جدا دارد.
+- هر push یا merge به `main` یعنی deploy روی سایت زنده. بدون اجازه‌ی صریح کاربر push و merge به `main` ممنوع است.
+- گام صفر هر فاز این است:
+  1. `git status --short` و `git log --oneline -5`.
+  2. اجرای تست‌ها و ثبت تعداد پایه.
+  3. خواندن فایل‌های «اول بخوان» و grep‌های خواسته‌شده.
+  4. گزارش کوتاه یافته‌ها و تعارض‌ها، پیش از هر تغییر.
+- بعد از هر فاز متوقف شو و منتظر تأیید کاربر بمان.
+- امضای تابع، ساختار داده و رفتار فایلی را که نخوانده‌ای فرض نکن.
 
-- **Product:** میز کار وصول مطالبات و صورت‌حساب مشتریان فرابخش تهویه برای حسابدار و مدیر.
-- **Character:** دقیق، آرام، قابل‌اتکا برای کار روزانه‌ی مالی.
-- **World:** دفتر کل و صورت‌حساب کاغذی مهندسی‌شده (سطوح خنثای آرام، خط‌کش نازک `1px`، فقط یک رنگ برند `#1A4A8A` در کروم).
-- **Moments:** یک **نوار افقی انباشته‌ی سن بدهی (Aging Breakdown Bar)** داخل کارت خلاصه‌ی مشتری — تنها نقطه‌ی بصری پررنگ صفحه که سهم ۵ بازه (`سررسیدنشده`، `۱–۳۰`، `۳۱–۶۰`، `۶۱–۹۰`، `۹۰+`) را با ضخامت و کنتراست واضح نشان می‌دهد و جایگزین کارت‌های نصفه‌ونیمه‌ی فعلی می‌شود.
-- **Signature:** برچسب‌های دووضعیتیِ یکپارچه‌ی موعد (`۵ روز مانده` خنثی / `۱۲ روز تأخیر` هشداری یا خطا) همراه با مبنای صریح تاریخ (`از سررسید` یا `از صدور`) در تمام جدول‌های سن بدهی (مرکز مشتریان و پرونده‌ی طرف‌حساب).
+---
 
-### تطبیق قوانین `unslop` با `DESIGN_SYSTEM.md` (رفع تعارض‌ها)
-| موضوع | تصمیم نهایی | دلیل |
+## ۱. قوانین ثابت و خط قرمزها
+
+### ۱.۱ بخش‌هایی که تغییر اساسی نمی‌کنند
+
+| بخش | تنها تغییر مجاز |
+|---|---|
+| وب‌سایت عمومی (`website`) | هیچ |
+| فرم ثبت و ویرایش پروژه، فرم‌های کارگاهی مراحل، تحویل راننده | جایگزینی لینک بازگشت دستی با Breadcrumb، و افزودن کنترل‌های مدیریتی مرحله (فاز ۵) |
+| `client_home` و همه‌ی `portal_*` | هیچ. هدر و منوی حساب مشتری هم مثل امروز می‌ماند |
+| `technician_home` | فقط مرتب‌کردن دکمه‌ها (فاز ۲) |
+| ورود و بازیابی رمز | هیچ |
+| `/admin/` | هیچ |
+| `messenger` و `filemanager` | فقط در دسترس ماندن لینک آن‌ها در ناوبری |
+
+`base.html`، `generic_table` و `input.css` مشترک‌اند. بعد از تغییر هر کدام، صفحه‌های جدول بالا را هم بسنج.
+
+### ۱.۲ حفظ داده، فیلدها و هشدارها
+
+- **جابه‌جایی مجاز است، حذف ممنوع.** هیچ ستون، فیلد، گزینه، آمار، فیلتر، خروجی، لینک اقدام یا هشداری حذف یا کوتاه نمی‌شود.
+- پیش از بازنویسی هر تمپلیت یک **سیاهه‌ی داده** بساز: همه‌ی متغیرهای نمایشی، `name=`های فرم، لینک‌ها، دکمه‌ها و هشدارها. بعد از بازنویسی تک‌تک تطبیق بده و سیاهه را در گزارش بیاور.
+- فقط **فرم‌های اقدام** به `<dialog>` می‌روند. داده‌ها روی خود صفحه می‌مانند.
+- این هشدارها همیشه می‌مانند. متن بلند می‌تواند به «یک خط دقیق + `<details>`» تبدیل شود:
+  - ماهیت پرداخت اعتباری.
+  - قانون ۴۲ (بدون بج، رنگ یا واژه‌ی سود و زیان روی نتیجه‌ی مالی).
+  - سه راه حل کسری در تسویه.
+  - «مبلغ را از روی رسید بنویسید».
+  - معلق‌ها و لغوشده‌ها در آمار عملکرد نیستند.
+  - عدم هم‌خوانی انبار (`integrity`). این هشدار هرگز داخل بخش جمع‌شده نمی‌رود.
+  - عبور از سقف اعتبار.
+  - اثر لغو فاکتور.
+
+### ۱.۳ دیزاین و رابط
+
+- مرجع `docs/DESIGN_SYSTEM.md` و `static/src/input.css` است. پالت و فونت تازه نساز.
+- از `skills/unslop/` فقط حالت **Polish** استفاده می‌شود. امضای محصول: هر کار منتظر «سن» خودش را نشان می‌دهد («۴ روز»).
+- کارت `fb-card fb-pad` است و روی `fb-*` هیچ `rounded-*` یا `shadow-*` نمی‌آید.
+- در هر ناحیه یک `btn-primary`. رد و حذف `btn-soft btn-error`. «افزودن ردیف» `btn btn-dash btn-primary` تمام‌عرض.
+- کلاس‌های حذف‌شده‌ی daisyUI 5 و Tailwind v4 ممنوع‌اند.
+- کادر مبلغ `data-money maxlength="12"`، اعشاری `data-decimal`، کد رقمی `data-digits`. `type="number"` برای مبلغ ممنوع.
+- فرم داخل فرم ممنوع است.
+- روی تب‌های radio از `flex-nowrap` استفاده نکن.
+- واژه‌های ممنوع در UI: «اختیاری»، «فعلاً»، «FIFO»، «اسنپ‌شات»، «اتمیک»، «Claim»، «سود/زیان».
+- کلاس‌های سفارشی تازه با پیشوند `fb-` و داخل `@layer components`.
+- هر فایل JS تازه با `@source` در `input.css` ثبت شود.
+- آیکون فقط از `sprite.svg`. آیکون تازه هم به sprite و هم به `docs/ICONS.md` اضافه شود.
+
+### ۱.۴ دسترسی، ناوبری و امنیت
+
+- هر تصمیم دسترسی فقط از `core/capabilities.py` است (`can`، `cap_required`، `caps.*`). مقایسه‌ی `role` یا `is_staff` برای دسترسی ممنوع، در تمپلیت هم.
+- قابلیت‌های تازه، هر کدام با ردیفی در `EXPECTED` تست ماتریسی:
+
+| قابلیت | چه کسی | فاز |
 |---|---|---|
-| پالت و تم | حفظ کامل `farabakhsh` / `farabakhsh-dark` | دیزاین سیستم واقعی پروژه است |
-| سایه روی کارت‌ها | بدون سایه (`fb-card` + `--fb-line`) | هماهنگ در هر دو منبع |
-| وزن تیترها | `fb-page-title` و `fb-section-title` بدون `font-black` | قانون ۷ دیزاین سیستم + unslop |
-| فاصله‌گذاری | گام ۴px (`gap-2/3/4/5`، `fb-pad`)؛ حذف `p-4 space-y-3/4` | قانون ۱ و ۱۹ دیزاین سیستم + unslop |
-| آیکون‌ها | فقط از `static/icons/sprite.svg` (`w-4 h-4` با رنگ متن)؛ بدون ایموجی | قانون ۸ دیزاین سیستم + unslop |
-| رنگ وضعیت‌ها | `current` ← `neutral`، `1-30` ← `warning`، `31-60`/`61-90`/`over-90` ← `error` | قانون ۱۴ دیزاین سیستم + معنایی unslop |
-| `tabular-nums` | `font-technical` فقط روی عنصر درون‌خطی `span`/`a`/`input`؛ واحد «تومان» بیرون آن | قانون ۱۱ و ۲۱ دیزاین سیستم |
-| ردیف‌های جدول | در جدول‌های اختصاصی سن بدهی و پرداخت‌ها لینک واقعی `<a>`؛ در `generic_table` تغییر سراسری داده نشود (خارج از محدوده‌ی این کار) | جلوگیری از تغییر بی‌مورد در کل پروژه |
-| دکمه‌ی اقدام | در هر ناحیه فقط یک `btn-primary` (بقیه `btn-soft`/`btn-ghost`) | قانون ۳ دیزاین سیستم |
+| `staff.nav` | مدیر یا هر کارمند | ۲ |
+| `projects.view_all` | مدیر یا حسابدار | ۴ |
+| `tasks.view_all` | فقط مدیر | ۹ |
+
+- هر نام URL تازه دقیقاً در یکی از `PAGE_PARENTS`، `TOP_LEVEL` یا `NON_PAGE` بیاید.
+- `next` فقط با `safe_internal_path` پذیرفته شود.
+- URL قدیمی صفحه‌ها حذف نشود (ممکن است در اعلان‌ها ذخیره شده باشد). به‌جایش ریدایرکت کن.
+- در JS از `innerHTML`، `outerHTML`، `insertAdjacentHTML`، `document.write` و `eval` برای داده استفاده نکن. فقط `createElement` و `textContent`.
+- شنونده‌ها تفویضی باشند تا بعد از swap در htmx کار کنند.
+
+### ۱.۵ منطق کسب‌وکار (دست نخورد)
+
+- قیمت فاکتور snapshot است.
+- `StockMovement` فقط افزوده می‌شود.
+- تعریف بدهی فقط `debt_invoices` است.
+- قوانین پرداخت فقط در `finance/services.py`.
+- مهلت فقط در `finance/deadline.py`.
+- `select_for_update` همراه `select_related` فقط با `of=("self",)`.
+- اعلان خودکار فقط با `notify_users`.
+
+این سند مجوز تغییر منطق مالی یا انبار نمی‌دهد، مگر آن‌چه صریح نوشته شده است.
+
+### ۱.۶ قاعده‌ی تست
+
+- **تست لازم:** دسترسی و امنیت (۴۰۴/۳۰۲ برای هر نقش)، صحت اعداد، جریان داده (ارسال و حفظ فرم) و بازگشت‌نخوردن باگ واقعی.
+- **تست ممنوع:** متن دکمه، کلاس CSS، چیدمان.
+- تست قدیمیِ وابسته به ساختار قبلی **بازنویسی** شود، نه حذفِ بی‌دلیل. تعداد تست بی‌دلیل کم نشود.
+- برای هر قانون دسترسی یا مالی تازه یک mutation دستی بزن: شرط را بشکن، قرمز شدن تست را ببین، برگردان.
+- هیچ رکوردی در دیتابیس واقعی برای آزمایش نساز.
+
+### ۱.۷ بررسی و گزارش پایان هر فاز
+
+با پایتون ۳.۱۲ محیط `.venv` پروژه:
+
+```bash
+pnpm run build
+python manage.py makemigrations --check --dry-run
+python manage.py test
+TEST_ON_POSTGRES=True python manage.py test
+git diff --stat main...HEAD
+```
+
+گزارش باید این‌ها را داشته باشد:
+
+- تعداد تست قبل و بعد، و نام تست‌های تازه، بازنویسی‌شده و حذف‌شده.
+- فهرست فایل‌ها و انحراف‌ها از سند.
+- سیاهه‌ی داده (برای تمپلیت‌های بازنویسی‌شده).
+- نتیجه‌ی mutationها.
+- فهرست تست دستی کاربر (روشن، تاریک، موبایل).
+
+هیچ رمز یا کلیدی در کد، لاگ یا گزارش نیاید.
 
 ---
 
-## ۱. فاز ۱ — لایه‌ی منطق، کوئری و دسترسی (`finance/aging.py`, `core/models.py`, `utils/navigation.py`)
+## ۲. معماری اطلاعات و ناوبری
 
-### ۱.۱. غنی‌سازی و مرتب‌سازی `finance/aging.py`
-- تعریف ثابت‌های مرکزی برای بازه‌ها و نمایش آن‌ها (تنها منبع حقیقت در کل پروژه):
-  - `BUCKET_ORDER = ("current", "1-30", "31-60", "61-90", "over-90")`
-  - `BUCKET_LABELS` (موجود)
-  - `BUCKET_VARIANTS = {"current": "neutral", "1-30": "warning", "31-60": "error", "61-90": "error", "over-90": "error"}`
-  - `BUCKET_KEYS = {"current": "current", "1-30": "days_1_30", "31-60": "days_31_60", "61-90": "days_61_90", "over-90": "days_over_90"}`
-  - `BUCKET_BAR_CLASSES = {"current": "bg-base-content/25", "1-30": "bg-warning", "31-60": "bg-error/55", "61-90": "bg-error/75", "over-90": "bg-error"}` (استفاده فقط از توکن‌های تم، سازگار با light/dark)
-- اصلاح هر ردیف در `get_customer_aging_data(party, today=None)`:
-  - افزودن فیلدهای:
-    - `base_date`: همان `inv.due_date or inv.issue_date`
-    - `base_kind`: `"due"` اگر `inv.due_date` پر باشد، وگرنه `"issue"`
-    - `base_label`: `"سررسید"` یا `"صدور"`
-    - `variant`: از `BUCKET_VARIANTS[bucket]`
-    - `abs_days`: `abs(delta)`
-    - `timing_label`:
-      - اگر `delta < 0`: `f"{to_fa_digits(abs(delta))} روز مانده"`
-      - اگر `delta == 0`: `"امروز"` (یا اگر `base_kind == "due"`: `"سررسید امروز"`)
-      - اگر `delta > 0`: `f"{to_fa_digits(delta)} روز تأخیر"`
-  - مرتب‌سازی قطعی `rows`: بر اساس `(-r["delta_days"], -r["remaining"], r["invoice"].pk)` (پرتأخیرترین و بزرگ‌ترین مانده بالا).
-  - ساخت `summary["buckets"]` (لیست ۵تایی آماده برای نوار شکست سنی و legend): هر آیتم شامل `key`, `label`, `amount`, `percent` (عدد صحیح یا یک‌رقمی گردشده طوری که جمع درصد بخش‌های غیرصفر تا ۱۰۰ منطقی باشد), `count`, `variant`, `bar_class`, `has_amount`.
-  - افزودن `summary["invoice_count"] = len(rows)` و `summary["overdue_count"] = sum(1 for r in rows if r["delta_days"] > 0)`.
-- افزودن هلپر `customer_financial_snapshot(party, today=None)` در `finance/aging.py` برای جلوگیری از تکرار بین `customers_center_page` و `party_detail` و `statement`:
-  - `live_invoices`: فاکتورهای غیرلغوشده‌ی `party`
-  - `debts`: `debt_invoices(party.invoices.all()).select_related("project").order_by("-issue_date", "-pk")`
-  - `waiting_proformas`: پیش‌فاکتورهای زنده که هنوز در `debts` نیستند (با `select_related("project")`)
-  - `aging_summary, aging_rows = get_customer_aging_data(party, today=today)`
-  - `paid_total`: جمع `paid_amount` روی `debts`
-  - `pending_total`: جمع `Payment.amount` برای `status=PENDING` (به‌جز `CREDIT`) روی `live_invoices`
-  - `credit_limit`: `party.credit_limit or Decimal("0")`
-  - `credit_remaining`: `max(credit_limit - aging_summary["total_outstanding"], 0)` اگر `credit_limit > 0`
-  - `credit_exceeded`: `credit_limit > 0 and aging_summary["total_outstanding"] > credit_limit`
-  - `credit_usage_pct`: درصد مصرف سقف اعتبار (برای progress bar آرام، محدود به `100` در نمایش عرض و مقدار واقعی در متن اگر بیشتر از ۱۰۰٪ باشد)
-- افزودن کوئری `debtors_queryset(today=None)` در `finance/aging.py` برای جدول پیش‌فرض مرکز مشتریان:
-  - پایه: `Party.objects.filter(is_internal=False)` با `Exists(debt_invoices(Invoice.objects.filter(billed_party=OuterRef("pk"))))` (همه کسانی که فاکتور بدهی‌ساز دارند — حتی اگر هنوز تسویه شده باشد، با فیلتر «فقط بدهی باز» فعال‌پذیر یا فقط مانده‌ی مثبت در پیش‌فرض؛ **توصیه:** پیش‌فرض فقط `outstanding > 0` باشد و فیلتر `filter_type="boolean"` با `open_only` یا نمایش کل دارای فاکتور با فیلتر `has_overdue` و `has_debt`).
-  - برای سورت/فیلتر دقیق روی دیتابیس، استفاده از `Subquery`/`Coalesce` هم‌الگو با `people/views.py:92-101`:
-    - `open_debt_qs = debt_invoices(Invoice.objects.filter(billed_party=OuterRef("pk"))).exclude(status=Invoice.Status.PAID)` همراه با فیلتر `total_amount > paid_amount`
-    - `n_open`: تعداد فاکتورهای باز دارای مانده
-    - `outstanding`: مجموع `total_amount - paid_amount`
-    - `oldest_base`: `Min(Coalesce("due_date", "issue_date"))` روی فاکتورهای باز دارای مانده → از روی آن در `row_builder` تعداد روز تأخیر/مانده محاسبه می‌شود و ستون `sort_field="oldest_base"` به‌صورت صعودی پرتأخیرترین مشتری را بالا می‌آورد.
-    - `overdue_count`: تعداد فاکتورهای باز که `Coalesce("due_date", "issue_date") < today`
-    - `overdue_amount`: مجموع مانده‌ی فاکتورهای سررسیدگذشته (با `Subquery` مجزا)
-    - `last_payment_at`: آخرین تاریخ پرداخت تاییدشده‌ی غیراعتباری (`Max` از `Payment`های مرتبط)
-  - دقت به پیتفال Django ORM: هیچ alias annotation هم‌نام فیلد مدل نباشد (`qty`/`total_amount` و غیره)، و `DecimalField(max_digits=24, decimal_places=2)` صریح برای `ExpressionWrapper`/`Coalesce`.
-- افزودن هلپر `customer_goods_sales(party)` (فاز ۳):
-  - اگر `party.phone_number` پر باشد، از `inventory.sales.sales_queryset().filter(customer_phone=party.phone_number).exclude(status=Sale.Status.CANCELLED)` استفاده می‌کند.
-  - یک `stats` کوچک (`count`, `total`, `paid`, `remaining`, `rep_id`) برمی‌گرداند تا در صورت وجود، با **هشدار/توضیح شفاف** نمایش داده شود که این فروش‌ها جدا از صورت‌حساب پروژه‌اند (به‌خاطر اینکه در `accounting_overview` هم جدا حساب می‌شوند).
+### ۲.۱ پوسته بر اساس کاربر
 
-### ۱.۲. اصلاح `people/views.py` و `finance/views_accounting.py` روی شرط `invoices__isnull=False`
-- در `finance/views_accounting.py`:
-  - تبدیل `@login_required` + `@user_passes_test(_can)` به `@cap_required("accounting.access")` روی ویوهای مرکز مشتریان (و اندپوینت‌های جدیدش؛ مطابق قانون ۴۴ و ۴۵ `DESIGN_SYSTEM.md`).
-  - در بازیابی `selected_client`: حذف شرط `invoices__isnull=False` → فقط `Party.objects.filter(is_internal=False)` تا لینک «مرکز مشتریان» از `people/party_detail.html:15` روی طرف‌حساب‌های بدون فاکتور `404` ندهد.
-  - برای `client_id` غیرعددی یا ناموجود: **به‌جای ۴۰۴ خام**، ثبت `messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")` و `redirect("finance:accounting_customers")` (توصیه: تمیزتر از ۴۰۴ برای کاربر حسابدار؛ فقط برای پارامتر GET نامعتبر).
-- در `people/views.py` (`people_search` برای `kind == "parties"`):
-  - بررسی: در `people_search` هم `invoices__isnull=False` وجود دارد. با حذف آن و اضافه کردن نشانگر کوتاه در `sub` (مثل `شماره · دارای فاکتور` یا `شماره · بدون فاکتور`)، یا بهتر از آن استفاده از `Exists` بدون `distinct()` سنگین، کاربر می‌تواند هر مشتری غیر‌داخلی را پیدا کند.
-  - همچنین یک تست سریع در `people/tests.py` اضافه شود تا مطمئن شویم `people_search?kind=parties` فقط برای `accounting.access` باز است و فقط طرف‌حساب‌های `is_internal=False` را برمی‌گرداند.
+| کاربر | شرط | سایدبار دسکتاپ (`lg+`) | کشوی موبایل | «ثبت جدید» |
+|---|---|---|---|---|
+| مدیر | `accounting.access` | ✓ | ✓ | ✓ |
+| حسابدار | `accounting.access` | ✓ | ✓ | ✓ |
+| سایر کارکنان | `staff.nav` بدون `accounting.access` | ✗ | ✓ (در همه‌ی اندازه‌ها) | ✓ اگر آیتم مجاز دارد |
+| مشتری، شریک، مهمان | | مثل امروز | مثل امروز | ✗ |
 
-### ۱.۳. طراحی URL و ثبت در `utils/navigation.py`
-URLهای جدید در `finance/urls.py`:
-- موجود (حفظ کامل سازگاری عقب‌رو با `?client_id=`):
-  - `path("accounting/customers/", views_accounting.customers_center_page, name="accounting_customers")`
-- جدید:
-  - `path("accounting/customers/table/", views_accounting.customers_debtors_table, name="accounting_customers_table")` — جدول پیش‌فرض بدهکاران (HTMX `generic_table`)
-  - `path("accounting/customers/<int:party_id>/payments/table/", views_accounting.customer_payments_table, name="accounting_customer_payments_table")` — جدول پرداخت‌های مشتری (HTMX `generic_table`، جایگزین برش بی‌صدای `[:50]`)
-  - `path("accounting/customers/<int:party_id>/statement.pdf", views_accounting.customer_statement_pdf, name="accounting_customer_statement_pdf")` — خروجی PDF صورت‌حساب مشتری (با WeasyPrint، هم‌الگو با `sale_pdf` و `invoice_pdf`)
-  - `path("accounting/customers/<int:party_id>/aging.csv", views_accounting.customer_aging_csv, name="accounting_customer_aging_csv")` — خروجی CSV صورت‌حساب/سن بدهی مشتری (با `export_value` از `utils/table_export.py` برای امنیت فرمول و BOM فارسی اکسل)
+صفحه‌ی `messenger:chat` سایدبار ندارد.
 
-ثبت در `utils/navigation.py`:
-- `MULTI_ENTRY`: افزودن `"finance:accounting_customers"` چون از دو مسیر لینک می‌گیرد (`accounting_nav.html` و `dashboard/services.py` و `people/party_detail.html`). (حفظ `PAGE_PARENTS["finance:accounting_customers"] = ("finance:accounting_overview", [], {})`).
-- `NON_PAGE`: افزودن:
-  - `"finance:accounting_customers_table"`
-  - `"finance:customer_payments_table"`
-  - `"finance:accounting_customer_statement_pdf"`
-  - `"finance:customer_aging_csv"`
-- نکته: مسیر `?client_id=<id>` عمداً حفظ می‌شود تا لینک‌های موجود (`party_detail.html:15`، بوکمارک‌ها) نشکنند؛ و اگر در آینده خواستیم، می‌توان `/accounting/customers/<int:party_id>/` را هم اضافه کرد، ولی الان تغییر مسیر ضروری نیست و کم‌ریسک‌ترین راه حفظ `?client_id=` است.
+### ۲.۲ منو (سایدبار و کشو از یک منبع)
 
----
+| گروه | آیتم | مقصد | قابلیت | آیکون |
+|---|---|---|---|---|
+| بالا | «امروز» (مدیر) یا «کارهای من» (بقیه) | `home` | `staff.nav`؛ برچسب بر اساس `dashboard.manager` | `home` |
+| بالا | میز مالی | `finance:accounting_overview` | `accounting.access` | `wallet` |
+| پروژه‌ها | همه‌ی پروژه‌ها | `projects:list` (تا فاز ۴: `finance:accounting_projects`) | `projects.view_all` (تا فاز ۴: `accounting.access`) | `folder-kanban` |
+| پروژه‌ها | ارجاع کارها | `dashboard:stages` | `stages.assign` | `user-check` |
+| پروژه‌ها | معلق و لغوشده | `dashboard:suspended` | `suspended.view` | `alert-triangle` |
+| مالی | پرداخت‌ها و چک‌ها (با شمارنده) | `finance:payments_review` | `payments.review` | `credit-card` |
+| مالی | مشتریان | `people:customers` | `people.view` | `briefcase` |
+| مالی | فروش کالا | `finance:accounting_sales` | `accounting.access` | `tag` |
+| مالی | گزارش‌ها | `finance:accounting_reports` | `accounting.access` | `bar-chart-3` |
+| مالی | قفل ماه‌ها | `finance:accounting_periods` | `periods.lock` | `lock` |
+| انبار و خرید | انبار | `finance:accounting_inventory` | `accounting.access` | `package` |
+| انبار و خرید | خرید | `finance:accounting_purchases` | `accounting.access` | `receipt` |
+| تیم | وظایف | `tasks:list` | `tasks.manage` | `check-square` |
+| تیم | کارکنان | `people:staff` | `people.view` | `users` |
+| ابزارها (جمع‌شده) | پیام‌رسان | `messenger:inbox` | `messenger.use` | `message-circle` |
+| ابزارها | ارسال پیام | `notifications:broadcast_form` | `broadcast.use` | `send` |
+| ابزارها | کارت‌های بانکی | `finance:bank_cards` | `bank_cards.manage` | `banknote` |
+| ابزارها | موقعیت‌ها | `locations:list` | `locations.manage` | `map-pin` |
+| ابزارها | فایل منیجر | `filemanager:list` | `files.manage` | `folder` |
+| ابزارها | خدمات ما | `catalog:service_list` | `staff.nav` | `wrench` |
+| ابزارها | محصولات ما | `catalog:item_list` | `staff.nav` | `image` |
+| پایین | اطلاع‌رسانی‌ها | `dashboard:notifications` | `notifications.manage` | `bell` |
+| پایین | پنل مدیریت | `/admin/` | `admin.panel` | `settings` |
 
-## ۲. فاز ۲ — ویوها (`finance/views_accounting.py`)
+- گروه خالی نمایش داده نمی‌شود.
+- گروه «ابزارها» وقتی آیتم فعال داخلش است باز است.
 
-### ۲.۱. ویوی جدول پیش‌فرض بدهکاران: `_debtors_ctx(request)` و `customers_debtors_table`
-استفاده کامل از `utils.generic_table.build_table_context` (قانون ۱۷ `DESIGN_SYSTEM.md`):
-- `container_id="table-acc-debtors"`, `param_prefix="cd_"`, `list_url=reverse("finance:accounting_customers_table")`
-- ستون‌ها:
-  1. `مشتری` (`sort_field="name"`)
-  2. `تلفن`
-  3. `فاکتور باز` (`sort_field="n_open"`)
-  4. `سررسیدگذشته` (`sort_field="overdue_amount"`, `filter_key="has_overdue"`, `filter_type="boolean"`, `filter_field="has_overdue"`, `true_label="دارای سررسیدگذشته"`, `false_label="بدون سررسیدگذشته"`)
-  5. `قدیمی‌ترین مبنا` (`sort_field="oldest_base"`) — نمایش تاریخ شمسی + برچسب کوتاه `X روز تأخیر` / `Y روز مانده`
-  6. `مانده‌ی کل (تومان)` (`sort_field="outstanding"`, `filter_key="outstanding"`, `filter_type="number_range"`)
-- `search_fields=["name", "brand_name", "phone_number"]`
-- `export_extra`: `کد ملی / ثبت`, `نام برند`, `سقف اعتبار (تومان)`, `تعداد فاکتور سررسیدگذشته`, `آخرین پرداخت`
-- ترتیب پیش‌فرض: `order_by("-overdue_amount", "oldest_base", "-outstanding", "name")` (مشتریان با بیشترین سررسیدگذشته اول دیده شوند).
-- `row_builder`: لینک هر ردیف با `nav_reverse` به `reverse("finance:accounting_customers") + f"?client_id={p.id}"` (تا دکمه برگشت و فیلترهای جدول قبلی با `?next=` حفظ شوند).
-- نمایش جمع کل سطح صفحه (۲ کارت آماری یا ۳ کارت بالای جدول در حالت بدون `client_id`):
-  - `مجموع مانده‌ی بدهکاران` (کل زمان)
-  - `مجموع سررسیدگذشته` (کل زمان)
-  - `تعداد مشتریان دارای بدهی باز` / `دارای سررسیدگذشته`
-- توجه به لینک داشبورد مدیر (`dashboard/services.py:159`): تغییر URL کارت «فاکتور سررسیدگذشته» به `reverse("finance:accounting_customers") + "?cd_f_has_overdue=1"` تا با کلیک از داشبورد، دقیقاً مشتریان دارای سررسیدگذشته فیلترشده باز شوند!
+### ۲.۳ دکمه‌ی «ثبت جدید» در هدر
 
-### ۲.۲. ویوی جزئیات مشتری انتخاب‌شده در `customers_center_page`
-وقتی `client_id` معتبر داده شده:
-- واکشی `selected_client = Party.objects.filter(is_internal=False, pk=int(client_id)).first()`
-- فراخوانی `snapshot = customer_financial_snapshot(selected_client)`
-- ساخت کانتکست جدول پرداخت‌های مشتری (`_customer_payments_ctx(request, selected_client)`):
-  - `container_id="table-acc-customer-payments"`, `param_prefix="cp_"`, `page_size_default=10`
-  - `list_url=reverse("finance:customer_payments_table", args=[selected_client.id])`
-  - ستون‌ها: `تاریخ` (`sort_field="created_at"`, `filter_type="date_range"`), `فاکتور` (`sort_field="invoice__number"`), `روش` (`filter_type="select"`, `choices=Payment.Method.choices`), `مبلغ (تومان)` (`sort_field="amount"`), `وضعیت` (`filter_type="select"`, `choices=Payment.Status.choices`)
-  - لینک هر ردیف به `nav_reverse(request, "finance:payment_detail", args=[p.id])`
-  - رفع کامل برش بی‌صدای `[:50]` + اضافه‌شدن جستجو، فیلتر تاریخ، مرتب‌سازی، صفحه‌بندی و خروجی CSV/PDF (`tables.export`)!
-- واکشی `goods_sales = customer_goods_sales(selected_client)` (فروش کالا با همان شماره موبایل)
-- `picker_initial`: ارسال نام و شناسه‌ی مشتری به `remote_picker.js` تا هنگام باز شدن صفحه با `?client_id=...` کادر جستجو خالی نماند و کاربر ببیند کدام مشتری فعال است.
-- ثبت `AccountingEvent` با `kind=AccountingEvent.Kind.EXPORT` در خروجی‌های جدید CSV/PDF (هماهنگ با `utils/table_export.py:177`).
-
-### ۲.۳. خروجی‌های PDF و CSV صورت‌حساب مشتری
-- `customer_statement_pdf(request, party_id)`:
-  - محافظت با `@cap_required("accounting.access")`
-  - واکشی `Party` با `is_internal=False` و `customer_financial_snapshot(party)` + لیست کل پرداخت‌ها (با سقف منطقی مثل `500` و یادداشت اگر بیشتر بود)
-  - رندر قالب `templates/finance/customer_statement_pdf.html` (الگوبرداری از `invoice_pdf.html` و `table_pdf.html` با فونت `Vazirmatn` و A4، رنگ برند `#1A4A8A` به‌جای `#0d9488` تا با دیزاین سیستم یکی باشد)
-  - ثبت رویداد `AccountingEvent.Kind.EXPORT`
-  - هدرهای امنیتی: `Cache-Control: private, no-store` و `X-Content-Type-Options: nosniff`
-- `customer_aging_csv(request, party_id)`:
-  - محافظت با `@cap_required("accounting.access")`
-  - استفاده از BOM UTF-8 (`\ufeff`) و `utils.table_export.export_value` برای جلوگیری از CSV Formula Injection و نمایش صحیح در Excel فارسی
-  - ستون‌ها: `شماره فاکتور`, `پروژه`, `تاریخ صدور`, `تاریخ سررسید`, `مبنای محاسبه`, `مبلغ فاکتور (تومان)`, `پرداخت‌شده (تومان)`, `مانده (تومان)`, `روز نسبت به موعد`, `بازه سنی`
-  - ثبت رویداد `AccountingEvent.Kind.EXPORT`
-  - هدرهای `Cache-Control: private, no-store` و `X-Content-Type-Options: nosniff`
-
----
-
-## ۳. فاز ۳ — بهبود کوچک و امن `static/js/remote_picker.js`
-
-الان `fbRemotePicker` در حالت تک‌انتخابی (`multi: false`) دو نقص کوچک دارد که مستقیم روی این صفحه اثر می‌گذارد:
-1. بعد از رفرش یا آمدن از لینک `?client_id=5`، مقدار اولیه داخل `<input>` نمی‌نشیند (کد خط `205` فقط برای `multi` از `addChip` استفاده می‌کند).
-2. اگر کاربر یک مشتری را انتخاب کرده و بخواهد پاک کند، باید متن را دستی پاک کند.
-
-**اصلاح هدفمند (بدون تغییر در `multi: true`):**
-- در `multi: false`: پشتیبانی از `opts.initialValue` (رشته، مثل نام مشتری انتخاب‌شده) تا در load اولیه داخل `input.value` قرار گیرد.
-- پشتیبانی اختیاری از `opts.onClear` / دکمه کوچک ضربدر کنار کادر وقتی مقداری هست (یا فقط لینک `«همه‌ی بدهکاران»` در کنار کادر جستجو در تمپلیت که ساده‌تر و بدون پیچیدگی اضافی در `remote_picker.js` است — **توصیه:** فقط `opts.initialValue` به `remote_picker.js` اضافه شود و دکمه «بازگشت به فهرست بدهکاران» در تمپلیت باشد).
-- چون `remote_picker.js` در `@source` فایل `static/src/input.css:3` ثبت است، هیچ تغییر جدیدی در `@source` لازم نیست.
-- فقط از `textContent` / `createElement` استفاده می‌شود (بدون `innerHTML` یا sink ناامن).
-
----
-
-## ۴. فاز ۴ — رابط کاربری و تمپلیت‌ها (هماهنگ با `DESIGN_SYSTEM.md` و `unslop`)
-
-### ۴.۱. ساختار چیدمان صفحه‌ی `templates/finance/accounting_customers.html`
-
-#### حالت الف: بدون `client_id` (فهرست بدهکاران — قابل اقدام از همان نگاه اول)
-1. **هدر صفحه (`flex items-start justify-between gap-3 flex-wrap`)**:
-   - عنوان: `مرکز مشتریان` (`fb-page-title`)
-   - زیرتیتر کوتاه (بدون نقطه در پایان): `پیگیری مانده بدهی و سن فاکتورهای مشتریان` (`fb-page-sub`)
-2. **نوار ناوبری حسابداری**: `{% include "finance/partials/accounting_nav.html" %}`
-3. **کارت جستجوی سریع مشتری (`fb-card fb-pad flex flex-col gap-3`)**:
-   - `label` با `for` صریح و `id="party-picker-container"` (جستجوی سمت سرور برای رفتن مستقیم به هر مشتری، حتی مشتریان بدون بدهی یا بدون فاکتور)
-   - بدون متن تبلیغاتی/زائد
-4. **ردیف KPI بدهکاران (`grid grid-cols-2 lg:grid-cols-4 gap-3`)** با `finance/partials/stat_card.html`:
-   - `کل مانده بدهی (تومان)`
-   - `سررسیدگذشته (تومان)` (`tone="text-error"` اگر > 0)
-   - `مشتری دارای بدهی` (`count`)
-   - `مشتری سررسیدگذشته` (`tone="text-warning"` اگر > 0)
-5. **جدول بدهکاران**: `{% include "utils/partials/generic_table.html" %}` (جستجو، فیلتر سررسیدگذشته و بازه مانده، مرتب‌سازی، صفحه‌بندی و خروجی CSV/PDF آماده).
-
-#### حالت ب: با `client_id` (پرونده‌ی صورت‌حساب و سن بدهی مشتری)
-1. **هدر مشتری (`flex items-start justify-between gap-3 flex-wrap`)**:
-   - لینک بازگشت: `بازگشت به فهرست بدهکاران` → `{% url 'finance:accounting_customers' %}` (و اگر از `party_detail` آمده باشد با `?next=` دکمه‌ی برگشت `base.html` هم درست کار می‌کند)
-   - عنوان: نام مشتری (`fb-page-title`) + بج نقش‌ها (`fb-badge fb-badge-neutral`)
-   - خط متادیتا: شماره تماس با `<a href="tel:..." class="link link-hover font-technical">` و نام برند در صورت وجود
-   - ردیف دکمه‌های اقدام (`flex flex-wrap gap-2`):
-     - `پرونده طرف‌حساب` (`btn-soft btn-sm`, `nav_url 'people:party_detail' selected_client.id`)
-     - `خروجی CSV` (`btn-soft btn-sm`, آیکون `file-spreadsheet`) — مشروط به `caps.tables_export`
-     - `چاپ صورت‌حساب PDF` (`btn-primary btn-sm`, آیکون `file-down`) — تنها `btn-primary` این ناحیه و مشروط به `caps.tables_export`
-2. **نوار ناوبری حسابداری**: `{% include "finance/partials/accounting_nav.html" %}`
-3. **کارت جستجو / تعویض سریع مشتری** (کم‌جا، در یک ردیف فشرده):
-   - کادر `fbRemotePicker` با `initialValue` نام مشتری فعلی + لینک `همه‌ی بدهکاران`
-4. **ردیف KPI اصلی مشتری (`grid grid-cols-2 lg:grid-cols-4 gap-3`)** با `stat_card.html`:
-   - `کل مانده بدهی (تومان)` (نه «بدهی معوق»!)
-   - `سررسیدگذشته (تومان)` (`tone="text-error"` اگر > 0 و `hint` تعداد فاکتور سررسیدگذشته)
-   - `دریافت‌شده (تومان)` (`tone="text-success"` — جمع `paid_amount` روی فاکتورهای بدهی‌ساز)
-   - `منتظر تایید رسید (تومان)` (`tone="text-warning"` اگر > 0 — `hint`: «تا تایید از مانده کم نمی‌شود»)
-5. **نوار/کارت Moment: شکست سن بدهی (Aging Breakdown Card)** — `fb-card fb-pad flex flex-col gap-4`:
-   - تیتر: `تفکیک سن بدهی` (`fb-section-title`) + جمع کل در سمت مقابل با `span.font-technical`
-   - **یک نوار افقی انباشته (`flex w-full h-3 overflow-hidden rounded-field bg-base-200`)** با بخش‌های متناسب با درصد هر ۵ بازه (`current`, `1-30`, `31-60`, `61-90`, `over-90`)
-   - **شبکه‌ی ۵ ستونه از بازه‌ها (`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3`)** زیر نوار:
-     - هر بازه: یک نقطه‌ی رنگی کوچک `w-2 h-2 rounded-full` + برچسب بازه + مبلغ با `span.font-technical` + تعداد فاکتور (`۲ فاکتور`)
-     - بازه‌ی صفر با کنتراست آرام (`fb-muted`) تا بازه‌های دارای بدهی فوراً دیده شوند
-     - در نتیجه جمع ۵ بازه **همیشه دقیقاً برابر** `کل مانده بدهی` است (رفع باگ گم‌شدن ۳۱–۶۰ و ۶۱–۹۰!)
-6. **نوار سقف اعتبار** (فقط اگر `selected_client.credit_limit > 0`):
-   - نمایش داخل `fb-inset flex flex-col gap-2`: سقف اعتبار، مصرف‌شده، مانده‌ی اعتبار (یا هشدار `alert alert-soft alert-error` اگر از سقف عبور کرده باشد) + یک `progress` بار ساده با `aria-valuenow` و `aria-label`.
-7. **جدول سن بدهی فاکتورهای باز** (Partial مشترک جدید: `templates/finance/partials/customer_aging_table.html`):
-   - `caption` مخفی برای صفحه‌خوان (`sr-only`) و `scope="col"` روی همه‌ی `<th>`ها
-   - ستون‌ها:
-     1. `شماره فاکتور` → `<a href="{% nav_url 'finance:portal_invoice_detail' r.invoice.uuid %}" class="link link-hover"><span class="font-technical">{{ r.invoice.number|fa_digits }}</span></a>`
-     2. `پروژه` → `<a href="{% nav_url 'finance:accounting_project' r.invoice.project_id %}" class="link link-hover">{{ r.invoice.project.name }}</a>`
-     3. `تاریخ صدور` → `<span class="font-technical">{{ r.invoice.issue_date|to_jalali }}</span>`
-     4. `سررسید / مبنا` → اگر `due_date` دارد تاریخ سررسید + `<span class="text-xs fb-muted block">مبنا: سررسید</span>`، وگرنه `—` + `<span class="text-xs fb-muted block">مبنا: صدور</span>`
-     5. `مانده (تومان)` → `<span class="font-technical font-semibold">{{ r.remaining|intcomma_fa }}</span>` (بدون `font-technical` روی خود `<td>`!)
-     6. `وضعیت موعد` → متن خوانای `{{ r.timing_label }}` (`۵ روز مانده` / `امروز` / `۱۲ روز تأخیر`)
-     7. `بازه` → `<span class="fb-badge fb-badge-{{ r.variant }}">{{ r.bucket_label }}</span>`
-   - حالت خالی دقیق (بدون لحن کلیشه‌ای): `فاکتور بازی برای این مشتری ثبت نشده`
-8. **بخش پیش‌فاکتورهای منتظر تایید مشتری** (فقط اگر `waiting_proformas` غیرخالی باشد):
-   - لیست کوتاه با `fb-inset` و لینک به `portal_invoice_detail` + برچسب واضح «در بدهی حساب نشده»
-9. **بخش پرداخت‌های ثبت‌شده‌ی مشتری**:
-   - با `{% include "utils/partials/generic_table.html" %}` (موتور استاندارد پروژه؛ با صفحه‌بندی، فیلتر وضعیت/روش/تاریخ، جستجو، خروجی CSV/PDF و لینک مستقیم به `finance:payment_detail`)
-10. **بخش فروش کالا بیرون از پروژه** (فقط اگر `goods_sales.count > 0`):
-    - کارت آرام با یک `alert alert-soft alert-info` کوتاه: «این فروش‌ها بر اساس شماره تماس مشترک پیدا شده‌اند و در مانده‌ی فاکتور پروژه‌ها حساب نمی‌شوند» + جدول جمع‌وجور یا لینک مستقیم به `finance:accounting_sale_customer`.
-
-### ۴.۲. استفاده مجدد در `templates/people/party_detail.html`
-- جایگزینی کارت اشتباه خط `22` (`۱ تا ۹۰ روز گذشته` که فقط `days_1_30` نشان می‌داد) با همان Partial مشترک شکست سنی (`templates/finance/partials/customer_aging_breakdown.html`) و جدول مشترک (`templates/finance/partials/customer_aging_table.html`).
-- به این ترتیب دو صفحه دیگر عدد/برچسب متناقض ندارند و هر دو از یک منبع تغذیه می‌شوند.
-
-### ۴.۳. بررسی و پاک‌سازی `docs/DESIGN_SYSTEM.md` و CSS
-- کنترل استفاده از کلاس‌های موجود فقط (`fb-card`, `fb-pad`, `fb-inset`, `fb-badge-*`, `fb-stat-value`, `fb-stat-label`, `fb-hint`, `alert alert-soft alert-*`, `font-technical`).
-- بدون اضافه کردن کلاس سفارشی غیرضروری در `input.css` مگر در صورت نیاز واقعی (مثل عرض‌های درصدی در نوار Aging با `style="width: ...%"`).
-- **توجه به Tailwind v4:** اگر کلاس جدیدی در `accounting_customers.html` یا partialها نوشته شود، در `static/src/input.css` از طریق `@source "../../templates/**/*.html"` پوشش داده می‌شود و در پایان باید `pnpm run build:css` (یا دستور build تعریف‌شده در `package.json`) اجرا شود.
-
----
-
-## ۵. فاز ۵ — بازبینی موارد امنیتی و قوانین محافظ
-
-- بررسی عدم استفاده از `is_staff` یا مقایسه مستقیم `role` در فایل‌های ویرایش‌شده (`utils/tests_guards.py`).
-- بررسی عدم وجود `innerHTML` / `outerHTML` / `insertAdjacentHTML` / `eval` در `remote_picker.js` و اسکریپت inline تمپلیت.
-- بررسی استفاده از `|person_name` به‌جای `get_full_name|default:...` در تمپلیت‌های جدید.
-- بررسی استفاده از `{% nav_url %}` / `nav_reverse` برای همه‌ی لینک‌های `MULTI_ENTRY` (`finance:accounting_project`, `finance:portal_invoice_detail`, `finance:payment_detail`, `people:party_detail`).
-- بررسی `cap_required("accounting.access")` روی تمام ویوهای جدید (کاربر بدون دسترسی `404` و ناشناس `302`).
-- بررسی `tables.export` روی دکمه‌ها و ویوهای خروجی CSV/PDF (بدون این قابلیت، `404`).
-- بررسی نبود `font-technical` روی `div` / `td` بلوکی و نبود متن فارسی «تومان» داخل `font-technical`.
-
----
-
-## ۶. فاز ۶ — تست‌ها و راستی‌آزمایی
-
-### ۶.۱. تست‌های واحد و یکپارچه (اضافه کردن فایل `finance/tests_customers_center.py`)
-1. **منطق `aging.py`**:
-   - توزیع صحیح در هر ۵ بازه (`current`, `1-30`, `31-60`, `61-90`, `over-90`) و اینکه `sum(b["amount"] for b in summary["buckets"]) == summary["total_outstanding"]`.
-   - `base_kind == "due"` وقتی `due_date` پر است و `"issue"` وقتی خالی است.
-   - `timing_label` برای `delta < 0` («روز مانده»)، `delta == 0` («امروز»)، `delta > 0` («روز تأخیر»).
-   - ترتیب قطعی `rows`: پرتأخیرترین اول، سپس بیشترین مانده.
-   - پیش‌فاکتور تاییدنشده و فاکتور لغوشده در بدهی و جدول بدهکاران نمی‌آیند.
-   - `customer_financial_snapshot`: محاسبه `paid_total`, `pending_total`, `credit_remaining`, `credit_exceeded`.
-2. **دسترسی و خطاها**:
-   - ناشناس → `302` روی صفحه، جدول‌ها و خروجی‌ها.
-   - تکنسین/مشتری → `404` روی صفحه، جدول‌ها و خروجی‌ها.
-   - مدیر و حسابدار → `200`.
-   - `client_id` غیرعددی یا ناموجود → `302` به `accounting_customers` با پیام خطای فارسی.
-   - طرف‌حساب بدون فاکتور → `200` (نه `404`) با حالت خالی تمیز.
-3. **رندر و جریان کار**:
-   - بدون `client_id`: جدول پیش‌فرض بدهکاران لود می‌شود، فیلتر `?cd_f_has_overdue=1` کار می‌کند، مشتریان دارای سررسیدگذشته اول دیده می‌شوند.
-   - با `client_id`: همه ۵ بازه در نوار/جدول دیده می‌شوند، `due_date` و مبنا نمایش داده می‌شوند، لینک‌های `portal_invoice_detail`, `accounting_project`, `payment_detail`, `people:party_detail` در HTML هستند.
-   - پرداخت‌های بیش از ۵۰ رکورد در جدول `customer_payments_table` صفحه‌بندی می‌شوند (هیچ رکوردی بی‌صدا گم نمی‌شود).
-   - پیش‌فاکتور منتظر تایید در بخش جداگانه نمایش داده می‌شود.
-   - بخش فروش کالا با شماره مشترک فقط وقتی `Sale` مرتبط وجود دارد نشان داده می‌شود و با تذکر جدابودن.
-4. **خروجی‌ها و ناوبری**:
-   - `customer_aging_csv`: BOM فارسی، هدرهای درست، مقادیر امن در برابر فرمول (`=SUM(...)` با `'` شروع شود)، هدر `private, no-store` و ثبت `AccountingEvent(kind=EXPORT)`.
-   - `customer_statement_pdf`: پاسخ `200` با `application/pdf`، هدر `private, no-store` و ثبت `AccountingEvent(kind=EXPORT)`.
-   - ثبت بودن نام‌های جدید در `utils/navigation.py` (`MULTI_ENTRY` / `NON_PAGE`).
-5. **عدم رگرسیون**:
-   - تست `people/tests.py` و `party_detail` با نوار و جدول مشترک Aging (تضمین رفع باگ «۱ تا ۹۰ روز»).
-   - تست `finance/tests_portal_4d.py`, `finance/tests_invoice_control.py`, `utils/tests_guards.py`, `utils/tests_navigation.py`, `core/tests_capabilities.py`.
-
-### ۶.۲. بررسی بصری و دستی (اگر سرور/دیتابیس آماده باشد)
-- بیلد CSS با `pnpm` (چک کردن `package.json`).
-- اجرای `uv run python manage.py test ... --keepdb --noinput` (پس از اطمینان از فعال بودن Postgres/Redis).
-- بررسی صفحه در حالت روشن و تاریک و عرض موبایل (`360px`) و دسکتاپ (`1280px`):
-  - حالت بدون `client_id`
-  - حالت با `client_id` پر (چند فاکتور در بازه‌های مختلف، سقف اعتبار، پرداخت‌های متعدد)
-  - حالت با `client_id` بدون فاکتور
-  - `people/party_detail`
-
----
-
-## ۷. خلاصه فایل‌هایی که تغییر می‌کنند یا ساخته می‌شوند
-
-| فایل | نوع تغییر | توضیح |
+| آیتم | مقصد | قابلیت |
 |---|---|---|
-| `finance/aging.py` | ویرایش | افزودن `BUCKET_ORDER`/`VARIANTS`/`BAR_CLASSES`، متادیتای موعد و مرتب‌سازی، `summary["buckets"]`، `customer_financial_snapshot`، `debtors_queryset`، `customer_goods_sales` |
-| `finance/views_accounting.py` | ویرایش | `@cap_required`، حذف `invoices__isnull=False`، ریدایرکت تمیز برای `client_id` نامعتبر، افزودن `_debtors_ctx`، `customers_debtors_table`، `_customer_payments_ctx`، `customer_payments_table`، `customer_statement_pdf`، `customer_aging_csv` |
-| `finance/urls.py` | ویرایش | افزودن ۴ مسیر جدید (`table/`, `payments/table/`, `statement.pdf`, `aging.csv`) |
-| `utils/navigation.py` | ویرایش | افزودن `accounting_customers` به `MULTI_ENTRY` و ۴ مسیر جدید به `NON_PAGE` |
-| `dashboard/services.py` | ویرایش جزئی | لینک کارت «فاکتور سررسیدگذشته» → `?cd_f_has_overdue=1` |
-| `people/views.py` | ویرایش جزئی | استفاده از `customer_financial_snapshot` در `party_detail`؛ حذف `invoices__isnull=False` در `people_search` (`kind=parties`) |
-| `static/js/remote_picker.js` | ویرایش جزئی | پشتیبانی `opts.initialValue` در حالت `multi: false` |
-| `templates/finance/partials/customer_aging_breakdown.html` | جدید | نوار انباشته‌ی ۵ بازه + گرید مقادیر (مشترک) |
-| `templates/finance/partials/customer_aging_table.html` | جدید | جدول سن بدهی استاندارد و دسترس‌پذیر با لینک‌ها و مبنای تاریخ (مشترک) |
-| `templates/finance/accounting_customers.html` | بازنویسی | دو حالت پیش‌فرض بدهکاران و پرونده مشتری طبق `DESIGN_SYSTEM.md` و اصول `unslop` |
-| `templates/finance/customer_statement_pdf.html` | جدید | قالب PDF صورت‌حساب مشتری (WeasyPrint، فونت Vazirmatn، رنگ `#1A4A8A`) |
-| `templates/people/party_detail.html` | ویرایش | جایگزینی کارت اشتباه «۱ تا ۹۰ روز» و جدول قبلی با partialهای مشترک |
-| `finance/tests_customers_center.py` | جدید | پوشش کامل منطق، دسترسی، UI، جدول‌ها، خروجی‌ها و نبود برش `[:50]` |
+| پروژه | `projects:new_project_form` | `projects.create` |
+| خرید | `inventory:purchase_new` | `purchases.create` |
+| فروش کالا | `finance:accounting_sale_new` | `sales.create` |
+| وظیفه | `tasks:new` (تا فاز ۹: `tasks:list`) | `tasks.manage` |
+| کالا | `inventory:item_new` | `items.create` |
+| مصرف یا تعدیل انبار | `inventory:stock_movement_new` | `inventory.manage` |
+| انتقال بین انبارها | `inventory:stock_transfer_new` | `inventory.manage` |
+| پیام | `notifications:broadcast_form` | `broadcast.use` |
+| کاربر | `accounts:register_staff` | `people.edit` (گیت واقعی ویو را تأیید کن) |
+
+### ۲.۴ هدر
+
+- **کارکنان:** دکمه‌ی `menu` (کشو)، بازگشت، لوگو (در `lg` با سایدبار مخفی)، «ثبت جدید»، پیام‌رسان، اعلان‌ها، منوی حساب.
+- **منوی حساب کارکنان:** فقط تم (با همان `id="theme-toggle"`)، تغییر رمز و خروج.
+- **مشتری و مهمان:** بدون تغییر، با لینک‌های «خدمات ما» و «محصولات ما».
+
+### ۲.۵ تب‌های بخش (لینکی)
+
+| بخش | تب‌ها |
+|---|---|
+| پروژه‌ها (فاز ۴) | وضعیت اجرا (`projects:list`) ، وضعیت مالی (`finance:accounting_projects`) |
+| انبار | موجودی، حرکات، انبارها (فقط با مجوز مدیریت انبارها) + منوی «عملیات انبار» |
+| خرید | خریدها، تأمین‌کننده‌ها |
+| مشتریان (موقت تا فاز ۷) | همه (`people:customers`)، بدهکاران (`finance:accounting_customers`)، خریداران کالا (`finance:accounting_sales?tab=leads`) |
+
+«عملیات انبار»: مصرف یا تعدیل، انتقال، ورود گروهی و انبارگردانی (`inventory.manage`)؛ کالای جدید (`items.create`).
+
+### ۲.۶ Breadcrumb و بازگشت
+
+- Breadcrumb سلسله‌مراتب ثابت است و از `PAGE_PARENTS` ساخته می‌شود.
+- دکمه‌ی بازگشت «از کجا آمدم» است (`?next`). در دسکتاپ فقط با `next` معتبر دیده می‌شود. در موبایل همیشه هست.
+- مقصدهای منو (`MENU_ROOTS`) فقط با `next` معتبر دکمه‌ی بازگشت دارند.
+- لینک بازگشت هاردکد در صفحه‌های کارکنان حذف می‌شود.
+
+### ۲.۷ خانه‌ی تازه‌ی لینک‌های فعلی
+
+| محل فعلی | لینک | خانه‌ی تازه |
+|---|---|---|
+| داشبورد | پروژه جدید، ثبت خرید، کالای جدید، کاربر جدید | «ثبت جدید» |
+| داشبورد | انبارها، انتقال بین انبارها | بخش انبار (انتقال فقط با `inventory.manage`) |
+| داشبورد | مرکز حسابداری | «میز مالی» |
+| داشبورد | پرداخت‌ها، قفل ماه‌ها، ارسال پیام، وظایف، اطلاع‌رسانی‌ها، ارجاع، معلق‌ها، پنل مدیریت | آیتم منو |
+| داشبورد | افراد | «مشتریان» و «کارکنان» |
+| `accounting_nav` | نمای کلی | میز مالی |
+| `accounting_nav` | پروژه‌ها | همه‌ی پروژه‌ها ← تب «وضعیت مالی» |
+| `accounting_nav` | موجودی، حرکات، انبارها، انتقال | بخش انبار |
+| `accounting_nav` | خریدها، تأمین‌کننده‌ها | بخش خرید |
+| `accounting_nav` | مرکز مشتریان | مشتریان ← بدهکاران |
+| `accounting_nav` | پرداخت‌ها، فروش، گزارش‌ها، معلق‌ها، قفل ماه | آیتم منو |
+| منوی آواتار کارکنان | همه‌ی لینک‌های عملیاتی و کاتالوگ | منو |
 
 ---
 
-## ۸. ترتیب اجرا (برای کمترین ریسک)
-1. **گام ۱:** `finance/aging.py` + تست‌های واحد آن
-2. **گام ۲:** `finance/urls.py` + `utils/navigation.py` + `finance/views_accounting.py` + `people/views.py` + `dashboard/services.py`
-3. **گام ۳:** `static/js/remote_picker.js` + partialهای مشترک + `accounting_customers.html` + `party_detail.html` + `customer_statement_pdf.html`
-4. **گام ۴:** بیلد CSS (در صورت نیاز) + نوشتن و اجرای `finance/tests_customers_center.py` + اجرای تست‌های مرتبط و `tests_guards`
+## ۳. فازها
 
-- **وضعیت اجرا:** تکمیل‌شده روی شاخه‌ی `feat/accounting-customers-center` (تست‌های SQLite و Postgres سبز، بیلد CSS سبز، بررسی‌های محافظ سبز؛ فقط بررسی بصری دستی روی مرورگر در light/dark و 360px/1280px باقی مانده)
-  - [x] **فاز ۱.۱ — `finance/aging.py`**: ثابت‌های `BUCKET_ORDER`/`BUCKET_LABELS`/`BUCKET_VARIANTS`/`BUCKET_KEYS`/`BUCKET_BAR_CLASSES`، فیلدهای متادیتای موعد و مرتب‌سازی قطعی در `get_customer_aging_data`، `summary["buckets"]`، `customer_financial_snapshot`، `debtors_queryset`، `debtors_stats` و `customer_goods_sales` نوشته شد.
-  - [x] **فاز ۱.۲ و ۲ — `finance/urls.py`, `utils/navigation.py`, `finance/views_accounting.py`, `people/views.py`, `dashboard/services.py`**: ۴ مسیر جدید ثبت شد، ناوبری `MULTI_ENTRY`/`NON_PAGE` به‌روز شد، لینک داشبورد به `?cd_f_has_overdue=1` تغییر یافت، `people_search(kind=parties)` و `customers_center_page` بدون شرط `invoices__isnull=False` کار می‌کنند، جدول‌های `generic_table` بدهکاران و پرداخت‌ها و خروجی‌های PDF/CSV (با `tables.export`، `AccountingEvent.Kind.EXPORT` و هدرهای `private, no-store`) اضافه شدند.
-  - [x] **فاز ۳ — `static/js/remote_picker.js`**: پشتیبانی از `opts.initialValue` در حالت `multi: false` اضافه شد (بدون تغییر در `multi: true` و بدون `innerHTML`).
-  - [x] **فاز ۴ — تمپلیت‌ها (`customer_aging_breakdown.html`, `customer_aging_table.html`, `accounting_customers.html`, `customer_statement_pdf.html`, `party_detail.html`)**: نوار انباشته‌ی ۵ بازه، جدول دسترس‌پذیر سن بدهی با لینک‌های `nav_url` و مبنای تاریخ، دو حالت صفحه مرکز مشتریان، قالب PDF صورت‌حساب با رنگ `#1A4A8A` و جایگزینی کارت اشتباه «۱ تا ۹۰ روز» در `party_detail.html` انجام شد.
-  - [x] **فاز ۵ و ۶ — بررسی‌های محافظ، بیلد CSS و تست‌ها**:
-    - `pnpm run build`: سبز (`Done in 470ms`)
-    - `manage.py check` و `makemigrations --check --dry-run`: سبز (`No changes detected`)
-    - SQLite (`finance.tests_customers_center`, `finance.tests_portal_4d`, `finance.tests_invoice_control`, `people.tests`, `utils.tests_guards`, `utils.tests_navigation`, `core.tests_capabilities`): `46/46 OK`
-    - PostgreSQL (`TEST_ON_POSTGRES=True`, `finance.tests_customers_center`, `people.tests`, `dashboard`): `34/34 OK`
-    - بررسی نبود `innerHTML`/`outerHTML`/`insertAdjacentHTML`/`eval`/`font-black`/`font-technical` روی بلوک/`تومان` داخل `font-technical`: `0` مورد
-    - **یادداشت/انحراف:** بخش فروش کالای بیرون از پروژه طبق گزینه‌ی پیشنهادی بریف به‌صورت خلاصه‌ی جداگانه با هشدار و لینک به `accounting_sale_customer` پیاده‌سازی شد. لینک «مرکز مشتریان» در `party_detail.html` با `?client_id=...&next=...` ساخته شد چون `{% nav_url %}` کوئری‌استرینگ جداگانه نمی‌پذیرد. بررسی بصری دستی در مرورگر (light/dark و 360px/1280px) انجام نشده و نیاز به چک روی ماشین شما دارد.
+---
 
-قبل از شروع پیاده‌سازی فقط یک تصمیم را تأیید کنید: اگر فروش کالای بیرون از پروژه (`inventory.Sale`) با شماره‌ی موبایل مشتری مشترک بود، فقط **خلاصه‌ی جداگانه با لینک به صفحه‌ی فروش مشتری** نمایش داده شود (پیشنهادی، بدون ادغام در مانده‌ی پروژه‌ها)، یا فعلاً این بخش اصلاً اضافه نشود؟ اگر همین برنامه را تأیید می‌کنید، شروع می‌کنم.
+### فاز ۰: رفع باگ‌ها و آیکون‌ها (`ux/p0-bugfix`)
+
+**اول بخوان**
+
+- `inventory/services.py`: توابع `user_can_manage_inventory`، `user_can_manage_warehouses`، `user_can_create_items` و `create_purchase_from_form`.
+- `finance/services.py` (تأیید پرداخت)، `finance/accounting.py` (تسویه)، `projects/services.py` (ارجاع).
+- `static/js/uploader.js`، `utils/tests_guards.py`، `core/tests_capabilities.py`، `utils/test_helpers.py`.
+
+**هفت باگ.** هر کدام را اول با تست قرمز تأیید کن، بعد اصلاح کن.
+
+| # | باگ | محل | اصلاح |
+|---|---|---|---|
+| ۱ | مدیر لینک «انتقال بین انبارها» را می‌بیند ولی ویو `inventory.manage` می‌خواهد | `dashboard/overview.html`، `accounting_nav.html` | لینک با `caps.inventory_manage`. دسترسی مدیر را باز نکن. لینک «انبارها» را هم با شرط واقعی ویوی آن یکی کن |
+| ۲ | آیکون‌های `pause-circle` و `plus-circle` در sprite نیستند | `final_review.html`، `technician_home.html` | افزودن به sprite و `ICONS.md` |
+| ۳ | `data-category="{{ c.category }}"` عنوان تب می‌دهد ولی گزینه‌ها `key` دارند | `bank_cards.html` | `c.category.key` |
+| ۴ | خطای تأیید بازبینی نهایی ریدایرکت می‌کند و ورودی‌ها پاک می‌شوند | `projects/views_ops.py::final_review` | رندر دوباره با مقادیر POST (پایین) |
+| ۵ | `text-neutral` در تم تاریک ناخواناست | `accounting_report.html` | `fb-muted` |
+| ۶ | مدیر بعد از «کالای جدید» به `home?tab=stock` می‌رود که برایش داشبورد است | `inventory/views.py::_stock_tab_url`، `item_form.html`، `warehouse_list.html` | تابع آگاه از کاربر: `accounting.access` ← `finance:accounting_inventory`، وگرنه `home?tab=stock` |
+| ۷ | ردیف ناقص خرید بی‌صدا حذف می‌شود | `purchase_lines_editor.html` | ردیف نیمه‌پر جلوی ثبت را بگیرد (پایین) |
+
+**نکته‌ی باگ ۴**
+
+- ساخت context را به یک تابع ببر که `posted` اختیاری می‌گیرد.
+- بعد از rollback، `project` و `stage` را **دوباره از دیتابیس بخوان**. آبجکت در حافظه ممکن است تغییر کرده باشد.
+- `final_qty_*`، `reason_*`، `cover_*` و `comment` از POST پر شوند.
+- `data-suggested` همان پیشنهاد سرور بماند.
+
+**نکته‌ی باگ ۷**
+
+- ردیف کاملاً خالی نادیده گرفته شود.
+- ردیف نیمه‌پر جلوی submit را بگیرد و هشدار فقط روی همان ردیف دیده شود (نه روی ردیف خالی اولیه).
+- ترتیب شنونده‌ها با `uploader.js` را بسنج. اگر uploader زودتر ارسال می‌کند از فاز capture استفاده کن.
+- اگر `create_purchase_from_form` هم ردیف ناقص را رد می‌کند و خطا نمی‌دهد، `ValueError` با شماره‌ی ردیف بده.
+
+**موارد مشابه**
+
+- [ ] از دست رفتن ورودی با redirect بعد از خطا را در `payment_decide`، `stock_movement_new`، `stock_transfer_new`، `assign_stage_page` و `purchase_edit` با رندر دوباره رفع کن. فرم‌های صفحه‌ی فاکتور در فاز ۵ رفع می‌شوند.
+- [ ] کادر «نام برند» تأمین‌کننده‌ی شرکتی در `purchase_new` و `accounting_purchase_edit` احتمالاً هیچ‌وقت ظاهر نمی‌شود، چون JS آن فقط در فرم ثبت پروژه است. تأیید کن و با شنونده‌ی تفویضی در همین دو صفحه رفع کن. partial مشترک را عوض نکن.
+- [ ] ایموجی `⚠️` در `accounting_report.html` و `accounting_periods.html` با آیکون `alert-triangle` عوض شود.
+- [ ] در `base.html`، `animate-shake` فقط برای `alert-error` باشد. پیام خطا خودکار محو نشود.
+- [ ] هر `{% url %}` در تمپلیت‌های کارکنان را با گیت ویوی مقصد تطبیق بده. ناهم‌خوانی‌ها را گزارش و رفع کن.
+- [ ] همه‌ی `{% icon %}`ها و `empty_icon`ها را با sprite تطبیق بده.
+- [ ] هر `data-*` را که از `__str__` مدل پر می‌شود ولی JS کلید لازم دارد بررسی کن.
+
+**آیکون‌ها.** همه با `viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`:
+
+```xml
+<!-- pause-circle -->
+<circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/>
+<!-- plus-circle -->
+<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>
+<!-- chevron-down -->
+<path d="m6 9 6 6 6-6"/>
+<!-- chevron-left -->
+<path d="m15 18-6-6 6-6"/>
+<!-- arrow-up -->
+<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
+<!-- folder -->
+<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+```
+
+**پذیرش**
+
+- [ ] تست: مدیر روی `stock_transfer_new` جواب ۳۰۲ می‌گیرد و صفحه‌هایش آن URL را ندارند.
+- [ ] تست نگهبان: هر نام آیکون ثابت در تمپلیت‌ها و `empty_icon`ها در sprite هست.
+- [ ] تست: `data-category` کارت برابر `key` تب است.
+- [ ] تست: خطای بازبینی نهایی ← ۲۰۰، مقادیر در پاسخ، وضعیت مرحله و حرکت انبار بدون تغییر.
+- [ ] تست: مقصد بعد از ثبت کالا برای مدیر و انباردار.
+- [ ] تست: ردیف ناقص خرید هیچ `Purchase` نمی‌سازد.
+- [ ] تست: خطای تأیید پرداخت مبلغ واردشده را نگه می‌دارد و پرداخت `pending` می‌ماند.
+- [ ] تست دستی: ویرایش کارت، ثبت خرید با ردیف نیمه‌پر، هر دو تم.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۱: پایه‌های مشترک (`ux/p1-foundations`)
+
+**اول بخوان**
+
+- `utils/navigation.py` و تست‌های ناوبری.
+- `static/js/upload_progress.js`، `uploader.js`، `checklist.js`، `catalog_manage.js`، `jalali_picker.js`، `money_input.js`.
+- نسخه‌ی `static/js/htmx.min.js`.
+- grep کامل `confirm(`، `alert(`، `prompt(`، `hx-confirm` و «بازگشت».
+
+**الف) پنجره‌ی تأیید (`static/js/confirm.js`)**
+
+- یک `<dialog id="fb-confirm">` در `base.html`.
+- `window.fbConfirm({title, body, okLabel, danger})` یک Promise برمی‌گرداند.
+- `form[data-fb-confirm]`: شنونده‌ی `submit` در فاز capture با `preventDefault` و `stopImmediatePropagation`. بعد از تأیید `requestSubmit(submitter)`.
+- اگر `hx-confirm` وجود دارد، رویداد `htmx:confirm` هم به همین پنجره برود.
+- جایگزینی:
+  - `user_detail.html`: متن هشدار بازنشانی رمز کامل بماند.
+  - `item_form.html`: حذف همیشگی.
+  - `task_form.js`، `catalog_manage.js`، `checklist.js`.
+  - `proforma_page.js`: خطای بررسی حذف داخل صفحه نوشته شود.
+  - `stock_transfer_new.html`: یکی‌بودن مبدأ و مقصد **خطای زیر فیلد** باشد، نه پنجره.
+
+**ب) فرم داخل پنجره با حفظ ورودی**
+
+- `static/js/dialog_form.js` برای `form[data-fb-dialog-form]`:
+  - ارسال با `fetch` و هدر `X-FB-Dialog: 1`.
+  - دکمه‌ی submitter و مقدارش هم فرستاده شود.
+  - دکمه‌ها تا پایان درخواست قفل باشند.
+  - `{ok:false, error}` داخل همان پنجره نوشته شود و هیچ ورودی (حتی فایل) پاک نشود.
+  - `{ok:true, redirect}` صفحه را ببرد. اگر آدرس همان صفحه است `reload`.
+- `utils/form_response.py`: دو تابع `done(...)` و `fail(...)`. با هدر بالا JSON برمی‌گردانند و بدون آن همان رفتار فعلی (پیام + redirect).
+- فرم فایل‌دار باید `data-upload-progress` داشته باشد (قانون ۳۴). بعد از خواندن `upload_progress.js` آن را طوری گسترش بده که فقط **یک** شنونده مالک submit باشد و خطای JSON را داخل پنجره نشان دهد.
+
+**ج) راهنمای بازشونده**
+
+- کلاس `fb-more` روی `<details>`: یک خط همیشه دیده می‌شود و توضیح کامل با «بیشتر» باز می‌شود.
+
+**د) Breadcrumb و بازگشت (`utils/navigation.py`)**
+
+- `PAGE_LABELS` برای همه‌ی صفحه‌های `PAGE_PARENTS` و `TOP_LEVEL`.
+- `MENU_ROOTS`: مقصدهای جدول ۲.۲. طبقه‌بندی آن‌ها عوض نمی‌شود.
+- والد آگاه از کاربر برای `inventory:item_new`، `item_edit` و `warehouse_list` (هم‌منطق باگ ۶).
+- `resolve_breadcrumbs(request)`: زنجیره‌ی والدها. والدی که کاربر دسترسی ندارد حذف شود. هرگز استثنا ندهد.
+- برچسب پویا (مثلاً نام پروژه) از `request.fb_crumb_labels` که ویو پر می‌کند.
+- `back_from_next` در context.
+- `redirect_next(request, default)` و `keep_next(request, url)` تا `next` بعد از POST گم نشود. فرم‌هایی که `action` جدا دارند `next` پنهان بگیرند.
+- هدر کارکنان از کلاس تازه‌ی `fb-back-staff` استفاده کند (در `lg` بدون `next` مخفی). قاعده‌ی `.fb-back` برای مشتری بماند.
+
+**ه) حذف لینک بازگشت هاردکد** (سیاهه را با grep کامل کن)
+
+- `dashboard/`: assign_stage، held_detail، notification_detail، notifications، stages، suspended.
+- `finance/`: accounting_project، accounting_purchase، accounting_purchase_edit، accounting_sale، accounting_sale_form، accounting_sale_customer، accounting_supplier، accounting_customers، payment_detail.
+- `inventory/`: item_form، warehouse_list.
+- `people/`: party_detail، party_edit، user_detail، user_edit.
+- `projects/`: proforma_editor، final_review، staff_project_overview، technician_edit_project.
+- `notifications/broadcast_detail` و `tasks/`: task_detail، task_edit.
+- دکمه‌های «انصراف» بمانند ولی مقصدشان `back_url` باشد. صفحه‌های پرتال و ورود دست نخورند.
+
+**پذیرش**
+
+- [ ] تست نگهبان: در JS و تمپلیت‌های کارکنان `confirm(`، `alert(`، `prompt(` و `hx-confirm` بومی نیست. مستثنا: vendor، htmx، admin، messenger، filemanager، website.
+- [ ] تست: `next` بیرونی رد می‌شود؛ `next` معتبر بعد از POST حفظ می‌شود.
+- [ ] تست: Breadcrumb لینکی به صفحه‌ی غیرمجاز نمی‌دهد.
+- [ ] تست: `form_response` با هدر JSON و بدون هدر redirect می‌دهد.
+- [ ] تست دستی: تأیید حذف و بازنشانی، `Esc`، دوبار کلیک، صفحه‌های مشتری بدون تغییر.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۲: پوسته و ناوبری (`ux/p2-shell`)
+
+**اول بخوان**
+
+- تمپلیت‌های `messenger` و `filemanager` (فقط خواندن): چطور `body_class`، `main_class` و `--fb-app-h` را استفاده می‌کنند.
+- گیت ویوی `register_staff` در `accounts/views.py`.
+- `user_can_manage_warehouses`.
+- `people/services.py` (برچسب صفحه‌ها).
+- تست‌هایی که به `accounting_nav`، `people_nav` یا دکمه‌های داشبورد تکیه دارند.
+
+**ساخت**
+
+- `utils/nav_menu.py`: تعریف داده‌ای جدول‌های ۲.۲ و ۲.۳؛ `build_menu`، `build_create_menu`، `has_sidebar`، `NO_SHELL_VIEWS = {"messenger:chat"}`. آیتم فعال بر اساس `view_name` (زیرصفحه‌ها هم والد را روشن کنند).
+- `utils/context_processors.py`: منو را تنبل (`SimpleLazyObject`) و با همان `caps` محاسبه‌شده بساز تا کوئری اضافه نشود.
+- partialها: `sidebar.html`، `nav_items.html` (مشترک سایدبار و کشو)، `create_menu.html`، `section_tabs.html`.
+- `input.css`: `fb-shell`، `fb-sidebar`، `fb-nav-link`، `fb-drawer`، `fb-crumbs`.
+
+**`base.html`**
+
+```text
+[سایدبار ثابت: inset-inline-start، تمام‌ارتفاع، اسکرول مستقل]   فقط show_sidebar و lg+
+<div class="fb-shell | contents">
+    هدر (۲.۴)
+    مسیر صفحه (Breadcrumb)
+    توست‌ها
+    <main>
+    فوتر
+</div>
+<dialog class="fb-drawer">   همان nav_items
+```
+
+- کشو `<dialog>` باشد (تله‌ی فوکوس و `Esc`) و از سمت راست باز شود.
+- وقتی سایدبار نیست wrapper کلاس `contents` بگیرد تا چیدمان پیام‌رسان عوض نشود.
+
+**حذف تکرارها**
+
+- include `accounting_nav` از همه‌ی تمپلیت‌ها و `people_nav` از `table_page` حذف و با `section_tabs` جایگزین شود. خود دو partial پاک شوند.
+- دیوار دکمه‌ی `dashboard/overview.html` حذف شود (طبق ۲.۷).
+
+**`technician_home`**
+
+- **حسابدار:** دکمه‌های تکراری منو و «ثبت جدید» برداشته شوند و فقط «پروژه جدید» بماند. کارت حسابداری به یک خط «N پرداخت منتظر تأیید + ورود به میز مالی» تبدیل شود.
+- **انباردار:** «ثبت خرید»، «ثبت مصرف/تعدیل» و منوی «سایر عملیات انبار» (ورود گروهی، انبارگردانی، کالای جدید، انبارها، انتقال). «پروژه جدید» در صورت مجوز بماند.
+- کارت «کالای رو به اتمام» و تب‌ها بدون تغییر.
+
+**پذیرش**
+
+- [ ] تست: برای مدیر، حسابدار، انباردار، پذیرش و تکنسین، GET هر آیتم منوی خودش ۲۰۰ است.
+- [ ] تست: صفحه‌های مالی برای نقش بدون مجوز ۴۰۴ یا ۳۰۲ می‌دهند.
+- [ ] تست: مشتری و مهمان هیچ آیتم منوی کارکنان ندارند.
+- [ ] تست نگهبان: در فایل‌های تازه‌ی ناوبری `.role` و `is_staff` نیست.
+- [ ] `staff.nav` در ماتریس قابلیت‌ها.
+- [ ] تست دستی: کشوی راست‌به‌چپ، `fb-sticky-bar` کنار سایدبار، توست‌ها، پیام‌رسان (فهرست و گفت‌وگو)، فایل‌منیجر، عرض‌های ۳۶۰، ۷۶۸ و ۱۲۸۰.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۳: جدول مشترک (`ux/p3-table`)
+
+**اول بخوان:** `utils/table_export.py`، تست‌های جدول و خروجی، و همه‌ی فراخوان‌های `build_table_context` و `render_table`.
+
+```text
+[جستجو…  ×]                          [فیلتر] [بازه] [خروجی]
+(وضعیت: منتظر ×) (از ۱ آذر ×) (جستجو: آریا ×)      پاک‌کردن همه
+۲۴ مورد
+سرستون‌ها (ستون مرتب‌شده با فلش جهت)
+ردیف‌ها
+قبلی   ۱ / ۳   بعدی        [۱۰ در صفحه]
+```
+
+- **لینک واقعی:** سلول اول (از نوع متنی یا muted) داخل `<a href="{{ row.url }}">` باشد. اگر سلول اول نوع دیگری بود، اولین سلول متنی.
+- **کلیک ردیف:** `onclick` درون‌خطی حذف شود و `static/js/table_rows.js` تفویضی با `data-href` کار کند:
+  - روی `a`، `button` و کنترل‌ها کاری نکند.
+  - وقتی متن انتخاب شده کاری نکند.
+  - `Ctrl`، `Meta` و کلیک وسط تب تازه باز کنند.
+- **چیپ فیلتر:** `build_table_context` فهرست `active_filters` (برچسب، مقدار خوانا، `remove_url`) برای select، boolean، بازه‌ی عدد، بازه‌ی تاریخ و جستجو بسازد، به‌اضافه‌ی `clear_all_url`. همه‌ی آدرس‌ها با `list_url` شروع شوند و پارامتر صفحه را حذف کنند.
+- **سورت:** `arrow-up` یا `arrow-down` برای ستون فعال و `arrow-up-down` برای بقیه، به‌اضافه‌ی `aria-sort`.
+- بخش سورت در مودال فیلتر فقط زیر `lg` دیده شود. اگر فیلتری جز سورت نیست، دکمه‌ی فیلتر هم در `lg` مخفی شود.
+- **صفحه‌بندی** پایین جدول برود، با `show:top` و `scroll-margin-top` برای هدر چسبان.
+- **مودال خروجی CSV/PDF کاملاً بدون تغییر:** انتخاب ستون، `export_extra`، سقف ردیف.
+- پنج نوع سلول، `HX-Replace-Url` و منع `hx-push-url` بدون تغییر.
+
+**پذیرش**
+
+- [ ] تست: حذف هر چیپ فقط همان فیلتر را برمی‌دارد. «پاک‌کردن همه» جستجو را هم پاک می‌کند و پارامتر جدول‌های دیگر و `tab` می‌مانند.
+- [ ] تست: ترتیب نزولی داده درست است.
+- [ ] تست: ردیف دارای `url` یک لینک واقعی به همان آدرس دارد.
+- [ ] تست: ستون‌های `export_extra` هنوز در خروجی‌اند.
+- [ ] تست دستی: `Ctrl+Click`، کپی متن، برگشت مرورگر، موبایل، تب‌های تکنسین.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه
+
+می‌تواند دو PR باشد: `ux/p4a-work` و `ux/p4b-reports`.
+
+**اول بخوان**
+
+- `finance/accounting.py` کامل: `PERIODS`، `period_range`، `accounting_overview`، `attention_items`، صف‌ها، `period_rows`، `projects_financial_queryset`.
+- `finance/reports.py`، `utils/exporters.py`، `core/periods.py`.
+- `notifications/celery_tasks.py` و سرویس‌های اعلان (متن «معلق»).
+- تست‌های داشبورد و حسابداری.
+
+#### ۴-الف. همه‌ی پروژه‌ها
+
+- `projects:list` (`staff/projects/`) و `projects:list_table` (در `NON_PAGE`)، با `projects.view_all`. منطق `active_projects_context` به ماژولی در `projects` منتقل شود.
+- ستون‌ها: پروژه، کد، طرف‌حساب، وضعیت پروژه، مرحله‌ی فعلی، مسئول، پیشرفت، وضعیت مرحله.
+- فیلتر وضعیت پروژه؛ پیشوند `pj_`؛ پیش‌فرض «در حال اجرا اول، بعد جدیدترین»؛ جستجو در نام، کد و طرف‌حساب.
+- `dashboard:projects_table` اگر بی‌مصرف شد حذف و از `NON_PAGE` پاک شود.
+- جدول مالی پروژه‌ها (`finance:accounting_projects`) با همه‌ی ستون‌ها می‌ماند و تب دوم است.
+
+#### ۴-ب. امروز (مدیر)
+
+```text
+امروز، <تاریخ شمسی>
+[هشدار عدم هم‌خوانی انبار: اختلاف، ورودی بدون سند، audit_accounting]   همیشه بالا
+در حال اجرا ۸  |  دارای مرحله‌ی معلق ۱  |  تکمیل‌شده ۲۳        (هر کدام لینک فیلترشده)
+این ماه: فروش | دریافت‌شده | مانده‌ی بدهی مشتریان (کل زمان) | ارزش موجودی انبار
+   + «به‌علاوه‌ی X تومان مانده‌ی معلق‌ها و لغوشده‌ها» با لینک
+منتظر اقدام   [همه] [پروژه] [مالی] [انبار و سیستم]
+  مرحله‌ی بدون مسئول   ۲   قدیمی‌ترین ۵ روز   [ارجاع]
+      راهنما + ردیف‌های نمونه (همان LIST_LIMIT)
+```
+
+- گروه‌ها:
+  - **پروژه:** `unassigned`، `suspended`، `stale`، `slow_approval`.
+  - **مالی:** `payments`، `overdue`، `suspended_proformas`، `previous_month`.
+  - **انبار و سیستم:** `integrity`، `low_stock`، `failed_notifications`.
+- به هر آیتم `oldest_days` اضافه شود (اگر معنا دارد).
+- سطح و ترتیب فعلی آیتم‌ها حفظ شود.
+- بخش قفل ماه و جدول پروژه‌ها به صفحه‌ی خودشان می‌روند. `period_rows(3)` بی‌مصرف حذف شود.
+
+#### ۴-ج. میز مالی (`finance:accounting_overview`)
+
+```text
+میز مالی
+[هشدار بررسی قیمت ویترین]           (اگر price_review_count)
+[هشدار integrity]                    (اگر هست)
+[پرداخت‌ها ۳] [منتظر پیش‌فاکتور ۲] [مهلت‌گذشته ۱] [بازبینی نهایی ۱] [چک و سررسید ۴]
+```
+
+- تب‌ها سمت کلاینت (radio با `name` یکتا) و همه‌ی محتوا از سرور.
+- پرداخت‌های منتظر: قدیمی‌ترین اول.
+- «چک و سررسید»: چک‌های `cheque_soon_q` و فاکتورهای سررسیدگذشته.
+- ردیف‌های فعلی هر صف (روزهای تأخیر، نام طرف‌حساب، بج اقلام ناهم‌خوان) کامل بمانند.
+- هر آیتم `accounting.attention_items()` که تب متناظر ندارد در فهرست «سایر موارد» بیاید.
+- لنگر `#suspended-proformas` بماند و JS تب متناظر را باز کند.
+- **یک منبع:** توابع صف در `finance` باشند (مثلاً `finance/work_queue.py`) و `dashboard` از همان‌ها بخواند. `overdue_invoices` بدون تغییر رفتار منتقل شود. `finance` نباید `dashboard` را import کند.
+
+#### ۴-د. گزارش‌ها
+
+```text
+گزارش‌ها
+[همه] [این ماه] [ماه قبل] [امسال] [دلخواه: از ▢ تا ▢]        [خروجی CSV]
+[هشدار integrity]  (بیرون از هر بخش جمع‌شده)
+یادداشت: معلق‌ها و لغوشده‌ها نیستند؛ تغییر وضعیت پروژه اعداد گذشته را جابه‌جا می‌کند
+فروش و دریافت        این دوره | دوره‌ی قبل
+   فروش پروژه، دریافت پروژه، فروش کالا، دریافت فروش کالا
+کل زمان: مانده‌ی مشتریان (+معلق‌ها)، مانده‌ی فروش کالا، ارزش موجودی
+نتیجه: فروش منهای هزینه‌ها (تسویه‌شده‌ها)، تعداد، و همه‌ی سطرهای گزارش دوره‌ای فعلی
+▸ خرید و انبار: خرید، موجودی اولیه، مصرف، برگشت، مصرف بدون پروژه، کسری، اضافه
+```
+
+- همه‌ی کلیدهای فعلی `PERIODS` و همه‌ی راهنماهای کوتاه کارت‌ها حفظ شوند.
+- **پیش از کدنویسی** تعریف `accounting_overview` و `generate_periodic_financial_report` را مقایسه و گزارش کن. دو عدد با تعریف متفاوت را بی‌صدا یکی نکن. برچسب جدا بده و از کاربر بپرس.
+- برای بازه‌ی دلخواه و مقایسه، محاسبه باید `(start, end)` بپذیرد. رفتار `accounting_overview(period)` دقیقاً ثابت بماند.
+- دوره‌ی قبل: ماه یا سال شمسی قبل؛ برای دلخواه، بازه‌ی هم‌طول پیش از آن؛ برای «همه» ستون مقایسه نیست.
+- CSV فعلی با همان سطرها بماند و برای بازه‌های آماده هم کار کند.
+
+#### ۴-ه. قفل ماه
+
+- هر ردیف: ماه، وضعیت، فروش، دریافتی، خرید، تعداد پرداخت منتظر.
+- «بستن» پنجره‌ی تأیید دارد. متن «چه چیزی دیگر ثبت نمی‌شود» را از `core/periods.py` و فراخوان‌هایش دربیاور.
+- «بازکردن» پنجره با دلیل اجباری، فقط `periods.unlock`.
+
+#### ۴-و. نام‌گذاری
+
+- در متن کارکنان «پیش‌فاکتور معلق» به **«مهلت‌گذشته»** تغییر کند. «پروژه‌ی معلق» و متن مشتری دست نخورد. نام‌های کدی ثابت بمانند.
+- برچسب `NotificationType.PROFORMA_SUSPENDED` ← «پیش‌فاکتور مهلت‌گذشته»، با مایگریشن choices.
+- متن پوش مربوط، `README.md` و متن قانون ۵۳ هم به‌روز شوند.
+
+**پذیرش**
+
+- [ ] تست: اعداد هر دوره قبل و بعد از refactor برابرند.
+- [ ] تست: `receivable + held_receivable` برابر جمع مرکز مشتریان می‌ماند.
+- [ ] تست: شمارش هر صف در امروز و میز مالی یکی است.
+- [ ] تست: `projects.view_all` در ماتریس؛ تکنسین روی `projects:list` و جدولش ۴۰۴.
+- [ ] تست: بازه‌ی دلخواه مرز روز اول و آخر را درست می‌شمارد.
+- [ ] تست: `periods.unlock` برای حسابدار رد می‌شود.
+- [ ] مایگریشن در گزارش. اجرای Postgres الزامی.
+- [ ] تست دستی: همه‌ی تب‌ها، حالت خالی، اعداد بلند در موبایل.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی (`ux/p5-project`)
+
+**اول بخوان**
+
+- `projects/services.py`: `assign_stage`، `suspend_stage`، `resume_suspended_stage`، `cancel_project_from_stage`، `restore_cancelled_project`، `can_edit_pricing` و پیش‌شرط‌هایشان.
+- `projects/proforma.py`، `proforma_rows.py`، `views_proforma.py`، `ops.py`.
+- `finance/deadline.py` و `finance/services.py`.
+- `static/js/stage_confirm.js`، `stage_usage.js`.
+- تست‌های صفحه‌ی فاکتور.
+
+#### ۵-الف. تب‌های پروژه
+
+- partial مشترک: «مراحل | فاکتور و پرداخت | پرونده‌ی مالی | بازبینی نهایی».
+- هر تب فقط با همان شرط فعلی ویوی مقصد دیده شود.
+- جابه‌جایی بین تب‌ها `next` اولیه را نگه دارد، نه تب قبلی را.
+
+#### ۵-ب. کنترل مدیریتی در صفحه‌ی مراحل
+
+- کنار مسئول مرحله‌ی در حال انجام: «تغییر مسئول» (`stages.assign`).
+  - `dashboard:assign_stage` در درخواست htmx فقط فرم تکه‌ای بدهد: گروه هم‌تخصص، خارج از تخصص، محدودیت حسابدار، دلیل اجباری، ۵ رویداد آخر.
+  - ارسال با `data-fb-dialog-form` و برگشت به `#stage-<id>`.
+- کنار «انتقال مرحله»:
+  - «تعلیق پروژه» (`stages.assign`).
+  - «لغو پروژه» (`projects.cancel`) با تیک «فاکتور هم لغو شود».
+  - هر دو با پنجره و دلیل اجباری، روی سرویس‌های موجود و با `next`.
+- پروژه‌ی معلق یا لغوشده: نوار بالای صفحه با دلیل و دکمه‌ی «بازگشت به چرخه» (`stages.assign`) یا «برگرداندن از لغو» (`projects.restore`، با تیک برگشت فاکتور). استخراج دلیل با `held_detail` مشترک شود.
+- صف «ارجاع کارها» می‌ماند. بعد از ارجاع به همان صف با همان فیلتر برگردد و لینک «باز کردن پروژه» داشته باشد.
+- فرم‌های تکنسین دست نخورند.
+
+#### ۵-ج. فاکتور و پرداخت
+
+```text
+پیش‌فاکتور/فاکتور  [وضعیت]      تب‌های پروژه
+هشدارها: مهلت، لغو، قیمت قفل، صدور زودهنگام، رد مشتری + دلیل
+──── ستون اصلی ────
+[+ خدمت]  [+ اضافه یا تخفیف]        ویرایشگر ردیف تازه همین‌جا
+جدول ردیف‌ها (کالاهای فرم مصرف زیر هر خدمت، ردیف دستی)
+نصب، ارسال، تاریخ قرارداد، عوامل اجرایی
+پرداخت‌ها (همه با وضعیت)
+وضعیت آخرین پیامک + «ارسال پیامک»
+──── ستون کناری (چسبان) ────
+جمع / پرداخت‌شده / مانده / مهلت / سررسید
+[اقدام اصلی]
+سایر اقدام‌ها
+PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
+───
+لغو فاکتور…
+```
+
+اقدام اصلی، به ترتیب اولویت:
+
+| وضعیت | دکمه‌ی اصلی |
+|---|---|
+| لغوشده | برگرداندن فاکتور (در صورت مجوز) |
+| ردشده توسط مشتری | برگشت به چرخه؛ بدون مجوز: «فقط با مدیر» |
+| مهلت گذشته | تمدید مهلت |
+| صادرنشده | پیش‌نمایش و صدور |
+| قفل و دارای مانده | ثبت پرداخت |
+| منتظر تأیید مشتری | ارسال پیامک |
+
+- **هر اقدامی که امروز در دسترس است باید بماند.** جدول فقط دکمه‌ی اصلی را تعیین می‌کند (مثلاً «ثبت پرداخت» پیش از قفل هم هست).
+- پنجره‌ها:
+  - **صدور:** مهلت، تیک پیامک، هشدار زودهنگام. ارسال معمولی با `action=preview`.
+  - **فرم‌های dialog-form:** پرداخت (همه‌ی فیلدها و فایل)، سررسید، تمدید، برگشت به چرخه، برگرداندن، ردیف دستی، لغو (با متن کامل هشدار و دلیل اجباری).
+  - ویوهای مربوط از `form_response` استفاده کنند.
+- **حالت پیش‌نمایش** فقط پیش‌نمایش را نشان دهد (همراه دانلود PDF، «تأیید و صدور»، «بازگشت و اصلاح»). `seen_total` بدون تغییر.
+- ستون کناری و پنجره‌ها داخل `#pf-body` باشند تا بعد از ذخیره‌ی هر ردیف تازه شوند.
+  - `proforma_body` هم context مالی را بدهد.
+  - اسکریپت `acc-payment-form` تفویضی شود.
+  - کار کردن تقویم، مبلغ و آپلود روی محتوای swap‌شده را تأیید کن. در صورت نیاز init روی `htmx:afterSwap` بگذار.
+  - `#pf-confirm` بیرون بماند.
+- در موبایل خلاصه بالا بیاید و اقدام اصلی در `fb-sticky-bar` (`lg:hidden`).
+
+#### ۵-د. پرونده‌ی مالی (تب‌های کلاینتی)
+
+- بالای تب‌ها: ۶ کارت آماری، یادداشت قانون ۴۲، هشدار تسویه‌نشده.
+- **خلاصه:** وضعیت و لینک‌ها.
+- **مواد:** مصرف مرحله‌ها و مغایرت.
+- **فاکتور:** ردیف‌ها و پرداخت‌ها.
+- **هزینه‌ها:** فهرست، «ثبت هزینه»، حذف با پنجره‌ی دلیل.
+- **سابقه:** رویدادهای حسابداری و حرکات انبار.
+- متن «جدول تسویه‌ی پایین» در partial مشترک برای این صفحه اصلاح شود.
+
+**پذیرش**
+
+- [ ] تست: تکنسین دکمه‌ی مدیریتی ندارد و POST ارجاع، تعلیق، لغو و برگشت او رد می‌شود.
+- [ ] تست: ارجاع از صفحه‌ی پروژه همان `StageEvent` و اعلان را می‌سازد و محدودیت حسابدار برقرار است.
+- [ ] تست: خطای هر فرم پنجره‌ای JSON می‌دهد و چیزی ثبت نمی‌شود.
+- [ ] تست: fragment بعد از ذخیره‌ی ردیف جمع و مانده‌ی تازه دارد و با `invoice.total_amount` برابر است.
+- [ ] تست‌های پیش‌نمایش، `seen_total` و مهلت سبز.
+- [ ] تست دستی: همه‌ی ۶ وضعیت، پرداخت با فایل و خطا، تقویم داخل پنجره، موبایل.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۶: بازبینی نهایی و پرداخت‌ها (`ux/p6-review-pay`)
+
+**اول بخوان**
+
+- `finance/accounting.py` (تسویه و reconciliation)، `projects/ops.py`، `usage.py`.
+- `static/js/voice_note.js`، اسکریپت‌های داخل `final_review.html`.
+- گارد فرم `data-fb-once` در `base.html`.
+
+#### ۶-الف. بازبینی نهایی
+
+```text
+اطلاعات پروژه (طرف‌حساب، تاریخ‌ها، مکان، یادداشت)        [تعلیق] [لغو]
+کارت‌ها (#fr-summary): فروش | دریافت‌شده | هزینه‌ی انبار تا الان | هزینه‌ها
+   | هزینه‌ی انبار با تسویه (تقریبی) | فروش منهای هزینه‌ها (تقریبی) + برچسب وضعیت
+[تسویه‌ی مصرف] [فاکتور و هزینه] [گزارش مراحل] [سابقه‌ی انبار]
+────
+نوار چسبان: «N قلم تغییر دارد»                        [تأیید نهایی…]
+```
+
+| تب | محتوا (کامل) |
+|---|---|
+| تسویه (پیش‌فرض) | هشدار کسری با هر سه راه حل، قاعده‌ی کسر و برگشت، جدول ۷ ستونه با `reason_*` و `cover_*`، «+ کالای دیگر»، مصرف مرحله‌ها |
+| فاکتور و هزینه | خدمت‌ها و کالاها، سایر ردیف‌ها، جمع‌ها، گزارش پرداخت‌ها و دلیل رد، هزینه‌ها |
+| گزارش مراحل | فایل‌ها، زمان‌خط، صدا و `voice_ai`، `confirmation_status`، نصب و `undone_services` و دلیل |
+| سابقه‌ی انبار | `project_stock_log` |
+
+- حالت غیرقابل‌تأیید همان جدول فقط‌خواندنی فعلی را دارد.
+- محاسبه‌ی زنده: ویژگی‌های `data-live-stock` و `data-live-result` روی کارت‌های بالا. اسکریپت به `static/js/final_review.js` برود.
+
+**ارسال مشترک فرم و پنجره**
+
+```html
+<form id="fr-settle-form" method="post" data-fb-once>
+    … final_qty_* , reason_* , cover_* …
+</form>
+<button type="button">تأیید نهایی…</button>
+
+<dialog>  <!-- بیرون از فرم -->
+    خلاصه‌ی کسر و برگشت (با textContent از جدول)
+    <textarea name="comment" form="fr-settle-form" required></textarea>
+    <button type="submit" form="fr-settle-form">تأیید و تکمیل پروژه</button>
+</dialog>
+```
+
+- گارد `data-fb-once` در `base.html` باید از `form.elements` استفاده کند، وگرنه دکمه‌ی بیرون فرم قفل نمی‌شود.
+- `Enter` در کادرهای جدول submit نکند و همان مسیر دکمه‌ی «تأیید نهایی…» را برود.
+- پیش از باز شدن پنجره اعتبار کادرها سنجیده شود. رویداد `invalid` (capture) تب مربوط را باز و فیلد را فوکوس کند.
+
+**«کالای دیگر» بدون پاک‌شدن جدول**
+
+- پنجره و فرم آن بیرون از `fr-settle-form` و بیرون از ناحیه‌ی swap.
+- `hx-post` به `final_review_consume` با `hx-include="#fr-settle-form"`.
+- سرور بعد از ثبت، پنل تسویه را با همان مقادیر تایپ‌شده رندر کند (همان تابع باگ ۴)، به‌اضافه‌ی OOB برای `#fr-summary` و سابقه. `data-stock-cost` هم تازه شود.
+- خطا: `HX-Retarget` به جای خطای داخل پنجره. موفقیت: `HX-Trigger` برای بستن پنجره. پشتیبانی نسخه‌ی htmx را تأیید کن.
+- بدون htmx همان redirect فعلی.
+- صدا در تب پنهان را بسنج (موج ممکن است عرض صفر بگیرد).
+
+#### ۶-ب. پرداخت‌ها
+
+| تب | ستون‌ها | endpoint و پیشوند |
+|---|---|---|
+| منتظر تأیید (پیش‌فرض، قدیمی‌ترین اول) | پایه | `finance:payments_pending_table`، `pyp_` |
+| چک‌ها | پایه + وضعیت و سررسید چک | `finance:payments_cheques_table`، `pyc_` |
+| همه | **دقیقاً جدول فعلی**، با ستون‌ها و فیلترهای چک | `finance:payments_table`، `py_` |
+
+- `PAYMENT_EXPORT_EXTRA` در هر سه.
+- هشدار «مبلغ را از روی رسید بنویسید» با `fb-more` بماند. عدد منتظر روی تب بیاید.
+- جزئیات در `lg` دو ستونه: تصویر رسید کنار فرم تأیید.
+- دکمه‌ی دوم «تأیید و رفتن به بعدی» (`action=approve_next`): قدیمی‌ترین منتظر بعدی با همان `next`؛ اگر نبود، فهرست با پیام.
+- رد، هشدار اعتباری، کارت چک، ویرایش و سابقه‌ی چک بدون تغییر.
+
+**پذیرش**
+
+- [ ] تست: POST با `final_qty_*`، `reason_*`، `cover_*` و `comment` تسویه‌ی درست می‌کند.
+- [ ] تست جریان داده: در HTML هر کدام از این فیلدها داخل `fr-settle-form` است یا `form="fr-settle-form"` دارد.
+- [ ] تست: «کالای دیگر» مقادیر تایپ‌شده را برمی‌گرداند و کالای موجود در جدول رد می‌شود.
+- [ ] تست: `approve_next` به پرداخت درست می‌رود.
+- [ ] تست دسترسی دو endpoint تازه (هر دو در `NON_PAGE`).
+- [ ] تست دستی: محاسبه‌ی زنده، `Enter`، دلیل خالی در تب دیگر، دوبار کلیک، صدا.
+- [ ] بررسی‌های ۱.۷ (Postgres الزامی).
+
+---
+
+### فاز ۷: مشتریان و پروفایل‌ها (`ux/p7-people`)
+
+**اول بخوان:** `finance/aging.py`، `people/services.py`، `inventory/sales.py`، تست‌های مشتریان و فروش.
+
+#### ۷-الف. یک صفحه‌ی مشتریان (`people:customers`)
+
+| تب (`?tab=`) | محتوا | قابلیت |
+|---|---|---|
+| `all` | جدول فعلی `pc_` | `people.view` |
+| `debtors` | جستجوی سریع، ۴ کارت آماری، جدول `cd_` | `accounting.access` |
+| `leads` (خریداران کالا) | جدول `ld_` | `accounting.access` |
+
+- `tab_panels` گزینه‌ی محتوای ثابت بالای پنل (`pre_template`) بگیرد تا htmx کارت‌ها و جستجو را پاک نکند.
+- ریدایرکت‌ها، با حفظ پارامترها و `next`:
+  - `accounting/customers/` ← `?tab=debtors`
+  - `accounting/customers/?client_id=X` ← `people:party_detail`
+  - `accounting/sales/?tab=leads` ← `?tab=leads`
+- `finance:accounting_customers` از `PAGE_PARENTS` و `MULTI_ENTRY` به `NON_PAGE` برود و تمپلیت قدیمی حذف شود.
+- لینک‌های داخلی (داشبورد، ردیف بدهکاران، پرونده) به مقصد تازه بروند.
+- والد `finance:accounting_sale_customer` ← `people:customers?tab=leads`.
+- مدل داده عوض نمی‌شود.
+
+#### ۷-ب. پرونده‌ی طرف‌حساب (اجتماع دو صفحه‌ی فعلی)
+
+```text
+نام [نقش‌ها] برند، تلفن          [صورت‌حساب PDF] [CSV] [ویرایش]
+تعویض سریع مشتری
+──── ستون کناری ────
+مانده، سررسیدگذشته، دریافت‌شده، منتظر تأیید رسید («تا تأیید کم نمی‌شود»)
+سقف اعتبار، درصد مصرف، باقی‌مانده، هشدار عبور
+──── ستون اصلی ────
+[بدهی و فاکتورها] [پرداخت‌ها] [پروژه‌ها] [خرید کالا] [حساب ورود]
+```
+
+- **بدهی:** تفکیک سن، جدول فاکتورهای باز، پیش‌فاکتورهای منتظر («در بدهی حساب نشده»).
+- **پرداخت‌ها:** همان جدول `cp_` با فیلتر و خروجی.
+- **خرید کالا:** ۴ آمار، توضیح «تطبیق بر اساس شماره‌ی تماس»، لینک فروش‌ها.
+- خروجی‌ها با `tables.export`؛ بخش‌های مالی با `accounting.access`.
+
+#### ۷-ج. پروفایل کارمند
+
+- **کنار:** اطلاعات و «مدیریت حساب» (فعال/غیرفعال با دلیل در پنجره، بازنشانی رمز با تأیید و متن کامل).
+- **اصلی، تب‌ها:**
+  - **کارها:** فعال، تعداد تکمیل‌شده، پروژه‌های ثبت‌شده.
+  - **فعالیت:** آخرین دیده‌شدن، صفحه، فید (فقط `activity.view`).
+  - **تغییرات حساب.**
+- لینک‌های «۳۰ روز» با `url_replace` پارامترهای `next` و `tab` را نگه دارند.
+
+**پذیرش**
+
+- [ ] تست: آدرس‌های قدیمی با همان فیلتر به مقصد تازه می‌رسند.
+- [ ] تست: اعداد پرونده با `customer_financial_snapshot` برابرند.
+- [ ] تست: خروجی بدون `tables.export` ۴۰۴؛ فعالیت بدون `activity.view` در پاسخ نیست.
+- [ ] تست: غیرفعال‌سازی بدون دلیل رد می‌شود.
+- [ ] تست دستی: تب‌ها، جستجوی سریع، مشتری بدون فاکتور، موبایل.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۸: انبار و خرید (`ux/p8-inventory`)
+
+**اول بخوان**
+
+- `inventory/services.py` (امضای ساخت و ویرایش خرید و parser مبلغ).
+- `inventory/bulk.py` کامل (ترتیب ستون‌ها، جداکننده، digest، سقف ردیف).
+- `static/js/uploader.js` و `line_editor.js`، تست‌های خرید و ورود گروهی.
+
+#### ۸-الف. تأمین‌کننده
+
+- `people:search?kind=suppliers` با `purchases.create` (انباردار `accounting.access` ندارد).
+  - جستجو در نام، برند و شماره با نرمال‌سازی `ي/ك`.
+  - تأمین‌کننده‌ها اول، بعد بقیه‌ی طرف‌حساب‌ها.
+- `fbRemotePicker` برای انتخاب. دکمه‌ی «تأمین‌کننده‌ی جدید» همان مسیر فعلی شماره و فرم را باز کند (partial بدون تغییر).
+- با عوض‌کردن حالت، ورودی حالت دیگر پاک شود تا دو `supplier_party_id` ارسال نشود.
+- `remote_picker.js`: تغییر متن بعد از انتخاب `onSelect(null)` بدهد. فراخوان‌های فعلی را بسنج.
+- ویرایش خرید همین انتخابگر را بگیرد. «خالی یعنی بدون تغییر» بماند.
+
+#### ۸-ب. ثبت خرید
+
+```text
+۱. تأمین‌کننده
+۲. اقلام: کالا | انبار | مقدار | بهای واحد | جمع ردیف     [+ افزودن کالا]  [کالای جدید]
+۳. سند: تاریخ، شماره فاکتور، فایل‌ها، یادداشت
+نوار چسبان: جمع خرید                                       [ثبت خرید]
+```
+
+- ردیف‌ها با `fbLineEditor`. کلیدهای JSON همان `id, warehouse_id, qty, unit_cost`.
+- کاما و ارقام فارسی مطابق parser سرور (در صورت نیاز در `prepare`).
+- `line_editor.js` متد افزودن کالای تازه به انتخابگرهای باز بدهد: انتخاب در اولین ردیف خالی، وگرنه ردیف تازه. فراخوان‌های فعلی نشکنند.
+- ردیف ناقص به سرور برود و خطا با شماره‌ی ردیف برگردد (جایگزین گارد فاز ۰؛ تست باگ ۷ سبز بماند).
+- آپلود با تأخیر و نوار پیشرفت بدون تغییر.
+- بعد از ثبت: `next`؛ وگرنه برای `accounting.access` جزئیات خرید.
+
+#### ۸-ج. مصرف و انتقال
+
+- انتخاب پروژه با `fbItemPicker` و جستجوی نام یا کد.
+- **اولین گزینه «مصرف داخلی شرکت (دفتر مرکزی)» با مقدار `company`.**
+- فقط پروژه‌های در حال اجرا. برای نوع «مصرف» انتخاب اجباری است.
+- چهار نوع ثبت، انبار، مقدار، بهای واحد و دلیل بدون تغییر.
+
+#### ۸-د. ورود گروهی و انبارگردانی
+
+- دو حالت کنار هم: **«paste از اکسل»** (بدون تغییر و پیش‌فرض) و **«ورود در جدول»**.
+- جدول (`fbLineEditor` با جستجوی کالا) همان متن `pasted` را تولید می‌کند. بنابراین `build_preview`، `content_digest` و `commit` تغییری نمی‌کنند.
+- بعد از پیش‌نمایش، جدول از روی `pasted` بازسازی و حالت انتخابی حفظ شود.
+- سطری که در جدول باز نمی‌شود **هرگز پاک نشود**؛ متن بماند و پیام بدهد.
+- دانلود قالب، هشدارها، تیک «هشدارها را دیده‌ام» و سقف ردیف بدون تغییر.
+- متن قانون ۵۱:
+  > ثبت گروهی (ورود موجودی، انبارگردانی) با paste از اکسل یا ورود در جدول است؛ هر دو از یک پیش‌نمایش و تأیید با digest می‌گذرند. سرور در تأیید همه‌چیز را دوباره اعتبارسنجی می‌کند و کل ثبت یک تراکنش است.
+
+**پذیرش**
+
+- [ ] تست: `kind=suppliers` برای انباردار ۲۰۰ و برای تکنسین بی‌تخصص و مشتری ۴۰۴.
+- [ ] تست: ثبت خرید با شکل JSON تازه همان لات و حرکت را می‌سازد.
+- [ ] تست: ردیف ناقص هیچ رکوردی نمی‌سازد.
+- [ ] تست: مصرف داخلی و مصرف پروژه درست ثبت می‌شوند.
+- [ ] تست: متن تولیدی جدول (نمونه‌ی ثابت) همان digest و نتیجه‌ی paste را می‌دهد.
+- [ ] تست دستی: کالای جدید وسط ثبت، آپلود فایل، رفت‌وبرگشت بین دو حالت، موبایل.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+### فاز ۹: وظایف، صفحه‌های ابزار، متن‌ها، مستندات (`ux/p9-polish`)
+
+**اول بخوان:** `tasks/services.py`، `utils/media_views.py`، `static/js/catalog_manage.js`، تست‌های وظایف و رسانه.
+
+#### ۹-الف. وظایف
+
+- صفحه‌ی `tasks:new` (والد `tasks:list`). کارت بازشو از فهرست حذف شود.
+- **مسئولان:** هر تکنسین یک‌بار به‌صورت `fb-choice` (checkbox `sr-only`، `assignee_ids`).
+  - بالای آن جستجو، «همه»، «هیچ‌کدام» و دکمه‌ی انتخاب گروهی هر تخصص.
+  - مسئول فعلیِ غیرفعال در ویرایش دیده شود و بی‌صدا حذف نشود (رفتار `update_task` را حفظ کن).
+- **`tasks.view_all`:** مدیر همه‌ی وظایف را با ستون و فیلتر «سازنده» می‌بیند.
+  - وظیفه‌ی دیگران فقط‌خواندنی است: ویرایش، ذخیره و پیوست فقط برای سازنده.
+  - `media_views` دیدن پیوست را برای این قابلیت باز کند.
+
+#### ۹-ب. صفحه‌های ابزار
+
+| صفحه | تغییر | حفظ شود |
+|---|---|---|
+| کارت‌های بانکی (فقط نمای مدیریت) | فهرست اصلی، اسلایدر کنار، «مدیریت تب‌ها» در پنجره | CVV2، انقضا، شبا، همه‌ی اقدام‌ها. **نمای غیرمدیر بدون تغییر** |
+| ارسال پیام | ترتیب مخاطب، متن، «تنظیمات بیشتر» (بسته؛ اگر مقدار دارد باز)، پیش‌نمایش کنار، دکمه‌ها در نوار پایین | همه‌ی فیلدها و هشدارهای خاموش‌بودن کانال |
+| جزئیات پیام | ۴ عدد بزرگ + ۳ عدد فشرده، متن در `<details open>`، فیلتر وضعیت گیرندگان | **هر ۷ آمار**، هشدار صف، ارسال دوباره |
+| موقعیت‌ها | دو ستون، جستجوی سمت کلاینت، دو دکمه‌ی کپی با متن و بقیه آیکونی با `aria-label` | تصویر، توضیح، مختصات |
+| ویترین | متن و فایل‌ها کنار هم؛ وضعیت، قیمت و عکس شاخص در ستون کنار | قیمت و توضیح در یک ارسال (در صورت نیاز با `form=`)، بازیابی پیش‌نویس |
+| معلق و لغوشده | آمار هر دسته داخل تب خودش (`pre_template`) | هر ۶ آمار هر دسته |
+
+#### ۹-ج. متن‌ها
+
+- راهنمای بلند صفحه‌های مدیر و حسابدار به `fb-more` تبدیل شود. فرم‌های کارگاهی تکنسین و پرتال دست نخورند.
+- دکمه کار را بگوید («تأیید پرداخت»، نه «تأیید»).
+- تیتر «سلام» فقط از «امروز» حذف شود.
+
+#### ۹-د. مستندات
+
+- قانون‌های تازه در انتهای `DESIGN_SYSTEM.md` با شماره‌ی بعدی (اول تست نگهبان شماره‌ها را بخوان). اگر زودتر لازم شد، در فاز مربوط اضافه شوند:
+  - منو فقط از `utils/nav_menu.py`.
+  - `confirm` و `alert` بومی ممنوع.
+  - فرم پنجره‌ای ورودی را در خطا نگه می‌دارد.
+  - لینک بازگشت هاردکد در صفحه‌ی کارکنان ممنوع.
+  - ردیف جدول لینک واقعی دارد.
+- `README.md`: ناوبری، «میز مالی»، مشتریان یکپارچه، ورود در جدول.
+
+**پذیرش**
+
+- [ ] تست: مدیر وظیفه و پیوست حسابدار را می‌بیند؛ POST ویرایش، ذخیره و حذف پیوست او رد می‌شود؛ حسابدار وظیفه‌ی مدیر را نمی‌بیند.
+- [ ] تست: ذخیره‌ی وظیفه با انتخاب گروهی مسئولان تکراری نمی‌سازد.
+- [ ] تست: نمای غیرمدیر کارت‌ها CVV2 و کارت‌های غیرفرابخش ندارد.
+- [ ] `tasks.view_all` در ماتریس.
+- [ ] grep نهایی: لینک مرده، partial بی‌مصرف، URL بی‌مصرف.
+- [ ] تست دستی کامل سه نقش (مدیر، حسابدار، تکنسین) + صفحه‌های خط قرمز.
+- [ ] بررسی‌های ۱.۷.
+
+---
+
+## ۴. تصمیم‌های تأییدشده (سؤال باز نیست)
+
+### ۴.۱ هفت باگ (فاز ۰)
+
+۱. لینک انتقال انبار برای مدیر.
+۲. دو آیکون ناموجود.
+۳. تب کارت بانکی در ویرایش.
+۴. پاک‌شدن فرم بازبینی نهایی.
+۵. `text-neutral` در تم تاریک.
+۶. مقصد مدیر بعد از کالای جدید.
+۷. حذف بی‌صدای ردیف ناقص خرید.
+
+### ۴.۲ پنج پیش‌فرض
+
+۱. خانه‌ی حسابدار `technician_home` است و «میز مالی» در سایدبار.
+۲. مدیر وظایف حسابدار را می‌بیند ولی ویرایش نمی‌کند.
+۳. «خریداران کالا» تب جداست و مدل داده عوض نمی‌شود.
+۴. در متن کارکنان «پیش‌فاکتور معلق» می‌شود «مهلت‌گذشته»، با مایگریشن برچسب.
+۵. «ورود در جدول» کنار paste اضافه می‌شود. paste حذف نمی‌شود و هر دو از یک پیش‌نمایش و digest می‌گذرند.
+
+### ۴.۳ آیکون‌ها
+
+`pause-circle`، `plus-circle`، `chevron-down`، `chevron-left`، `arrow-up`، `folder`. هر آیکون دیگری که لازم شد، هم‌سبک Lucide به sprite و `ICONS.md` اضافه شود.
+
+### ۴.۴ دقیق‌سازی‌ها نسبت به طرح اولیه (این‌ها معتبرند)
+
+- مدیر هم «میز مالی» را در منو دارد، چون منو از قابلیت ساخته می‌شود و بعضی صف‌ها فقط آن‌جاست.
+- جدول مالی پروژه‌ها حذف نمی‌شود و تب «وضعیت مالی» است.
+- ستون‌ها و فیلترهای چک در تب «همه»ی پرداخت‌ها می‌مانند.
+- هشدار «مبلغ از روی رسید» می‌ماند (جمع‌شونده).
+- «امروز» هر چهار کارت مالی، از جمله ارزش موجودی، را دارد.
+- بازبینی نهایی هر شش عدد مالی و جزئیات پیام هر هفت آمار را دارد.
+- هدر و منوی مشتری تغییر نمی‌کند.
+
+---
+
+## ۵. وضعیت اجرا (ثبت پیشرفت برای ادامه در سشن بعد — بعد از هر فاز این بخش را به‌روز کن)
+
+**شاخه‌ی جاری:** `ux/p0-bugfix` (از `main` — HEAD: `53a1797`)
+
+**گام صفر (انجام‌شده):**
+
+- `git status --short` پیش از شروع: `M brief.md`، `M dump.rdb`، `?? docs/vendor/neshan-address-picker-guide.md`، `?? skills/` — هیچ‌کدام کار این فاز نیستند (سه مورد آخر از قبل در درخت کار بودند و در کامیت این فاز نمی‌آیند).
+- تست پایه روی شاخه، پیش از هر تغییر: `Ran 482 tests in 36.4s` — `FAILED (errors=2, skipped=1)`.
+  - دو خطای **از قبل قرمز روی `main`** و بی‌ربط به این فاز (علت: نبود `warehouse_id` در ردیف‌های تست):
+    - `core.tests_phone_normalize.test_create_purchase_deduplication`
+    - `inventory.tests.test_create_purchase_from_form_success_updates_stock`
+- بازرسی‌های انجام‌شده: sprite و `ICONS.md`، همه‌ی `{% icon %}` و `empty_icon` تمپلیت‌ها و فایل‌های `.py`، همه‌ی `{% url %}`/`{% nav_url %}` تمپلیت‌های کارکنان در برابر گیت ویوی مقصد، `data-*`های پر‌شده از مدل، `text-neutral`، ایموجی هشدار، `confirm/alert/prompt/hx-confirm`.
+- یافته‌ی بازرسی: تنها دو آیکون ناموجود همان باگ ۲ سند هستند؛ `data-category` تنها `data-*`ی است که از `__str__` مدل پر می‌شود (`BankCardTab.__str__` ← `title`) و JS کلید می‌خواهد؛ بقیه‌ی `{% url %}`ها گیت سازگار دارند.
+
+**فاز ۰: رفع باگ‌ها و آیکون‌ها** — وضعیت: تکمیل‌شده (۲۳ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
+
+- [x] ۱. لینک «انتقال بین انبارها» و «انبارها» با شرط واقعی ویو — `dashboard/overview.html` و `finance/partials/accounting_nav.html` (انتقال: `caps.inventory_manage`؛ انبارها: `caps.inventory_manage or caps.admin_panel` که معادل دقیق `is_manager` و شرط واقعی ویوی `warehouse_list` است). دسترسی مدیر باز نشد.
+- [x] ۲. `pause-circle`، `plus-circle`، `chevron-down`، `chevron-left`، `arrow-up`، `folder` به sprite و `docs/ICONS.md` اضافه شدند.
+- [x] ۳. `data-category` کارت ویرایش = `c.category.key` (قبلاً `__str__` تب یعنی عنوان را می‌داد و JS کلید می‌خواست).
+- [x] ۴. خطای بازبینی نهایی: context به `_final_review_context(..., posted=POST)` منتقل شد؛ بعد از rollback پروژه و مرحله از دیتابیس بازخوانی می‌شوند و فرم با همان مقادیر (‏`final_qty_*`، `reason_*`، `cover_*`، `comment`) و کد ۲۰۰ برمی‌گردد. `data-suggested` همان پیشنهاد سرور ماند.
+- [x] ۵. `text-neutral` ← `fb-muted` در `finance/accounting_report.html` (دو سلول).
+- [x] ۶. `_stock_tab_url(user)`: با `accounting.access` ← `finance:accounting_inventory`، وگرنه `home?tab=stock`؛ سه فراخوان به‌روز شد و لینک بازگشت `item_form`/`warehouse_list` از context (`stock_url`) می‌آید.
+- [x] ۷. ردیف نیمه‌پر خرید: گارد JS در فاز capture جلوی submit را می‌گیرد و هشدار فقط روی همان ردیف دیده می‌شود (ردیف خالی اولیه هشدار نمی‌گیرد)؛ سرور ردیف کاملاً خالی را نادیده می‌گیرد و ردیف ناقص را با شماره‌ی ردیف (ارقام فارسی) خطا می‌دهد.
+- [x] موارد مشابه: رندر دوباره با مقادیر POST در `payment_decide`، `stock_movement_new`، `stock_transfer_new`، `assign_stage_page`، `purchase_edit` (و برای `purchase_edit` نتیجه‌ی جستجوی تأمین‌کننده هم باز می‌گردد).
+- [x] موارد مشابه: کادر «نام برند» تأمین‌کننده‌ی شرکتی با شنونده‌ی تفویضی در `purchase_new` و `accounting_purchase_edit` (partial مشترک فقط برای حفظ مقدار فیلدها `value` گرفت).
+- [x] موارد مشابه: ایموجی `⚠️` در `accounting_report.html` و `accounting_periods.html` ← آیکون `alert-triangle`.
+- [x] موارد مشابه: `animate-shake` فقط برای `alert-error`؛ پیام خطا هم دیگر خودکار محو نمی‌شود.
+- [x] موارد مشابه: تطبیق `{% url %}`های کارکنان با گیت ویوی مقصد — بازرسی کامل انجام شد و **هیچ ناهم‌خوانی‌ای پیدا نشد** (نامزدهای مشکوک همه با `caps` یا با گارد هم‌خط محافظت شده‌اند؛ `voice_ai.html` و `catalog/detail.html` و `party_detail.html`/`user_detail.html` هم گارد درست دارند).
+- [x] تست‌های پذیرش فاز ۰: ۱۳ تست در `utils/tests_ux_p0.py`
+- [x] بررسی‌های ۱.۷ (پایین)
+
+**گزارش فاز ۰**
+
+- تست‌ها: پایه ۴۸۲ → بعد ۴۹۵ (۱۳ تازه). بازنویسی‌شده: `projects/tests_ops_views.py::test_final_review_access_and_completion` (انتظار ۳۰۲ از خطای بازبینی نهایی → ۲۰۰). حذف‌شده: هیچ.
+- روی HEAD قبل از اصلاح (worktree جدا، بدون stash) همان فایل تست: **۱۰ از ۱۳ قرمز**؛ هر ۱۳ تست روی درخت نهایی سبز.
+- دستورها: `pnpm run build` ✅ (۹۳۱ms) · `makemigrations --check --dry-run` ✅ «No changes detected» · `manage.py test` → ۴۹۵ تست، ۲ خطای از قبل قرمز · `TEST_ON_POSTGRES=True manage.py test` → ۴۹۵ تست، همان ۲ خطا · `ruff` در این پروژه نصب و بخشی از دروازه نیست.
+- دو خطای از قبل قرمز روی `main` (بی‌ربط به این فاز، همان‌ها در پایه): `core.tests_phone_normalize.test_create_purchase_deduplication` و `inventory.tests.test_create_purchase_from_form_success_updates_stock` — ردیف‌های تستشان `warehouse_id` ندارند و سرویس آن را لازم دارد. **سؤال باز:** یا تست‌ها به‌روز شوند، یا `warehouse_id` اختیاری شود (انبار پیش‌فرض). حدس نزدم؛ منتظر تصمیم.
+- mutation (۴ مورد، هر کدام فقط تست خودش را قرمز کرد): شرط لینک انتقال `+ caps.admin_panel` → تست مدیر/لینک · نادیده‌گرفتن فرق ردیف خالی/نیمه‌پر در `_clean_purchase_lines` → تست ردیف نیمه‌پر · `posted` در context بازبینی نهایی نادیده → تست ورودی‌های بازبینی · حذف `values` از مسیر خطای `payment_decide` → تست مبلغ پرداخت. همه با patch برگردانده شدند.
+- JS باگ ۷: با هارنس تست صفحه رندر و در مرورگر محلی سنجیده شد (warn روی ردیف خالی مخفی، روی ردیف نیمه‌پر دیده و submit گرفته می‌شود، ردیف نیمه‌پر در `lines_json` نمی‌رود). فایل پروب حذف شد و نباید در کامیت باشد.
+- سیاهه‌ی داده (تمپلیت‌های بازنویسی‌شده): `final_review.html` — `final_qty_*`، `reason_*`، `cover_*`، `comment`، `data-suggested`، هشدار کسری، سه راه حل، شش عدد مالی، چهار تب: هیچ‌کدام حذف نشد. `stock_movement_new`/`stock_transfer_new`/`assign_stage`/`payment_detail`/`accounting_purchase_edit`: همه‌ی `name=`ها و دکمه‌ها دست‌نخورده، فقط مقدار اولیه‌شان از POST می‌آید.
+- تست دستی کاربر (روشن، تاریک، موبایل): ویرایش کارت + تب کارت‌های جدید · ثبت خرید با ردیف نیمه‌پر و کادر «نام برند» شرکتی · تعلیق/لغو از بازبینی نهایی · تأیید پرداخت با مبلغ اشتباه · انتقال بین انبارها با انبار یکسان · ارجاع بدون دلیل · کالای جدید (مدیر و انباردار) · گزارش‌های دوره‌ای در تم تاریک.
+- کامیت روی شاخه انجام شد ولی **push و merge به `main` نشد** (منتظر اجازه‌ی صریح).
+
+
+**فاز ۱: پایه‌های مشترک** — وضعیت: شروع‌نشده
+**فاز ۲: پوسته و ناوبری** — وضعیت: شروع‌نشده
+**فاز ۳: جدول مشترک** — وضعیت: شروع‌نشده
+**فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: شروع‌نشده
+**فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی** — وضعیت: شروع‌نشده
+**فاز ۶: بازبینی نهایی و پرداخت‌ها** — وضعیت: شروع‌نشده
+**فاز ۷: مشتریان و پروفایل‌ها** — وضعیت: شروع‌نشده
+**فاز ۸: انبار و خرید** — وضعیت: شروع‌نشده
+**فاز ۹: وظایف، صفحه‌های ابزار، متن‌ها، مستندات** — وضعیت: شروع‌نشده

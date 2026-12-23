@@ -28,19 +28,19 @@
 
     <div class="fb-field">
         <label class="fb-label" for="{{ prefix }}party-name">نام / نام شرکت</label>
-        <input type="text" id="{{ prefix }}party-name" name="{{ prefix }}party_name" class="input w-full" required>
+        <input type="text" id="{{ prefix }}party-name" name="{{ prefix }}party_name" value="{{ values.party_name }}" class="input w-full" required>
     </div>
 
     <div class="flex gap-2">
-        <label class="fb-choice"><input type="radio" name="{{ prefix }}entity_type" value="individual" class="sr-only" checked> شخص حقیقی</label>
-        <label class="fb-choice"><input type="radio" name="{{ prefix }}entity_type" value="company" class="sr-only"> شرکت</label>
+        <label class="fb-choice"><input type="radio" name="{{ prefix }}entity_type" value="individual" class="sr-only" {% if values.entity_type != 'company' %}checked{% endif %}> شخص حقیقی</label>
+        <label class="fb-choice"><input type="radio" name="{{ prefix }}entity_type" value="company" class="sr-only" {% if values.entity_type == 'company' %}checked{% endif %}> شرکت</label>
     </div>
 
-    <input type="text" name="{{ prefix }}brand_name" placeholder="نام برند/تجاری" class="input w-full hidden">
+    <input type="text" name="{{ prefix }}brand_name" value="{{ values.brand_name }}" placeholder="نام برند/تجاری" class="input w-full hidden">
 
     <div class="fb-field">
         <label class="fb-label" for="{{ prefix }}national-code">کد ملی (برای اشخاص)</label>
-        <input type="text" id="{{ prefix }}national-code" name="{{ prefix }}national_code"
+        <input type="text" id="{{ prefix }}national-code" name="{{ prefix }}national_code" value="{{ values.national_code }}"
                class="input w-full font-technical" inputmode="numeric" maxlength="10">
     </div>
 

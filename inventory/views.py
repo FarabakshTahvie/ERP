@@ -215,12 +215,14 @@ def purchase_file_upload(request, purchase_id):
     return JsonResponse({"ok": True, "id": f.id, "name": f.display_name})
 
 
-def _movement_page(request):
+def _movement_page(request, values=None):
     from projects.models import Project
     return render(request, "inventory/stock_movement_new.html", {
         "items": _stock_queryset().exclude(item_type=Item.ItemType.MANUFACTURED),
         "projects": Project.objects.filter(status=Project.Status.IN_PROGRESS).order_by("name"),
         "warehouses": Warehouse.objects.order_by("-is_default", "name"),
+        "values": values if values is not None else {"kind": "consume", "item_id": "", "project_id": "",
+                                                     "warehouse_id": "", "qty": "", "unit_cost": "", "notes": ""},
     })
 
 
@@ -255,13 +257,18 @@ def stock_movement_new(request):
             )
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("inventory:stock_movement_new")
+            # رندر دوباره با همان ورودی‌ها (نوع، کالا، پروژه، انبار، مقدار، بها و دلیل)
+            return _movement_page(request, values=request.POST)
         messages.success(request, "تغییر موجودی با موفقیت ثبت شد.")
         return redirect("home")
     return _movement_page(request)
 
 
-def _stock_tab_url():
+def _stock_tab_url(user):
+    """مقصد صفحه‌ی موجودی انبار برای همین کاربر: مدیر و حسابدار بخش انبار «میز مالی» را دارند،
+    وگرنه تب موجودی داشبورد. (برای مدیر، `home?tab=stock` یعنی داشبورد مدیر و بیراه است.)"""
+    if can(user, "accounting.access"):
+        return reverse("finance:accounting_inventory")
     return reverse("home") + "?tab=stock"
 
 
@@ -312,6 +319,7 @@ def _render_item_form(request, *, item, values, specs, locked, duplicate_warning
         **item_form_choices(),
         "item": item, "values": values, "specs": specs, "locked": locked,
         "duplicate_warning": duplicate_warning, "can_delete": can_delete,
+        "stock_url": _stock_tab_url(request.user),
         "current_stock_display": to_fa_digits(_format_qty(item.current_stock)) if item else "",
     })
 
@@ -337,7 +345,7 @@ def item_new(request):
             messages.error(request, str(e))
         else:
             messages.success(request, f"کالای «{item.name}» ثبت شد.")
-            return redirect(_stock_tab_url())
+            return redirect(_stock_tab_url(request.user))
     return _render_item_form(request, item=None, values=values, specs=specs, locked=False,
                              duplicate_warning=duplicate_warning)
 
@@ -366,7 +374,7 @@ def item_edit(request, item_id):
             messages.error(request, str(e))
         else:
             messages.success(request, f"تغییرات کالای «{values['name'].strip()}» ذخیره شد.")
-            return redirect(_stock_tab_url())
+            return redirect(_stock_tab_url(request.user))
         if locked:   # کنترل‌های disabled ارسال نمی‌شوند؛ برای نمایش، مقدار فعلی
             values["item_type"], values["unit"] = item.item_type, item.unit
         specs = specs_pairs if specs_pairs is not None else _item_specs_list(item)
@@ -432,6 +440,16 @@ def warehouse_list(request):
         return redirect("inventory:warehouse_list")
     return render(request, "inventory/warehouse_list.html", {
         "warehouses": Warehouse.objects.order_by("-is_default", "name"),
+        "stock_url": _stock_tab_url(request.user),
+    })
+
+
+def _transfer_page(request, values=None):
+    return render(request, "inventory/stock_transfer_new.html", {
+        "items": _stock_queryset().exclude(item_type=Item.ItemType.MANUFACTURED),
+        "warehouses": Warehouse.objects.order_by("name"),
+        "values": values if values is not None else {"from_warehouse_id": "", "to_warehouse_id": "",
+                                                     "item_id": "", "qty": "", "notes": ""},
     })
 
 
@@ -447,13 +465,11 @@ def stock_transfer_new(request):
                            user=request.user, notes=request.POST.get("notes", ""))
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("inventory:stock_transfer_new")
+            # رندر دوباره با همان ورودی‌ها (مبدأ، مقصد، کالا، مقدار و دلیل)
+            return _transfer_page(request, values=request.POST)
         messages.success(request, "انتقال بین انبارها ثبت شد.")
         return redirect("home")
-    return render(request, "inventory/stock_transfer_new.html", {
-        "items": _stock_queryset().exclude(item_type=Item.ItemType.MANUFACTURED),
-        "warehouses": Warehouse.objects.order_by("name"),
-    })
+    return _transfer_page(request)
 
 
 @login_required
@@ -467,5 +483,5 @@ def item_delete(request, item_id):
         messages.error(request, str(e))
         return redirect("inventory:item_edit", item.id)
     messages.success(request, f"کالای «{name}» برای همیشه حذف شد.")
-    return redirect(_stock_tab_url())
+    return redirect(_stock_tab_url(request.user))
 

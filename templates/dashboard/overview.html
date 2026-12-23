@@ -14,7 +14,11 @@
             {% endif %}
             {% if caps.purchases_create %}
             <a href="{% nav_url 'inventory:purchase_new' %}" class="btn btn-soft btn-sm">{% icon "receipt" "w-4 h-4" %} ثبت خرید</a>
+            {% endif %}
+            {% if caps.inventory_manage or caps.admin_panel %}
             <a href="{% url 'inventory:warehouse_list' %}" class="btn btn-soft btn-sm">{% icon "package" "w-4 h-4" %} انبارها</a>
+            {% endif %}
+            {% if caps.inventory_manage %}
             <a href="{% url 'inventory:stock_transfer_new' %}" class="btn btn-soft btn-sm">{% icon "arrow-left-right" "w-4 h-4" %} انتقال بین انبارها</a>
             {% endif %}
             {% if caps.items_create %}

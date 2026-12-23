@@ -43,7 +43,7 @@
             <div class="flex items-center gap-1 flex-wrap">
                 <span class="fb-badge {% if c.is_active %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if c.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
                 <button type="button" class="btn btn-ghost btn-xs" data-bankcard-edit
-                        data-url="{% url 'finance:bank_card_update' c.id %}" data-category="{{ c.category }}" data-bank="{{ c.bank }}" data-other="{{ c.other_bank_name }}"
+                        data-url="{% url 'finance:bank_card_update' c.id %}" data-category="{{ c.category.key }}" data-bank="{{ c.bank }}" data-other="{{ c.other_bank_name }}"
                         data-holder="{{ c.holder_name }}" data-number="{{ c.card_number }}" data-sheba="{{ c.sheba }}"
                         data-cvv2="{{ c.cvv2 }}" data-expiry="{{ c.expiry }}">ویرایش</button>
                 <button type="button" class="btn btn-ghost btn-xs" data-bankcard-active
