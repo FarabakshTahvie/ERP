@@ -91,7 +91,7 @@
             </div>
             <div class="fb-field">
                 <label class="fb-label" for="verified-amount">مبلغ واقعی طبق رسید (تومان)</label>
-                <input type="text" id="verified-amount" name="verified_amount" required data-money maxlength="12" inputmode="numeric"
+                <input type="text" id="verified-amount" name="verified_amount" value="{{ values.verified_amount }}" required data-money maxlength="12" inputmode="numeric"
                        dir="ltr" autocomplete="off" placeholder="مبلغ را از روی رسید بنویسید"
                        class="input w-full font-technical">
                 <span id="amount-mismatch" class="fb-error hidden">با مبلغ اعلامی مشتری ({{ claimed_amount|intcomma_fa }} تومان) فرق دارد؛ دوباره رسید را بررسی کنید.</span>
@@ -102,16 +102,16 @@
                 <span class="fb-label">اطلاعات چک (از روی تصویر چک بنویسید یا اصلاح کنید)</span>
                 <div class="fb-field">
                     <label class="fb-label" for="cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
-                    <input type="text" id="cheque-number" name="cheque_number" value="{{ payment.cheque_number }}" required
+                    <input type="text" id="cheque-number" name="cheque_number" value="{{ values.cheque_number }}" required
                            data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
                 </div>
                 <div class="fb-field">
                     <label class="fb-label" for="cheque-bank">بانک</label>
-                    <input type="text" id="cheque-bank" name="cheque_bank" value="{{ payment.cheque_bank }}" maxlength="100" class="input w-full">
+                    <input type="text" id="cheque-bank" name="cheque_bank" value="{{ values.cheque_bank }}" maxlength="100" class="input w-full">
                 </div>
                 <div class="fb-field">
                     <label class="fb-label" for="cheque-due">تاریخ سررسید</label>
-                    <input type="text" id="cheque-due" name="cheque_due_date" value="{{ cheque_due_value }}" required data-jalali-date
+                    <input type="text" id="cheque-due" name="cheque_due_date" value="{{ values.cheque_due }}" required data-jalali-date
                            dir="ltr" inputmode="none" autocomplete="off" placeholder="۱۴۰۵/۰۷/۲۰" class="input w-full font-technical">
                     <span class="fb-hint">تاریخ گذشته مانع تایید نیست؛ فقط هشدار می‌گیرید.</span>
                 </div>
@@ -143,7 +143,7 @@
                 <form method="post" action="{% url 'finance:payment_decide' payment.id %}" class="flex flex-col gap-3">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="reject">
-                    <textarea name="reason" required class="textarea w-full" rows="3" placeholder="دلیل رد (اجباری)"></textarea>
+                    <textarea name="reason" required class="textarea w-full" rows="3" placeholder="دلیل رد (اجباری)">{{ values.reason }}</textarea>
                     <div class="flex gap-2">
                         <button type="submit" class="btn btn-soft btn-error flex-1">رد پرداخت</button>
                         <button type="button" class="btn btn-ghost flex-1" onclick="document.getElementById('reject-modal').close()">انصراف</button>

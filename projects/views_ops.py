@@ -73,6 +73,34 @@ def _cover_input(post):
     return out
 
 
+def _final_review_context(request, project, stage, *, posted=None):
+    """context صفحه‌ی بازبینی نهایی؛ `posted` (اختیاری) مقادیر فرمِ برگشته را روی جدول تسویه می‌نشاند
+    تا بعد از خطا ورودی‌ها پاک نشوند (پیشنهاد سیستم = همان `data-suggested`)."""
+    from finance import accounting
+    from inventory.services import stockable_items
+    fin = accounting.projects_financial_queryset().get(pk=project.pk)
+    recon = accounting.project_reconciliation(project)
+    for r in recon:
+        pk = r["item"].pk
+        r["final_value"] = r["expected_input"] if posted is None else posted.get(f"final_qty_{pk}", r["expected_input"])
+        r["reason_value"] = "" if posted is None else (posted.get(f"reason_{pk}") or "")
+        r["cover_checked"] = False if posted is None else posted.get(f"cover_{pk}") == "1"
+    can_approve = stage.status == ProjectStage.Status.IN_PROGRESS and project.status == Project.Status.IN_PROGRESS
+    return {
+        "project": project, "stage": stage,
+        "can_approve": can_approve, "can_suspend": can_approve,
+        "can_cancel_now": project.status == Project.Status.IN_PROGRESS,
+        "invoice": getattr(project, "invoice", None), "data": ops.final_review_data(project),
+        "recon": recon, "shortfalls": [r for r in recon if r["stock_short"]], "pnl": accounting.project_pnl(fin),
+        "usage_stages": usage.project_usage_by_stage(project),
+        "breakdown": ops.proforma_breakdown(project),
+        "events": project.accounting_events.select_related("actor")[:50],
+        "moves": accounting.project_movements(project),
+        "stock_items": [{"id": i.id, "name": i.name, "unit": i.get_unit_display()} for i in stockable_items()],
+        "posted_comment": "" if posted is None else (posted.get("comment") or ""),
+    }
+
+
 @login_required
 def final_review(request, project_id):
     project = _obj(Project.objects.select_related("owner", "partner", "location"), project_id)
@@ -96,28 +124,15 @@ def final_review(request, project_id):
                     finalized = finalize_invoice(invoice=invoice, actor=request.user) is not None
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("projects:final_review", project.id)
+            # تراکنش برگشت خورد؛ پروژه و مرحله‌ی حافظه کهنه‌اند و باید دوباره از دیتابیس خوانده شوند
+            project = Project.objects.select_related("owner", "partner", "location").get(pk=project.pk)
+            stage = project.stages.filter(kind=StageKind.FINAL_REVIEW).first()
+            return render(request, "projects/final_review.html",
+                          _final_review_context(request, project, stage, posted=request.POST))
         messages.success(request, "بازبینی نهایی تایید، مصرف مواد ثبت و پروژه تکمیل شد."
                          + (" پیش‌فاکتور به فاکتور تبدیل شد." if finalized else ""))
         return redirect("home")
-    fin = accounting.projects_financial_queryset().get(pk=project.pk)
-    recon = accounting.project_reconciliation(project)
-    can_approve = stage.status == ProjectStage.Status.IN_PROGRESS and project.status == Project.Status.IN_PROGRESS
-    can_suspend = stage.status == ProjectStage.Status.IN_PROGRESS and project.status == Project.Status.IN_PROGRESS
-    can_cancel_now = project.status == Project.Status.IN_PROGRESS
-    return render(request, "projects/final_review.html", {
-        "project": project, "stage": stage,
-        "can_approve": can_approve,
-        "can_suspend": can_suspend,
-        "can_cancel_now": can_cancel_now,
-        "invoice": getattr(project, "invoice", None), "data": ops.final_review_data(project),
-        "recon": recon, "shortfalls": [r for r in recon if r["stock_short"]], "pnl": accounting.project_pnl(fin),
-        "usage_stages": usage.project_usage_by_stage(project),
-        "breakdown": ops.proforma_breakdown(project),
-        "events": project.accounting_events.select_related("actor")[:50],
-        "moves": accounting.project_movements(project),
-        "stock_items": [{"id": i.id, "name": i.name, "unit": i.get_unit_display()} for i in stockable_items()],
-    })
+    return render(request, "projects/final_review.html", _final_review_context(request, project, stage))
 
 
 

@@ -191,11 +191,13 @@ class WebsiteSyncTests(TestCase):
         )
         self.assertEqual(r.status_code, 200)
 
-        # page renders with ETag and 304
+        # page renders with ETag and 304 (theme switcher links hidden)
         resp = self.client.get("/resume")
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "رزومه نسخه 1")
         self.assertNotContains(resp, "<iframe")
+        self.assertNotContains(resp, 'aria-label="انتخاب قالب رزومه"')
+        self.assertNotContains(resp, "?theme=minimal-thermal")
         etag = resp.headers["ETag"]
         resp_304 = self.client.get("/resume", HTTP_IF_NONE_MATCH=etag)
         self.assertEqual(resp_304.status_code, 304)

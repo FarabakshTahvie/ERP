@@ -362,14 +362,14 @@
                             <td class="font-technical">{{ r.net_out|floatformat:"-4"|fa_digits }}</td>
                             <td class="font-technical">{{ r.stock|floatformat:"-4"|fa_digits }}{% if r.stock_short %} <span class="fb-badge fb-badge-warning">کسری {{ r.shortfall_str|fa_digits }}</span>{% endif %}</td>
                             <td>
-                                <input type="text" name="final_qty_{{ r.item.id }}" value="{{ r.expected_input }}" required data-decimal data-settle-qty data-item="{{ r.item.id }}"
+                                <input type="text" name="final_qty_{{ r.item.id }}" value="{{ r.final_value }}" required data-decimal data-settle-qty data-item="{{ r.item.id }}"
                                        data-suggested="{{ r.expected_input }}" dir="ltr" inputmode="decimal" aria-label="مصرف نهایی {{ r.item.name }}"
                                        class="input input-xs w-24 font-technical">
-                                <input type="text" name="reason_{{ r.item.id }}" data-settle-reason="{{ r.item.id }}" placeholder="دلیل تغییر (اجباری)"
+                                <input type="text" name="reason_{{ r.item.id }}" value="{{ r.reason_value }}" data-settle-reason="{{ r.item.id }}" placeholder="دلیل تغییر (اجباری)"
                                        class="input input-xs w-full mt-1 hidden">
                                 {% if r.stock_short %}
                                 <label class="flex items-start gap-2 mt-1 text-xs cursor-pointer w-56">
-                                    <input type="checkbox" name="cover_{{ r.item.id }}" value="1" class="checkbox checkbox-xs mt-0.5">
+                                    <input type="checkbox" name="cover_{{ r.item.id }}" value="1" {% if r.cover_checked %}checked{% endif %} class="checkbox checkbox-xs mt-0.5">
                                     <span>کسری انبار را ثبت کن ({{ r.shortfall_str|fa_digits }} {{ r.unit_label }})</span>
                                 </label>
                                 {% endif %}
@@ -384,7 +384,7 @@
             </div>
             <div class="fb-field">
                 <label class="fb-label">توضیحات پایانی بازبینی نهایی (اجباری)</label>
-                <textarea name="comment" required rows="3" class="textarea w-full" placeholder="نتیجه‌ی بازبینی نهایی، نکات تحویل و..."></textarea>
+                <textarea name="comment" required rows="3" class="textarea w-full" placeholder="نتیجه‌ی بازبینی نهایی، نکات تحویل و...">{{ posted_comment }}</textarea>
             </div>
             <button type="submit" class="btn btn-primary w-full">{% icon "check-circle" "w-4 h-4" %} تایید نهایی، ثبت مصرف و تکمیل پروژه</button>
         </form>

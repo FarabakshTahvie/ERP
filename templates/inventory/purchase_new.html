@@ -84,4 +84,22 @@
     });
 })();
 </script>
+<script>
+// کادر «نام برند» تأمین‌کننده فقط وقتی طرف‌حساب «شرکت» باشد دیده می‌شود
+// (همان رفتار فرم ثبت پروژه؛ در این صفحه کسی آن را نمایش نمی‌داد)
+(function () {
+    function syncBrand() {
+        var box = document.getElementById('supplier-search-result');
+        if (!box) return;
+        var checked = box.querySelector('input[name="supplier_entity_type"]:checked');
+        var brand = box.querySelector('input[name="supplier_brand_name"]');
+        if (brand) brand.classList.toggle('hidden', !checked || checked.value !== 'company');
+    }
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.name === 'supplier_entity_type') syncBrand();
+    });
+    if (document.body) document.body.addEventListener('htmx:afterSwap', syncBrand);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncBrand); else syncBrand();
+})();
+</script>
 {% endblock %}

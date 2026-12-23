@@ -15,14 +15,14 @@
                 <label class="fb-label" for="from-wh">از انبار</label>
                 <select id="from-wh" name="from_warehouse_id" required class="select w-full">
                     <option value="">انتخاب کن...</option>
-                    {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+                    {% for w in warehouses %}<option value="{{ w.id }}" {% if values.from_warehouse_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
                 </select>
             </div>
             <div class="fb-field">
                 <label class="fb-label" for="to-wh">به انبار</label>
                 <select id="to-wh" name="to_warehouse_id" required class="select w-full">
                     <option value="">انتخاب کن...</option>
-                    {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+                    {% for w in warehouses %}<option value="{{ w.id }}" {% if values.to_warehouse_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
                 </select>
             </div>
         </div>
@@ -30,18 +30,18 @@
         <div class="fb-field">
             <span class="fb-label">کالا</span>
             <div id="transfer-item-picker"></div>
-            <input type="hidden" name="item_id" id="transfer-item-id">
+            <input type="hidden" name="item_id" id="transfer-item-id" value="{{ values.item_id }}">
             <span id="transfer-item-error" class="fb-error hidden">یک کالا از فهرست انتخاب کن.</span>
         </div>
 
         <div class="fb-field">
             <label class="fb-label" for="transfer-qty">مقدار</label>
-            <input type="text" id="transfer-qty" name="qty" required data-decimal dir="ltr" inputmode="decimal" autocomplete="off" class="input w-full font-technical">
+            <input type="text" id="transfer-qty" name="qty" value="{{ values.qty }}" required data-decimal dir="ltr" inputmode="decimal" autocomplete="off" class="input w-full font-technical">
         </div>
 
         <div class="fb-field">
             <label class="fb-label" for="transfer-notes">دلیل (اجباری)</label>
-            <textarea id="transfer-notes" name="notes" required rows="2" class="textarea w-full"></textarea>
+            <textarea id="transfer-notes" name="notes" required rows="2" class="textarea w-full">{{ values.notes }}</textarea>
         </div>
 
         <button type="submit" class="btn btn-primary w-full">ثبت انتقال</button>
@@ -63,6 +63,9 @@
         if (it) document.getElementById('transfer-item-error').classList.add('hidden');
     }});
     document.getElementById('transfer-item-picker').appendChild(picker.el);
+    // اگر فرم با خطا برگشته باشد، کالای انتخاب‌شده‌ی کاربر دوباره نشانده می‌شود
+    var postedItem = "{{ values.item_id }}";
+    if (postedItem) picker.select(Number(postedItem));
 
     document.getElementById('transfer-form').addEventListener('submit', function (e) {
         var from = document.getElementById('from-wh').value, to = document.getElementById('to-wh').value;

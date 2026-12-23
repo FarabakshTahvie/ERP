@@ -101,9 +101,10 @@ class OpsViewsTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertTemplateUsed(resp, "projects/final_review.html")
 
-        # POST without comment fails
+        # POST without comment fails (فاز ۰: خطا با رندر دوباره و کد ۲۰۰ برمی‌گردد، نه ریدایرکت، تا ورودی‌ها پاک نشوند)
         resp = self.client.post(url, {"comment": ""})
-        self.assertEqual(resp.status_code, 302) # Redirects back with error message
+        self.assertEqual(resp.status_code, 200)
+        self.assertTemplateUsed(resp, "projects/final_review.html")
         self.project.refresh_from_db()
         self.assertNotEqual(self.project.status, Project.Status.COMPLETED)
 

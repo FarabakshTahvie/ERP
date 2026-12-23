@@ -14,17 +14,17 @@
         <div class="fb-field">
             <span class="fb-label">نوع ثبت</span>
             <div class="flex flex-col gap-2">
-                <label class="fb-choice justify-start"><input type="radio" name="kind" value="consume" class="sr-only" checked> مصرف واقعی (استفاده در کار)</label>
-                <label class="fb-choice justify-start"><input type="radio" name="kind" value="adjust_decrease" class="sr-only"> تعدیل کاهشی (کسری/ضایعات/اشتباه شمارش)</label>
-                <label class="fb-choice justify-start"><input type="radio" name="kind" value="adjust_increase" class="sr-only"> تعدیل افزایشی (کشف موجودی جا افتاده)</label>
-                <label class="fb-choice justify-start"><input type="radio" name="kind" value="opening" class="sr-only"> موجودی اولیه (کالایی که از قبل در انبار بوده؛ خرید حساب نمی‌شود)</label>
+                <label class="fb-choice justify-start"><input type="radio" name="kind" value="consume" class="sr-only" {% if values.kind == 'consume' %}checked{% endif %}> مصرف واقعی (استفاده در کار)</label>
+                <label class="fb-choice justify-start"><input type="radio" name="kind" value="adjust_decrease" class="sr-only" {% if values.kind == 'adjust_decrease' %}checked{% endif %}> تعدیل کاهشی (کسری/ضایعات/اشتباه شمارش)</label>
+                <label class="fb-choice justify-start"><input type="radio" name="kind" value="adjust_increase" class="sr-only" {% if values.kind == 'adjust_increase' %}checked{% endif %}> تعدیل افزایشی (کشف موجودی جا افتاده)</label>
+                <label class="fb-choice justify-start"><input type="radio" name="kind" value="opening" class="sr-only" {% if values.kind == 'opening' %}checked{% endif %}> موجودی اولیه (کالایی که از قبل در انبار بوده؛ خرید حساب نمی‌شود)</label>
             </div>
         </div>
 
         <div class="fb-field">
             <span class="fb-label">کالا</span>
             <div id="movement-item-picker"></div>
-            <input type="hidden" name="item_id" id="movement-item">
+            <input type="hidden" name="item_id" id="movement-item" value="{{ values.item_id }}">
             <span id="movement-item-error" class="fb-error hidden">یک کالا از فهرست انتخاب کنید.</span>
             <span id="current-stock-hint" class="fb-hint"></span>
         </div>
@@ -33,9 +33,9 @@
             <label class="fb-label" for="movement-project">پروژه مقصد مصرف</label>
             <select name="project_id" id="movement-project" class="select w-full">
                 <option value="">-- انتخاب پروژه در حال اجرا --</option>
-                <option value="company">مصرف داخلی شرکت (دفتر مرکزی)</option>
+                <option value="company" {% if values.project_id == 'company' %}selected{% endif %}>مصرف داخلی شرکت (دفتر مرکزی)</option>
                 {% for p in projects %}
-                <option value="{{ p.id }}">{{ p.name }} (کد: {{ p.code }})</option>
+                <option value="{{ p.id }}" {% if values.project_id == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }} (کد: {{ p.code }})</option>
                 {% endfor %}
             </select>
             <span class="fb-hint">کالاهای مصرفی انبار باید به یک پروژه یا مصرف داخلی شرکت اختصاص یابند.</span>
@@ -45,24 +45,24 @@
             <label class="fb-label" for="movement-warehouse">انبار</label>
             <select id="movement-warehouse" name="warehouse_id" class="select w-full">
                 <option value="">پیش‌فرض (برای افزایش) / همه‌ی انبارها (برای مصرف و کسری)</option>
-                {% for w in warehouses %}<option value="{{ w.id }}">{{ w.name }}</option>{% endfor %}
+                {% for w in warehouses %}<option value="{{ w.id }}" {% if values.warehouse_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
             </select>
         </div>
 
         <div class="fb-field">
             <label class="fb-label" for="movement-qty">مقدار</label>
-            <input type="text" id="movement-qty" name="qty" required dir="ltr" inputmode="decimal" autocomplete="off" data-decimal class="input w-full font-technical">
+            <input type="text" id="movement-qty" name="qty" value="{{ values.qty }}" required dir="ltr" inputmode="decimal" autocomplete="off" data-decimal class="input w-full font-technical">
         </div>
 
         <div class="fb-field hidden" id="unit-cost-field">
             <label class="fb-label" for="movement-cost">بهای واحد (تومان)</label>
-            <input type="text" id="movement-cost" name="unit_cost" data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+            <input type="text" id="movement-cost" name="unit_cost" value="{{ values.unit_cost }}" data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
             <span class="fb-hint" id="unit-cost-hint">خالی بماند یعنی میانگین موزون فعلی کالا.</span>
         </div>
 
         <div class="fb-field">
             <label class="fb-label" for="movement-notes">دلیل (اجباری)</label>
-            <textarea id="movement-notes" name="notes" required class="textarea w-full" rows="2" placeholder="مثلاً: مصرف در پروژه... یا: در انبارگردانی کسری پیدا شد"></textarea>
+            <textarea id="movement-notes" name="notes" required class="textarea w-full" rows="2" placeholder="مثلاً: مصرف در پروژه... یا: در انبارگردانی کسری پیدا شد">{{ values.notes }}</textarea>
         </div>
 
         <button type="submit" id="movement-submit" class="btn btn-primary w-full">ثبت مصرف</button>
@@ -94,6 +94,9 @@
         }
     });
     el('movement-item-picker').appendChild(picker.el);
+    // اگر فرم با خطا برگشته باشد، کالای انتخاب‌شده‌ی کاربر دوباره نشانده می‌شود
+    var postedItem = "{{ values.item_id }}";
+    if (postedItem) picker.select(Number(postedItem));
 
     var SUBMIT_LABEL = { consume: 'ثبت مصرف', adjust_decrease: 'ثبت تعدیل', adjust_increase: 'ثبت تعدیل', opening: 'ثبت موجودی اولیه' };
 

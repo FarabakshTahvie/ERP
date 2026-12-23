@@ -28,7 +28,9 @@
     </div>
 
     {% if error_msg %}
-    <div class="fb-inset text-error text-sm">⚠️ {{ error_msg }}</div>
+    <div class="fb-inset text-error text-sm flex items-center gap-1.5">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span>{{ error_msg }}</span>
+    </div>
     {% endif %}
 
     {% if report %}
@@ -58,11 +60,11 @@
                     </tr>
                     <tr>
                         <td>سهم خرید مواد اولیه انبار</td>
-                        <td class="font-technical text-left text-neutral">{{ report.purchases_sum|intcomma_fa }} تومان</td>
+                        <td class="font-technical text-left fb-muted">{{ report.purchases_sum|intcomma_fa }} تومان</td>
                     </tr>
                     <tr>
                         <td>سهم هزینه‌های عملیاتی پروژه‌ها</td>
-                        <td class="font-technical text-left text-neutral">{{ report.operational_costs_sum|intcomma_fa }} تومان</td>
+                        <td class="font-technical text-left fb-muted">{{ report.operational_costs_sum|intcomma_fa }} تومان</td>
                     </tr>
                 </tbody>
             </table>

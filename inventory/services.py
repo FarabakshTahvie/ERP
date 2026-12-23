@@ -7,6 +7,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from catalog.models import Item, ItemCategory, SERVICE_ONLY_UNITS
 from core.models import Party
+from utils.jalali import to_fa_digits
 from .models import StockLot, StockMovement, Purchase, PurchaseLine, Warehouse, PurchaseFile
 
 WAREHOUSE_KEEPER_SPECIALTY_NAME = "انباردار"
@@ -314,17 +315,24 @@ def create_purchase_from_form(*, supplier_party_id=None, supplier_party_data=Non
 
 
 def _clean_purchase_lines(raw_lines):
+    """ردیف‌های خام JSON فرم خرید را تمیز می‌کند. ردیف کاملاً خالی نادیده گرفته می‌شود و ردیف
+    نیمه‌پر با شماره‌ی همان ردیف خطا می‌دهد (قبلاً بی‌صدا کنار گذاشته می‌شد)."""
     cleaned = []
-    for raw in (raw_lines or []):
+    for index, raw in enumerate(raw_lines or [], start=1):
+        number = to_fa_digits(index)
+        if not isinstance(raw, dict):
+            raise ValueError(f"ردیف {number} خرید نامعتبر است؛ صفحه را دوباره باز کنید.")
+        if not any(str(raw.get(key) or "").strip() for key in ("id", "warehouse_id", "qty", "unit_cost")):
+            continue   # ردیف کاملاً خالی
         try:
             item_id = int(raw["id"])
             warehouse_id = int(raw["warehouse_id"])
             qty = Decimal(str(raw["qty"]))
             unit_cost = Decimal(str(raw["unit_cost"]))
         except (KeyError, TypeError, ValueError, InvalidOperation):
-            raise ValueError("اطلاعات ردیف‌های خرید نامعتبر است؛ انبار هر ردیف را هم انتخاب کن.")
+            raise ValueError(f"ردیف {number} خرید ناقص است؛ کالا، انبار، مقدار و بهای واحد را کامل کن.")
         if not qty.is_finite() or not unit_cost.is_finite() or qty <= 0 or unit_cost <= 0:
-            raise ValueError("در ردیف‌های خرید، مقدار و بهای واحد باید بزرگ‌تر از صفر باشند.")
+            raise ValueError(f"در ردیف {number} خرید، مقدار و بهای واحد باید بزرگ‌تر از صفر باشند.")
         cleaned.append({"item_id": item_id, "warehouse_id": warehouse_id, "qty": qty, "unit_cost": unit_cost})
     ids = {c["item_id"] for c in cleaned}
     if ids and Item.objects.filter(pk__in=ids, is_active=True).count() != len(ids):

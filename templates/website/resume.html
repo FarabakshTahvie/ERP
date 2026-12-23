@@ -15,14 +15,6 @@
         </a>
     </div>
 
-    {% if theme_list|length > 1 %}
-    <div class="flex items-center gap-2 flex-wrap" role="navigation" aria-label="انتخاب قالب رزومه">
-        {% for item in theme_list %}
-        <a href="?theme={{ item.id }}" class="btn btn-sm {% if item.active %}btn-primary{% else %}btn-soft{% endif %}">{{ item.name }}</a>
-        {% endfor %}
-    </div>
-    {% endif %}
-
     <div class="flex flex-col gap-4">
         {% for page in pages %}
         <figure class="fb-card overflow-hidden">

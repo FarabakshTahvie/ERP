@@ -144,6 +144,27 @@ def stages_table(request):
     return render_table(request, stages_table_context(request))
 
 
+def _assign_stage_context(request, stage, *, selected_target="", comment=""):
+    spec = stage.step_template.responsible_specialty
+    employees = (User.objects.filter(role=User.Role.EMPLOYEE, is_active=True)
+                 .prefetch_related("specialties").order_by("first_name", "last_name", "username"))
+    accountant_only = stage.kind in (StageKind.PROFORMA, StageKind.FINAL_REVIEW)
+    if accountant_only:
+        employees = employees.filter(specialties__name=ACCOUNTANT_SPECIALTY_NAME)
+    same, others = [], []
+    for u in employees:
+        is_same = bool(spec and any(s.id == spec.id for s in u.specialties.all()))
+        (same if is_same else others).append(u)
+    return {
+        "stage": stage, "specialty": spec, "same": same, "others": others,
+        "accountant_only": accountant_only,
+        "can_assign": (stage.status == ProjectStage.Status.IN_PROGRESS
+                       and stage.project.status == Project.Status.IN_PROGRESS),
+        "events": stage.events.select_related("actor").order_by("-created_at")[:5],
+        "values": {"target_user": selected_target, "comment": comment},
+    }
+
+
 @cap_required("stages.assign")
 def assign_stage_page(request, stage_id):
     stage = get_object_or_404(
@@ -156,27 +177,14 @@ def assign_stage_page(request, stage_id):
             assign_stage(stage, target_user=target, actor=request.user, comment=request.POST.get("comment"))
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("dashboard:assign_stage", stage.id)
+            # رندر دوباره با همان ورودی‌ها تا انتخاب کاربر و دلیلش پاک نشود
+            return render(request, "dashboard/assign_stage.html",
+                          _assign_stage_context(request, stage, selected_target=raw,
+                                                comment=request.POST.get("comment") or ""))
         messages.success(request, f"مرحله «{stage.title}» به {target.get_full_name() or target.username} ارجاع شد.")
         return redirect("dashboard:stages")
 
-    spec = stage.step_template.responsible_specialty
-    employees = (User.objects.filter(role=User.Role.EMPLOYEE, is_active=True)
-                 .prefetch_related("specialties").order_by("first_name", "last_name", "username"))
-    accountant_only = stage.kind in (StageKind.PROFORMA, StageKind.FINAL_REVIEW)
-    if accountant_only:
-        employees = employees.filter(specialties__name=ACCOUNTANT_SPECIALTY_NAME)
-    same, others = [], []
-    for u in employees:
-        is_same = bool(spec and any(s.id == spec.id for s in u.specialties.all()))
-        (same if is_same else others).append(u)
-    return render(request, "dashboard/assign_stage.html", {
-        "stage": stage, "specialty": spec, "same": same, "others": others,
-        "accountant_only": accountant_only,
-        "can_assign": (stage.status == ProjectStage.Status.IN_PROGRESS
-                       and stage.project.status == Project.Status.IN_PROGRESS),
-        "events": stage.events.select_related("actor").order_by("-created_at")[:5],
-    })
+    return render(request, "dashboard/assign_stage.html", _assign_stage_context(request, stage))
 
 
 def _return(request, default):
