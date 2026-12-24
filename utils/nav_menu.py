@@ -37,8 +37,7 @@ NAV_GROUPS = (
         Link("میز مالی", "finance:accounting_overview", "accounting.access", "wallet"),
     )),
     Group("projects", "پروژه‌ها", (
-        # موقت تا فاز ۴: مقصد projects:list و قابلیت projects.view_all می‌شود
-        Link("همه‌ی پروژه‌ها", "finance:accounting_projects", "accounting.access", "folder-kanban"),
+        Link("همه‌ی پروژه‌ها", "projects:list", "projects.view_all", "folder-kanban"),
         Link("ارجاع کارها", "dashboard:stages", "stages.assign", "user-check"),
         Link("معلق و لغوشده", "dashboard:suspended", "suspended.view", "alert-triangle"),
     )),
@@ -87,7 +86,8 @@ CREATE_ITEMS = (
 # صفحه‌هایی که زنجیره‌ی PAGE_PARENTS آن‌ها را زیر آیتم درست منو نمی‌برد
 MENU_SECTION_OF = {
     "dashboard:overview": "home",
-    "projects:staff_project_overview": "finance:accounting_projects",
+    "projects:staff_project_overview": "projects:list",
+    "finance:accounting_projects": "projects:list",
     "finance:accounting_stock": "finance:accounting_inventory",
     "finance:accounting_suppliers": "finance:accounting_purchases",
     "finance:accounting_customers": "people:customers",
@@ -116,6 +116,15 @@ class Section(NamedTuple):
     ops_label: str = ""
     ops: tuple = ()
 
+
+PROJECTS_SECTION = Section(
+    label="بخش پروژه‌ها",
+    views=("projects:list", "finance:accounting_projects"),
+    tabs=(
+        Tab("وضعیت اجرا", "projects:list", ("projects.view_all",)),
+        Tab("وضعیت مالی", "finance:accounting_projects", ("accounting.access",)),
+    ),
+)
 
 STOCK_SECTION = Section(
     label="بخش انبار",
@@ -155,7 +164,7 @@ CUSTOMER_SECTION = Section(
     ),
 )
 
-SECTIONS = (STOCK_SECTION, PURCHASE_SECTION, CUSTOMER_SECTION)
+SECTIONS = (PROJECTS_SECTION, STOCK_SECTION, PURCHASE_SECTION, CUSTOMER_SECTION)
 
 
 def current_view_name(request):

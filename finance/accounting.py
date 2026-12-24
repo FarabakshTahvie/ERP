@@ -26,6 +26,7 @@ from .services import (
     add_manual_invoice_line, recalculate_invoice_paid_amount, counted_payments, clean_cheque_fields,
     cheque_soon_q,
 )
+from . import work_queue
 from utils.utils import separate_digits
 
 ZERO = Decimal("0")
@@ -141,37 +142,34 @@ def attention_items():
     """فهرست «نیازمند اقدام»؛ فقط مواردی که تعدادشان صفر نیست."""
     out = []
 
-    def add(label, count, url, level="warning"):
+    def add(key, label, count, url, level="warning"):
         if count:
-            out.append({"label": label, "count": count, "url": url, "level": level})
+            out.append({"key": key, "label": label, "count": count, "url": url, "level": level})
 
-    from .deadline import suspended_invoices_qs
-    add("پیش‌فاکتور معلق (مهلت تایید گذشته)", suspended_invoices_qs().count(),
+    add("suspended_proformas", "پیش‌فاکتور معلق (مهلت تایید گذشته)", work_queue.suspended_proformas_qs().count(),
         reverse("finance:accounting_overview") + "#suspended-proformas")
-    add("پرداخت منتظر تایید",
-        Payment.objects.filter(status=Payment.Status.PENDING).exclude(method=Payment.Method.GATEWAY).count(),
+    add("payments", "پرداخت منتظر تایید", work_queue.pending_payments_qs().count(),
         reverse("finance:payments_review"))
-    add("چک نزدیک به سررسید یا گذشته از آن",
-        Payment.objects.filter(cheque_soon_q()).count(),
+    add("cheques", "چک نزدیک به سررسید یا گذشته از آن", work_queue.cheques_due_qs().count(),
         reverse("finance:payments_review") + "?py_f_cheque_soon=1&py_sort=cheque_due_date&py_dir=asc")
-    add("پروژه‌ی تکمیل‌شده‌ی دارای مانده‌ی فاکتور",
+    add("completed_unpaid", "پروژه‌ی تکمیل‌شده‌ی دارای مانده‌ی فاکتور",
         Invoice.objects.exclude(status=Invoice.Status.CANCELLED).filter(project__status=Project.Status.COMPLETED)
         .annotate(rem=ExpressionWrapper(F("total_amount") - F("paid_amount"), output_field=MONEY))
         .filter(rem__gt=0).count(),
         reverse("finance:accounting_projects") + "?ap_f_status=completed&ap_fmin_remaining=1", "error")
-    add("کالای رو به اتمام", low_stock_items_count(), reverse("finance:accounting_inventory") + "?st_f_low=1", "info")
+    add("low_stock", "کالای رو به اتمام", low_stock_items_count(),
+        reverse("finance:accounting_inventory") + "?st_f_low=1", "info")
     return out
 
 
 def final_review_queue(limit=20):
     "پروژه‌هایی که بازبینی نهایی‌شان باز است + آنچه جلوی تایید یا درستی حساب را می‌گیرد."
-    stages = (ProjectStage.objects.filter(kind=StageKind.FINAL_REVIEW, status=ProjectStage.Status.IN_PROGRESS)
-              .select_related("project").order_by("project__name")[:limit])
     rows = []
-    for st in stages:
+    for st in work_queue.final_review_stages_qs()[:limit]:
         p = st.project
         rows.append({
             "project": p,
+            "age_days": work_queue.days_since(st.started_at),
             "unsettled": sum(1 for r in project_reconciliation(p) if r["status"] != "ok"),
         })
     return rows
@@ -332,17 +330,59 @@ def stock_integrity():
 
 
 def proforma_queue(limit=20):
-    return list(ProjectStage.objects.filter(kind=StageKind.PROFORMA, status=ProjectStage.Status.IN_PROGRESS)
-                .select_related("project").order_by("project__name")[:limit])
+    stages = list(work_queue.proforma_stages_qs()[:limit])
+    for st in stages:
+        st.age_days = work_queue.days_since(st.started_at)
+    return stages
 
 
 def suspended_proforma_queue(limit=30):
-    """پیش‌فاکتورهای معلق برای مرکز حسابداری؛ قدیمی‌ترین انقضا اول."""
-    from .deadline import suspended_invoices_qs
+    """پیش‌فاکتورهای معلق برای میز مالی؛ قدیمی‌ترین انقضا اول."""
     today = timezone.localdate()
-    qs = suspended_invoices_qs(today).select_related("project", "billed_party").order_by("valid_until", "pk")
     return [{"invoice": inv, "project": inv.project, "days_late": (today - inv.valid_until).days}
-            for inv in qs[:limit]]
+            for inv in work_queue.suspended_proformas_qs(today)[:limit]]
+
+
+DESK_LIMIT = 20
+DESK_TAB_KEYS = frozenset({"payments", "suspended_proformas", "cheques"})
+
+
+def desk_context():
+    """داده‌ی «میز مالی». شمارش‌ها کامل‌اند؛ فقط ردیف‌ها سقف دارند."""
+    today, now = timezone.localdate(), timezone.now()
+
+    pending_qs = work_queue.pending_payments_qs()
+    pending = list(pending_qs[:DESK_LIMIT])
+    for p in pending:
+        p.age_days = work_queue.days_since(p.created_at, now=now)
+
+    cheques_qs = work_queue.cheques_due_qs(today)
+    cheques = list(cheques_qs[:DESK_LIMIT])
+    for p in cheques:
+        p.is_late = bool(p.cheque_due_date and p.cheque_due_date < today)
+
+    overdue = list(work_queue.overdue_invoices(today))
+    for inv in overdue:
+        inv.age_days = work_queue.days_since(inv.due, today=today)
+
+    cheque_count = cheques_qs.count()
+    counts = {
+        "payments": pending_qs.count(),
+        "proforma": work_queue.proforma_stages_qs().count(),
+        "suspended_proformas": work_queue.suspended_proformas_qs(today).count(),
+        "final_review": work_queue.final_review_stages_qs().count(),
+        "cheques": cheque_count,
+        "overdue": len(overdue),
+        "dues": cheque_count + len(overdue),
+    }
+    return {
+        "counts": counts, "limit": DESK_LIMIT,
+        "pending": pending, "cheques": cheques, "overdue": overdue[:DESK_LIMIT],
+        "proforma": proforma_queue(DESK_LIMIT),
+        "suspended": suspended_proforma_queue(),
+        "review": final_review_queue(DESK_LIMIT),
+        "other": [a for a in attention_items() if a["key"] not in DESK_TAB_KEYS],
+    }
 
 
 def parse_qty(raw, label="مقدار"):

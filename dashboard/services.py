@@ -2,17 +2,16 @@ from datetime import timedelta
 from decimal import Decimal
 
 import jdatetime
-from django.db.models import Case, Count, DecimalField, Exists, ExpressionWrapper, F, IntegerField, OuterRef, Subquery, Value, When
-from projects.services import EXTERNAL_APPROVAL_TYPES, CANCEL_EVENT_PREFIX, held_project_ids
+from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Subquery, Value, When
+from projects.services import EXTERNAL_APPROVAL_TYPES, CANCEL_EVENT_PREFIX
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import PeriodLock
-from core.periods import current_ym, month_label
-from finance import accounting
-from finance.deadline import suspended_invoices_qs
-from finance.models import Invoice, Payment
+from core.periods import MONTH_NAMES, current_ym, month_label
+from finance import accounting, work_queue
+from finance.work_queue import OVERDUE_INVOICE_DAYS, days_since, overdue_invoices
 from inventory.services import low_stock_items_count
 from notifications.models import Notification
 from projects.models import Project, ProjectStage, StageApproval, StageEvent
@@ -21,12 +20,11 @@ from utils.utils import separate_digits
 
 STALE_STAGE_DAYS = 3
 SLOW_APPROVAL_DAYS = 2
-OVERDUE_INVOICE_DAYS = 30
 FAILED_NOTIFICATION_DAYS = 7
 LIST_LIMIT = 6
-MONEY = DecimalField(max_digits=24, decimal_places=2)
 _LEVEL_RANK = {"error": 0, "warning": 1, "info": 2}
 _LIVE = {"project__status": Project.Status.IN_PROGRESS}
+QUEUE_GROUPS = ("project", "finance", "stock")
 
 
 def _fa(value):
@@ -83,21 +81,6 @@ def slow_approvals(now):
             .select_related("stage__project", "sent_to_party").order_by("sent_at"))
 
 
-def overdue_invoices(today):
-    """فاکتورِ تاییدشده‌ی مشتری (مرحله‌ی تایید انجام شده) با مانده، که از سررسید (وگرنه صدور) بیش از N روز گذشته.
-    پیش‌فاکتورِ تاییدنشده بدهی حساب نمی‌شود."""
-    confirmed = Exists(ProjectStage.objects.filter(
-        project=OuterRef("project"), step_template__requires_payment_selection=True,
-        status=ProjectStage.Status.DONE))
-    return (Invoice.objects.exclude(status__in=[Invoice.Status.CANCELLED, Invoice.Status.PAID])
-            .exclude(project_id__in=held_project_ids())
-            .annotate(confirmed=confirmed,
-                      remaining=ExpressionWrapper(F("total_amount") - F("paid_amount"), output_field=MONEY),
-                      due=Coalesce("due_date", "issue_date"))
-            .filter(confirmed=True, remaining__gt=0, due__lt=today - timedelta(days=OVERDUE_INVOICE_DAYS))
-            .select_related("billed_party", "project").order_by("due"))
-
-
 def previous_month_open(today=None):
     """از روز ۵ هر ماه شمسی، اگر ماه قبل هنوز بسته نشده، برچسبش را می‌دهد."""
     today = today or timezone.localdate()
@@ -115,78 +98,94 @@ def attention_items(stats, now=None):
     today = timezone.localdate()
     items = []
 
-    def add(key, label, count, *, level="warning", url=None, hint="", rows=None):
+    def add(key, label, count, *, group, level="warning", url=None, hint="", rows=None, oldest_days=None):
         if count:
-            items.append({"key": key, "label": label, "count": count, "level": level,
-                          "url": url, "hint": hint, "rows": rows or []})
+            items.append({"key": key, "group": group, "label": label, "count": count, "level": level,
+                          "url": url, "hint": hint, "rows": rows or [], "oldest_days": oldest_days})
 
     unassigned = unassigned_stages()
     unassigned_ids = list(unassigned.values_list("pk", flat=True))
-    add("unassigned", "مرحله‌ی بدون مسئول", len(unassigned_ids), level="error",
+    first = unassigned.first()
+    add("unassigned", "مرحله‌ی بدون مسئول", len(unassigned_ids), group="project", level="error",
         url=reverse("dashboard:stages") + "?ds_f_no_owner=1",
         hint="کار در حال انجام است ولی کسی مسئول یا کاندیدای آن نیست.",
-        rows=[_stage_row(s, now) for s in unassigned[:LIST_LIMIT]])
+        rows=[_stage_row(s, now) for s in unassigned[:LIST_LIMIT]],
+        oldest_days=days_since(first.started_at, now=now) if first else None)
 
     suspended = (ProjectStage.objects.filter(status=ProjectStage.Status.SUSPENDED, **_LIVE)
                  .select_related("project").order_by("started_at"))
-    add("suspended", "مرحله‌ی معلق", suspended.count(), level="error",
+    first = suspended.first()
+    add("suspended", "مرحله‌ی معلق", suspended.count(), group="project", level="error",
         url=reverse("dashboard:suspended"),
         hint="تصمیم مدیر لازم است: بازگشت به چرخه یا لغو پروژه.",
-        rows=[_stage_row(s, now) for s in suspended[:LIST_LIMIT]])
+        rows=[_stage_row(s, now) for s in suspended[:LIST_LIMIT]],
+        oldest_days=days_since(first.started_at, now=now) if first else None)
 
     stale = stale_stages(now, unassigned_ids)
-    add("stale", f"بیش از {_fa(STALE_STAGE_DAYS)} روز بدون حرکت", stale.count(),
+    first = stale.first()
+    add("stale", f"بیش از {_fa(STALE_STAGE_DAYS)} روز بدون حرکت", stale.count(), group="project",
         url=reverse("dashboard:stages"),
         hint="مسئول دارد ولی مرحله جلو نرفته است.",
         rows=[_stage_row(s, now, since=s.last_move,
                          extra=(s.assigned_to.get_full_name() or s.assigned_to.username) if s.assigned_to else "")
-              for s in stale[:LIST_LIMIT]])
+              for s in stale[:LIST_LIMIT]],
+        oldest_days=days_since(first.last_move, now=now) if first else None)
 
     slow = slow_approvals(now)
-    add("slow_approval", f"منتظر پاسخ مشتری بیش از {_fa(SLOW_APPROVAL_DAYS)} روز", slow.count(),
+    first = slow.first()
+    add("slow_approval", f"منتظر پاسخ مشتری بیش از {_fa(SLOW_APPROVAL_DAYS)} روز", slow.count(), group="project",
         hint="با مشتری تماس بگیرید.",
         rows=[{"title": f"{a.stage.project.name} — {a.stage.client_label or a.stage.title}",
                "sub": _fa(f"{_since(a.sent_at, now)} روز منتظر پاسخ {a.sent_to_party.name}"),
-               "url": _project_url(a.stage.project_id)} for a in slow[:LIST_LIMIT]])
+               "url": _project_url(a.stage.project_id)} for a in slow[:LIST_LIMIT]],
+        oldest_days=days_since(first.sent_at, now=now) if first else None)
 
-    pending = Payment.objects.filter(status=Payment.Status.PENDING).exclude(method=Payment.Method.GATEWAY)
-    oldest = pending.order_by("created_at").values_list("created_at", flat=True).first()
-    add("payments", "پرداخت منتظر تایید", pending.count(), url=reverse("finance:payments_review"),
-        hint=_fa(f"قدیمی‌ترین: {_since(oldest, now)} روز پیش") if oldest else "")
+    pending = work_queue.pending_payments_qs()
+    oldest = pending.values_list("created_at", flat=True).first()
+    add("payments", "پرداخت منتظر تایید", pending.count(), group="finance",
+        url=reverse("finance:payments_review"),
+        hint=_fa(f"قدیمی‌ترین: {_since(oldest, now)} روز پیش") if oldest else "",
+        oldest_days=days_since(oldest, now=now))
 
     overdue = list(overdue_invoices(today))
-    add("overdue", f"فاکتور سررسیدگذشته (بیش از {_fa(OVERDUE_INVOICE_DAYS)} روز)", len(overdue), level="error",
+    add("overdue", f"فاکتور سررسیدگذشته (بیش از {_fa(OVERDUE_INVOICE_DAYS)} روز)", len(overdue),
+        group="finance", level="error",
         url=reverse("finance:accounting_customers") + "?cd_f_has_overdue=1",
         hint="جمع مانده: " + _fa(separate_digits(sum(i.remaining for i in overdue))) + " تومان",
         rows=[{"title": f"{i.number} — {i.billed_party.name}", "sub": i.project.name,
                "amount": i.remaining, "url": reverse("finance:accounting_project", args=[i.project_id])}
-              for i in overdue[:LIST_LIMIT]])
+              for i in overdue[:LIST_LIMIT]],
+        oldest_days=days_since(overdue[0].due, today=today) if overdue else None)
 
-    suspended = list(suspended_invoices_qs(today).select_related("billed_party", "project")
-                     .order_by("valid_until", "pk"))
-    add("suspended_proformas", "پیش‌فاکتور معلق (مهلت تایید گذشته)", len(suspended), level="warning",
+    proformas = list(work_queue.suspended_proformas_qs(today))
+    add("suspended_proformas", "پیش‌فاکتور معلق (مهلت تایید گذشته)", len(proformas), group="finance",
         url=reverse("finance:accounting_overview") + "#suspended-proformas",
         hint="مشتری نمی‌تواند تایید کند؛ قیمت‌ها را اصلاح و مهلت را تمدید کنید.",
         rows=[{"title": f"{i.number} — {i.billed_party.name}", "sub": i.project.name,
-               "url": reverse("projects:proforma_editor", args=[i.project_id])} for i in suspended[:LIST_LIMIT]])
+               "url": reverse("projects:proforma_editor", args=[i.project_id])} for i in proformas[:LIST_LIMIT]],
+        oldest_days=days_since(proformas[0].valid_until, today=today) if proformas else None)
 
     label = previous_month_open(today)
     if label:
-        add("previous_month", f"ماه {label} هنوز بسته نشده", 1, level="info", url=reverse("finance:accounting_periods"),
+        add("previous_month", f"ماه {label} هنوز بسته نشده", 1, group="finance", level="info",
+            url=reverse("finance:accounting_periods"),
             hint="بعد از رسیدگی به پرداخت‌های منتظر، ماه را ببندید.")
 
     integrity = stats["integrity"]
     if integrity["diff"] != 0 or integrity["unclassified_in"] != 0:
-        add("integrity", "موجودی انبار با حرکت‌ها هم‌خوان نیست", 1, level="error",
+        add("integrity", "موجودی انبار با حرکت‌ها هم‌خوان نیست", 1, group="stock", level="error",
             hint="گزارش دقیق: دستور audit_accounting.")
 
-    add("low_stock", "کالای رو به اتمام", low_stock_items_count(), level="info",
+    add("low_stock", "کالای رو به اتمام", low_stock_items_count(), group="stock", level="info",
         url=reverse("finance:accounting_inventory") + "?st_f_low=1")
 
+    failed = Notification.objects.filter(status=Notification.Status.FAILED,
+                                         created_at__gte=now - timedelta(days=FAILED_NOTIFICATION_DAYS))
+    oldest = failed.order_by("created_at").values_list("created_at", flat=True).first()
     add("failed_notifications", f"اطلاع‌رسانی ناموفق ({_fa(FAILED_NOTIFICATION_DAYS)} روز اخیر)",
-        Notification.objects.filter(status=Notification.Status.FAILED,
-                                    created_at__gte=now - timedelta(days=FAILED_NOTIFICATION_DAYS)).count(),
-        url=reverse("dashboard:notifications") + "?nt_f_status=failed")
+        failed.count(), group="stock",
+        url=reverse("dashboard:notifications") + "?nt_f_status=failed",
+        oldest_days=days_since(oldest, now=now))
 
     items.sort(key=lambda i: _LEVEL_RANK[i["level"]])
     return items
@@ -233,5 +232,12 @@ def held_stats(kind):
 
 def dashboard_context():
     stats = accounting.accounting_overview("this_month")
-    return {"counts": project_counts(), "stats": stats, "attention": attention_items(stats),
-            "months": accounting.period_rows(3)}
+    attention = attention_items(stats)
+    today = jdatetime.date.fromgregorian(date=timezone.localdate())
+    used = {a["group"] for a in attention}
+    return {
+        "counts": project_counts(), "stats": stats, "integrity": stats["integrity"],
+        "attention": attention,
+        "empty_groups": [g for g in QUEUE_GROUPS if g not in used],
+        "today_label": f"{_fa(today.day)} {MONTH_NAMES[today.month - 1]} {_fa(today.year)}",
+    }

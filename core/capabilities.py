@@ -64,6 +64,7 @@ CAPABILITIES = {
     "tables.export": _manager_or_accountant,   # خروجی CSV از جدول‌ها (generic_table)
     "locations.manage": _manager_or_accountant,   # موقعیت‌های ذخیره‌شده‌ی دلخواه و لینک عمومی‌شان
     "files.manage": _manager_or_accountant,   # فایل‌منیجر: آپلود، لینک عمومی و حذف فایل در ابر آروان
+    "projects.view_all": _manager_or_accountant,   # صفحه‌ی «همه‌ی پروژه‌ها»
     # --- تکنسین با تخصص (مدیر عمداً نه؛ مدیر از ادمین استفاده می‌کند) ---
     "inventory.manage": lambda f: f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT}),
     # ثبت خرید: برخلاف inventory.manage مدیر هم می‌تواند. ویرایش کالا و تغییر موجودی همان inventory.manage است

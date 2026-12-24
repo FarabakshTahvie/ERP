@@ -475,6 +475,18 @@
   .fb-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
+/* صف «امروز»: فیلتر گروه فقط با CSS. روی عنصر data-group کلاس نمایشی (flex/grid) نگذار،
+   چون utility از لایه‌ی components برنده می‌شود. */
+@layer components {
+  .fb-queue [data-group-empty] { display: none; }
+  .fb-queue:has(input[value="project"]:checked) [data-group]:not([data-group="project"]),
+  .fb-queue:has(input[value="finance"]:checked) [data-group]:not([data-group="finance"]),
+  .fb-queue:has(input[value="stock"]:checked) [data-group]:not([data-group="stock"]) { display: none; }
+  .fb-queue:has(input[value="project"]:checked) [data-group-empty="project"],
+  .fb-queue:has(input[value="finance"]:checked) [data-group-empty="finance"],
+  .fb-queue:has(input[value="stock"]:checked) [data-group-empty="stock"] { display: block; }
+}
+
 /* ------------------------------------------------------------
    ابزارهای قدیمی (رفتارشان حفظ شده)
    ------------------------------------------------------------ */
