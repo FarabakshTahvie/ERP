@@ -12,7 +12,7 @@
         <a href="{% url 'finance:accounting_sale_new' %}" class="btn btn-primary btn-sm">{% icon "plus" "w-4 h-4" %} ثبت فروش</a>
         {% endif %}
     </div>
-    {% include "finance/partials/accounting_nav.html" %}
+    {% include "utils/partials/section_tabs.html" %}
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {% include "finance/partials/stat_card.html" with label="فروش (تومان)" value=stats.total tone="" hint="همه‌ی زمان‌ها؛ فروش لغوشده نیست." %}

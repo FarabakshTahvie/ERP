@@ -76,6 +76,8 @@ CAPABILITIES = {
     # --- پیام‌رسان ---
     "messenger.use": lambda f: f.manager or f.employee,
     "messenger.reach_all": _manager_or_accountant,   # با همه‌ی کارکنان چت خصوصی دارد؛ بقیه فقط با اینان
+    # --- پوسته‌ی کارکنان (منو، کشو و «ثبت جدید») ---
+    "staff.nav": lambda f: f.manager or f.employee,
 }
 
 

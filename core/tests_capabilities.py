@@ -27,6 +27,7 @@ EXPECTED = {
     "broadcast.use": MGR | {"accountant", "reception"},
     "messenger.use": MGR | {"accountant", "reception", "warehouse", "installer"},
     "messenger.reach_all": MGR_ACC,
+    "staff.nav": MGR | {"accountant", "reception", "warehouse", "installer"},
 }
 
 

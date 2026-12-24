@@ -7,7 +7,6 @@
         <h1 class="fb-page-title">{{ party.name }}</h1>
         {% if party.phone_number %}<p class="fb-page-sub"><span dir="ltr" class="font-technical">{{ party.phone_number|fa_digits }}</span></p>{% endif %}
     </div>
-    {% include "finance/partials/accounting_nav.html" %}
     <div class="grid grid-cols-2 gap-3">
         {% include "finance/partials/stat_card.html" with label="تعداد خرید" value=purchases_count tone="" hint="" %}
         {% include "finance/partials/stat_card.html" with label="جمع خرید (تومان)" value=total tone="" hint="" %}

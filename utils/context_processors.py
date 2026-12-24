@@ -36,12 +36,21 @@ def site_info(request):
     }
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
+        from utils.nav_menu import (
+            build_create_menu, build_menu, build_section_tabs, current_view_name, has_sidebar,
+        )
         from utils.navigation import back_from_next, is_staff_shell, resolve_back, resolve_breadcrumbs
         granted = capabilities_for(user)
         ctx["back_url"] = resolve_back(request, granted)
         ctx["back_from_next"] = back_from_next(request)
-        ctx["staff_nav"] = is_staff_shell(request, granted)
+        ctx["staff_nav"] = is_staff_shell(request, granted)      # صفحه‌محور: بازگشت و مسیر صفحه
         ctx["breadcrumbs"] = SimpleLazyObject(lambda: resolve_breadcrumbs(request, granted))
+        ctx["shell_staff"] = granted["staff.nav"]                 # کاربرمحور: هدر، کشو، ثبت جدید
+        ctx["show_sidebar"] = has_sidebar(current_view_name(request), granted)
+        if granted["staff.nav"]:
+            ctx["nav_menu"] = SimpleLazyObject(lambda: build_menu(request, granted))
+            ctx["create_menu"] = SimpleLazyObject(lambda: build_create_menu(request, granted))
+            ctx["section_tabs"] = SimpleLazyObject(lambda: build_section_tabs(request, granted))
         caps = {name.replace(".", "_"): ok for name, ok in granted.items()}
         ctx["caps"] = caps                       # در تمپلیت: {% if caps.people_edit %}
         ctx["can_access_accounting"] = caps["accounting_access"]

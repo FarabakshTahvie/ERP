@@ -1,0 +1,30 @@
+{% load custom_tags %}
+<nav class="fb-nav" aria-label="منوی اصلی">
+    {% for group in nav_menu %}
+    {% if group.collapsible %}
+    <details class="fb-nav-group"{% if group.open %} open{% endif %}>
+        <summary class="fb-nav-title">{{ group.title }} {% icon "chevron-down" "w-4 h-4 shrink-0" %}</summary>
+    {% else %}
+    <div class="fb-nav-group{% if group.key == 'bottom' %} fb-nav-group--bottom{% endif %}">
+        {% if group.title %}<p class="fb-nav-title">{{ group.title }}</p>{% endif %}
+    {% endif %}
+        <ul class="fb-nav-list">
+            {% for link in group.links %}
+            <li>
+                <a href="{{ link.url }}" class="fb-nav-link"{% if link.active %} aria-current="page"{% endif %}>
+                    {% icon link.icon "w-4 h-4 shrink-0" %}
+                    <span class="fb-nav-label">{{ link.label }}</span>
+                    {% if link.badge == "payments" and pending_payments_nav_count %}
+                    <span class="fb-badge fb-badge-warning">{{ pending_payments_nav_count|fa_digits }}</span>
+                    {% endif %}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+    {% if group.collapsible %}
+    </details>
+    {% else %}
+    </div>
+    {% endif %}
+    {% endfor %}
+</nav>
