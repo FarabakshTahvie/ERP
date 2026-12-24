@@ -2,7 +2,7 @@
 {% load custom_tags %}
 {% block title %}بررسی پرداخت | فرابخش{% endblock %}
 {% block content %}
-<div class="fb-page fb-page--sm">
+<div class="fb-page fb-page--lg">
     <div>
         <h1 class="fb-page-title">بررسی پرداخت</h1>
         <div class="flex items-center gap-2 flex-wrap mt-2">
@@ -11,268 +11,276 @@
         </div>
     </div>
 
-    <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
-        <h2 class="fb-section-title">فاکتور</h2>
-        <div class="flex justify-between gap-2"><span class="fb-muted">پروژه</span><span class="font-semibold">{{ invoice.project.name }}</span></div>
-        <div class="flex justify-between gap-2">
-            <span class="fb-muted">شماره فاکتور</span>
-            <a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="link link-primary font-technical">{{ invoice.number|fa_digits }}</a>
-        </div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">طرف‌حساب</span><span>{{ invoice.billed_party.name }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">مبلغ کل</span><span class="font-technical">{{ invoice.total_amount|intcomma_fa }} تومان</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">تا اینجا پرداخت‌شده</span><span class="font-technical">{{ invoice.paid_amount|intcomma_fa }} تومان</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">مانده</span><span class="font-technical font-bold">{{ invoice.remaining_amount|intcomma_fa }} تومان</span></div>
-    </section>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:items-start">
+        <section class="fb-card fb-pad flex flex-col gap-2 text-sm min-w-0">
+            <h2 class="fb-section-title">فاکتور</h2>
+            <div class="flex justify-between gap-2"><span class="fb-muted">پروژه</span><span class="font-semibold">{{ invoice.project.name }}</span></div>
+            <div class="flex justify-between gap-2">
+                <span class="fb-muted">شماره فاکتور</span>
+                <a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="link link-primary font-technical">{{ invoice.number|fa_digits }}</a>
+            </div>
+            <div class="flex justify-between gap-2"><span class="fb-muted">طرف‌حساب</span><span>{{ invoice.billed_party.name }}</span></div>
+            <div class="flex justify-between gap-2"><span class="fb-muted">مبلغ کل</span><span class="font-technical">{{ invoice.total_amount|intcomma_fa }} تومان</span></div>
+            <div class="flex justify-between gap-2"><span class="fb-muted">تا اینجا پرداخت‌شده</span><span class="font-technical">{{ invoice.paid_amount|intcomma_fa }} تومان</span></div>
+            <div class="flex justify-between gap-2"><span class="fb-muted">مانده</span><span class="font-technical font-bold">{{ invoice.remaining_amount|intcomma_fa }} تومان</span></div>
+        </section>
 
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">اطلاعاتی که مشتری ثبت کرده</h2>
-        <div class="fb-inset flex items-center justify-between gap-2">
-            <span class="text-sm fb-muted">مبلغ اعلام‌شده</span>
-            <span class="font-technical font-bold text-lg">{{ claimed_amount|intcomma_fa }} تومان</span>
-        </div>
-        <div class="flex flex-col gap-2 text-sm">
-            <div class="flex justify-between gap-2"><span class="fb-muted">تاریخ ثبت</span><span class="font-technical">{{ payment.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></div>
-            {% if payment.reference_number %}
-            <div class="flex justify-between gap-2"><span class="fb-muted">شماره پیگیری</span><span class="font-technical">{{ payment.reference_number|fa_digits }}</span></div>
-            {% endif %}
-            {% if payment.cheque_number %}
-            <div class="flex justify-between gap-2"><span class="fb-muted">شماره صیادی</span><span class="font-technical">{{ payment.cheque_number|fa_digits }}</span></div>
-            {% endif %}
-            {% if payment.cheque_bank %}
-            <div class="flex justify-between gap-2"><span class="fb-muted">بانک</span><span>{{ payment.cheque_bank }}</span></div>
-            {% endif %}
-            {% if payment.cheque_due_date %}
-            <div class="flex justify-between gap-2"><span class="fb-muted">سررسید چک</span><span class="font-technical">{{ payment.cheque_due_date|to_jalali:"%Y/%m/%d" }}</span></div>
-            {% endif %}
-        </div>
-        {% if payment.note %}<p class="fb-inset text-sm whitespace-pre-line">{{ payment.note }}</p>{% endif %}
-    </section>
+        <section class="fb-card fb-pad flex flex-col gap-3 min-w-0">
+            <h2 class="fb-section-title">اطلاعاتی که مشتری ثبت کرده</h2>
+            <div class="fb-inset flex items-center justify-between gap-2">
+                <span class="text-sm fb-muted">مبلغ اعلام‌شده</span>
+                <span class="font-technical font-bold text-lg">{{ claimed_amount|intcomma_fa }} تومان</span>
+            </div>
+            <div class="flex flex-col gap-2 text-sm">
+                <div class="flex justify-between gap-2"><span class="fb-muted">تاریخ ثبت</span><span class="font-technical">{{ payment.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></div>
+                {% if payment.reference_number %}
+                <div class="flex justify-between gap-2"><span class="fb-muted">شماره پیگیری</span><span class="font-technical">{{ payment.reference_number|fa_digits }}</span></div>
+                {% endif %}
+                {% if payment.cheque_number %}
+                <div class="flex justify-between gap-2"><span class="fb-muted">شماره صیادی</span><span class="font-technical">{{ payment.cheque_number|fa_digits }}</span></div>
+                {% endif %}
+                {% if payment.cheque_bank %}
+                <div class="flex justify-between gap-2"><span class="fb-muted">بانک</span><span>{{ payment.cheque_bank }}</span></div>
+                {% endif %}
+                {% if payment.cheque_due_date %}
+                <div class="flex justify-between gap-2"><span class="fb-muted">سررسید چک</span><span class="font-technical">{{ payment.cheque_due_date|to_jalali:"%Y/%m/%d" }}</span></div>
+                {% endif %}
+            </div>
+            {% if payment.note %}<p class="fb-inset text-sm whitespace-pre-line">{{ payment.note }}</p>{% endif %}
+        </section>
+    </div>
 
-    {% if payment.receipt_file %}
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">تصویر رسید / چک</h2>
-        {% if payment.receipt_is_image %}
-        <a href="{{ payment.receipt_file.url }}" target="_blank" rel="noopener">
-            <img src="{{ payment.receipt_file.url }}" alt="تصویر رسید" class="w-full max-h-96 object-contain rounded-field bg-base-200">
-        </a>
-        <span class="fb-hint">برای دیدن در اندازه‌ی کامل، روی تصویر بزنید.</span>
-        {% else %}
-        <a href="{{ payment.receipt_file.url }}" target="_blank" rel="noopener" class="btn btn-soft btn-sm self-start">
-            {% icon "file-text" "w-4 h-4" %} باز کردن فایل رسید
-        </a>
-        {% endif %}
-    </section>
-    {% elif needs_amount %}
-        {% if payment.method == 'card_to_card' and payment.reference_number %}
-        <div role="alert" class="alert alert-soft alert-info">
-            {% icon "info" "w-4 h-4 shrink-0" %}
-            <span class="text-xs">مشتری تصویر رسید نداده و فقط شماره پیگیری ثبت کرده است. مبلغ را با استعلام از حساب بانکی تطبیق دهید و بعد تایید کنید.</span>
-        </div>
-        {% else %}
-        <div role="alert" class="alert alert-soft alert-warning">
-            {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
-            <span class="text-xs">برای این پرداخت تصویری بارگذاری نشده است (ثبت قدیمی).</span>
-        </div>
-        {% endif %}
-    {% endif %}
-
-    {% if payment.status == 'pending' %}
-        {% if needs_amount %}
-        <form method="post" action="{% url 'finance:payment_decide' payment.id %}" id="approve-form"
-              data-claimed="{{ claimed_amount|stringformat:'d' }}" class="fb-card fb-pad flex flex-col gap-3">
-            {% csrf_token %}
-            {% next_field %}
-            <div role="alert" class="alert alert-soft alert-warning">
-                {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
-                <div class="text-xs">
-                    <strong>مبلغ را خودتان بنویسید.</strong>
-                    مبلغ روی رسید ممکن است با مبلغی که مشتری وارد کرده فرق داشته باشد. تصویر رسید را با دقت ببینید و مبلغ واقعی را در کادر زیر بنویسید؛ همین مبلغ در فاکتور ثبت می‌شود.
-                </div>
-            </div>
-            <div class="fb-field">
-                <label class="fb-label" for="verified-amount">مبلغ واقعی طبق رسید (تومان)</label>
-                <input type="text" id="verified-amount" name="verified_amount" value="{{ values.verified_amount }}" required data-money maxlength="12" inputmode="numeric"
-                       dir="ltr" autocomplete="off" placeholder="مبلغ را از روی رسید بنویسید"
-                       class="input w-full font-technical">
-                <span id="amount-mismatch" class="fb-error hidden">با مبلغ اعلامی مشتری ({{ claimed_amount|intcomma_fa }} تومان) فرق دارد؛ دوباره رسید را بررسی کنید.</span>
-                <span class="fb-hint">حداکثر مبلغ قابل ثبت، مانده‌ی فاکتور است ({{ invoice.remaining_amount|intcomma_fa }} تومان).</span>
-            </div>
-            {% if is_cheque %}
-            <div class="fb-inset flex flex-col gap-3">
-                <span class="fb-label">اطلاعات چک (از روی تصویر چک بنویسید یا اصلاح کنید)</span>
-                <div class="fb-field">
-                    <label class="fb-label" for="cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
-                    <input type="text" id="cheque-number" name="cheque_number" value="{{ values.cheque_number }}" required
-                           data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
-                </div>
-                <div class="fb-field">
-                    <label class="fb-label" for="cheque-bank">بانک</label>
-                    <input type="text" id="cheque-bank" name="cheque_bank" value="{{ values.cheque_bank }}" maxlength="100" class="input w-full">
-                </div>
-                <div class="fb-field">
-                    <label class="fb-label" for="cheque-due">تاریخ سررسید</label>
-                    <input type="text" id="cheque-due" name="cheque_due_date" value="{{ values.cheque_due }}" required data-jalali-date
-                           dir="ltr" inputmode="none" autocomplete="off" placeholder="۱۴۰۵/۰۷/۲۰" class="input w-full font-technical">
-                    <span class="fb-hint">تاریخ گذشته مانع تایید نیست؛ فقط هشدار می‌گیرید.</span>
-                </div>
-            </div>
-            {% endif %}
-            <div class="flex gap-2">
-                <button type="submit" name="action" value="approve" id="approve-btn" class="btn btn-primary flex-1">تایید و ثبت مبلغ</button>
-                <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد</button>
-            </div>
-        </form>
-        {% else %}
-        <form method="post" action="{% url 'finance:payment_decide' payment.id %}" class="fb-card fb-pad flex flex-col gap-3">
-            {% csrf_token %}
-            {% next_field %}
+    <div class="grid grid-cols-1 gap-4 lg:items-start{% if payment.receipt_file or needs_amount %} lg:grid-cols-2{% endif %}">
+        {% if payment.receipt_file or needs_amount %}
+        <div class="flex flex-col gap-3 min-w-0 lg:sticky lg:top-20">
+            {% if payment.receipt_file %}
+            <section class="fb-card fb-pad flex flex-col gap-2">
+                <h2 class="fb-section-title">تصویر رسید / چک</h2>
+                {% if payment.receipt_is_image %}
+                <a href="{{ payment.receipt_file.url }}" target="_blank" rel="noopener">
+                    <img src="{{ payment.receipt_file.url }}" alt="تصویر رسید" class="w-full max-h-96 lg:max-h-[70vh] object-contain rounded-field bg-base-200">
+                </a>
+                <span class="fb-hint">برای دیدن در اندازه‌ی کامل، روی تصویر بزنید.</span>
+                {% else %}
+                <a href="{{ payment.receipt_file.url }}" target="_blank" rel="noopener" class="btn btn-soft btn-sm self-start">
+                    {% icon "file-text" "w-4 h-4" %} باز کردن فایل رسید
+                </a>
+                {% endif %}
+            </section>
+            {% elif payment.method == 'card_to_card' and payment.reference_number %}
             <div role="alert" class="alert alert-soft alert-info">
                 {% icon "info" "w-4 h-4 shrink-0" %}
-                <span class="text-xs">تایید پرداخت اعتباری یعنی کار ادامه پیدا کند، نه اینکه پول رسیده باشد. این مبلغ در «پرداخت‌شده»ی فاکتور حساب نمی‌شود.</span>
+                <span class="text-xs">مشتری تصویر رسید نداده و فقط شماره پیگیری ثبت کرده است. مبلغ را با استعلام از حساب بانکی تطبیق دهید و بعد تایید کنید.</span>
             </div>
-            <div class="flex gap-2">
-                <button type="submit" name="action" value="approve" class="btn btn-primary flex-1">تایید</button>
-                <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد</button>
+            {% else %}
+            <div role="alert" class="alert alert-soft alert-warning">
+                {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+                <span class="text-xs">برای این پرداخت تصویری بارگذاری نشده است (ثبت قدیمی).</span>
             </div>
-        </form>
-        {% endif %}
-
-        <dialog id="reject-modal" class="modal">
-            <div class="modal-box max-w-sm">
-                <h3 class="font-bold text-base mb-1">رد پرداخت</h3>
-                <p class="text-xs fb-muted mb-4">دلیل رد در یادداشت پرداخت ثبت می‌شود.</p>
-                <form method="post" action="{% url 'finance:payment_decide' payment.id %}" class="flex flex-col gap-3">
-                    {% csrf_token %}
-                    {% next_field %}
-                    <input type="hidden" name="action" value="reject">
-                    <textarea name="reason" required class="textarea w-full" rows="3" placeholder="دلیل رد (اجباری)">{{ values.reason }}</textarea>
-                    <div class="flex gap-2">
-                        <button type="submit" class="btn btn-soft btn-error flex-1">رد پرداخت</button>
-                        <button type="button" class="btn btn-ghost flex-1" onclick="document.getElementById('reject-modal').close()">انصراف</button>
-                    </div>
-                </form>
-            </div>
-            <form method="dialog" class="modal-backdrop"><button>close</button></form>
-        </dialog>
-    {% else %}
-        {% if payment.status == 'approved' %}
-        <div role="alert" class="alert alert-soft alert-success">
-            {% icon "check-circle" "w-4 h-4 shrink-0" %}
-            <span class="text-sm">
-                تایید شد{% if payment.approved_by %} توسط {{ payment.approved_by|person_name:"—" }}{% endif %}
-                {% if payment.approved_at %} — <span class="font-technical">{{ payment.approved_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>{% endif %}
-            </span>
-        </div>
-        {% if payment.method == 'credit' %}
-        <div role="alert" class="alert alert-soft alert-info text-xs">
-            {% icon "info" "w-4 h-4 shrink-0" %}
-            <span>پرداخت اعتباری فقط اجازه‌ی ادامه‌ی کار است. پرداخت واقعی را از صفحه‌ی فاکتور یا «پرونده‌ی مالی» ثبت کنید.</span>
-        </div>
-        {% endif %}
-        {% if needs_amount and payment.amount != claimed_amount %}
-        <div role="alert" class="alert alert-soft alert-warning">
-            {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
-            <span class="text-xs">مبلغ اعلامی مشتری <span class="font-technical">{{ claimed_amount|intcomma_fa }}</span> تومان بود؛ مبلغ تاییدشده <span class="font-technical font-bold">{{ payment.amount|intcomma_fa }}</span> تومان ثبت شد.</span>
-        </div>
-        {% elif needs_amount %}
-        <div class="fb-inset text-sm flex justify-between gap-2">
-            <span class="fb-muted">مبلغ تاییدشده</span>
-            <span class="font-technical font-bold">{{ payment.amount|intcomma_fa }} تومان</span>
-        </div>
-        {% endif %}
-        {% else %}
-        <div role="alert" class="alert alert-soft alert-error">
-            {% icon "x-circle" "w-4 h-4 shrink-0" %}
-            <span class="text-sm">رد شد{% if payment.approved_by %} توسط {{ payment.approved_by|person_name:"—" }}{% endif %}؛ دلیل در یادداشت بالا ثبت شده است.</span>
-        </div>
-        {% endif %}
-    {% endif %}
-    {% if is_cheque and payment.cheque_status %}
-    <section class="fb-card fb-pad flex flex-col gap-4" id="cheque-card">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h2 class="fb-section-title">وضعیت چک (داخلی)</h2>
-            <span class="fb-badge fb-badge-{{ cheque_variant }}">{{ payment.get_cheque_status_display }}</span>
-        </div>
-        <p class="fb-hint">مشتری این وضعیت‌ها را نمی‌بیند؛ فقط «چک برگشت خورد» و «چک عودت داده شد» در فاکتورش دیده می‌شود.</p>
-        {% if cheque_warning %}
-        <div role="alert" class="alert alert-soft alert-warning">
-            {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span class="text-xs">{{ cheque_warning }}</span>
-        </div>
-        {% endif %}
-        <div class="fb-inset flex flex-col gap-1.5 text-sm">
-            <div class="flex justify-between gap-2"><span class="fb-muted">شناسه‌ی صیادی</span><span class="font-technical">{{ payment.cheque_number|fa_digits }}</span></div>
-            <div class="flex justify-between gap-2"><span class="fb-muted">بانک</span><span>{{ payment.cheque_bank|default:"—" }}</span></div>
-            <div class="flex justify-between gap-2"><span class="fb-muted">سررسید</span><span class="font-technical">{{ payment.cheque_due_date|to_jalali:"%Y/%m/%d" }}</span></div>
-            {% if payment.cheque_endorsed_to %}
-            <div class="flex justify-between gap-2"><span class="fb-muted">خرج‌شده به</span><span>{{ payment.cheque_endorsed_to }}</span></div>
             {% endif %}
         </div>
- 
-        {% if cheque_choices %}
-        <form method="post" action="{% url 'finance:payment_cheque_status' payment.id %}" id="cheque-status-form" data-fb-once class="flex flex-col gap-3">
-            {% csrf_token %}
-            {% next_field %}
-            <div class="fb-field">
-                <label class="fb-label" for="cheque-status-select">تغییر وضعیت به</label>
-                <select id="cheque-status-select" name="status" required class="select w-full">
-                    <option value="">انتخاب کنید...</option>
-                    {% for c in cheque_choices %}<option value="{{ c.value }}"{% if c.reason %} data-reason="1"{% endif %}>{{ c.label }}</option>{% endfor %}
-                </select>
-            </div>
-            <div class="hidden" data-endorse-field>
-                <div class="fb-field">
-                    <label class="fb-label" for="cheque-endorsed-to">نام کسی که چک را گرفته (در صورت نیاز)</label>
-                    <input type="text" id="cheque-endorsed-to" name="endorsed_to" maxlength="150" class="input w-full">
-                </div>
-            </div>
-            <div class="fb-field">
-                <label class="fb-label" for="cheque-note">توضیح</label>
-                <input type="text" id="cheque-note" name="note" maxlength="400" class="input w-full">
-                <span class="fb-hint">برای «برگشتی»، «عودت‌شده» و بازگشت به «تحویل گرفته‌شده» نوشتن دلیل لازم است.</span>
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm self-start">ثبت وضعیت</button>
-        </form>
-        {% else %}
-        <p class="fb-hint">این وضعیت پایانی است و تغییر نمی‌کند.</p>
         {% endif %}
- 
-        <div class="collapse collapse-arrow bg-base-100 border border-base-300">
-            <input type="checkbox" aria-label="ویرایش اطلاعات چک">
-            <div class="collapse-title text-sm font-semibold">ویرایش اطلاعات چک</div>
-            <div class="collapse-content">
-                <form method="post" action="{% url 'finance:payment_cheque_info' payment.id %}" data-fb-once class="flex flex-col gap-3">
+
+        <div class="flex flex-col gap-4 min-w-0">
+            {% if payment.status == 'pending' %}
+                {% if needs_amount %}
+                <form method="post" action="{% url 'finance:payment_decide' payment.id %}" id="approve-form" data-fb-once
+                      data-claimed="{{ claimed_amount|stringformat:'d' }}" class="fb-card fb-pad flex flex-col gap-3">
+                    {% csrf_token %}
+                    {% next_field %}
+                    <div role="alert" class="alert alert-soft alert-warning">
+                        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+                        <div class="text-xs">
+                            <strong>مبلغ را خودتان بنویسید.</strong>
+                            مبلغ روی رسید ممکن است با مبلغی که مشتری وارد کرده فرق داشته باشد. تصویر رسید را با دقت ببینید و مبلغ واقعی را در کادر زیر بنویسید؛ همین مبلغ در فاکتور ثبت می‌شود.
+                        </div>
+                    </div>
+                    <div class="fb-field">
+                        <label class="fb-label" for="verified-amount">مبلغ واقعی طبق رسید (تومان)</label>
+                        <input type="text" id="verified-amount" name="verified_amount" value="{{ values.verified_amount }}" required data-money maxlength="12" inputmode="numeric"
+                               dir="ltr" autocomplete="off" placeholder="مبلغ را از روی رسید بنویسید" class="input w-full font-technical">
+                        <span id="amount-mismatch" class="fb-error hidden">با مبلغ اعلامی مشتری ({{ claimed_amount|intcomma_fa }} تومان) فرق دارد؛ دوباره رسید را بررسی کنید.</span>
+                        <span class="fb-hint">حداکثر مبلغ قابل ثبت، مانده‌ی فاکتور است ({{ invoice.remaining_amount|intcomma_fa }} تومان).</span>
+                    </div>
+                    {% if is_cheque %}
+                    <div class="fb-inset flex flex-col gap-3">
+                        <span class="fb-label">اطلاعات چک (از روی تصویر چک بنویسید یا اصلاح کنید)</span>
+                        <div class="fb-field">
+                            <label class="fb-label" for="cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
+                            <input type="text" id="cheque-number" name="cheque_number" value="{{ values.cheque_number }}" required
+                                   data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                        </div>
+                        <div class="fb-field">
+                            <label class="fb-label" for="cheque-bank">بانک</label>
+                            <input type="text" id="cheque-bank" name="cheque_bank" value="{{ values.cheque_bank }}" maxlength="100" class="input w-full">
+                        </div>
+                        <div class="fb-field">
+                            <label class="fb-label" for="cheque-due">تاریخ سررسید</label>
+                            <input type="text" id="cheque-due" name="cheque_due_date" value="{{ values.cheque_due }}" required data-jalali-date
+                                   dir="ltr" inputmode="none" autocomplete="off" placeholder="۱۴۰۵/۰۷/۲۰" class="input w-full font-technical">
+                            <span class="fb-hint">تاریخ گذشته مانع تایید نیست؛ فقط هشدار می‌گیرید.</span>
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" name="action" value="approve" id="approve-btn" class="btn btn-primary flex-1">تایید و ثبت مبلغ</button>
+                        <button type="submit" name="action" value="approve_next" class="btn btn-soft flex-1">تأیید و رفتن به بعدی</button>
+                        <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد</button>
+                    </div>
+                </form>
+                {% else %}
+                <form method="post" action="{% url 'finance:payment_decide' payment.id %}" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
+                    {% csrf_token %}
+                    {% next_field %}
+                    <div role="alert" class="alert alert-soft alert-info">
+                        {% icon "info" "w-4 h-4 shrink-0" %}
+                        <span class="text-xs">تایید پرداخت اعتباری یعنی کار ادامه پیدا کند، نه اینکه پول رسیده باشد. این مبلغ در «پرداخت‌شده»ی فاکتور حساب نمی‌شود.</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" name="action" value="approve" class="btn btn-primary flex-1">تایید</button>
+                        <button type="submit" name="action" value="approve_next" class="btn btn-soft flex-1">تأیید و رفتن به بعدی</button>
+                        <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد</button>
+                    </div>
+                </form>
+                {% endif %}
+
+                <dialog id="reject-modal" class="modal">
+                    <div class="modal-box max-w-sm">
+                        <h3 class="font-bold text-base mb-1">رد پرداخت</h3>
+                        <p class="text-xs fb-muted mb-4">دلیل رد در یادداشت پرداخت ثبت می‌شود.</p>
+                        <form method="post" action="{% url 'finance:payment_decide' payment.id %}" data-fb-once class="flex flex-col gap-3">
+                            {% csrf_token %}
+                            {% next_field %}
+                            <input type="hidden" name="action" value="reject">
+                            <textarea name="reason" required class="textarea w-full" rows="3" placeholder="دلیل رد (اجباری)">{{ values.reason }}</textarea>
+                            <div class="flex gap-2">
+                                <button type="submit" class="btn btn-soft btn-error flex-1">رد پرداخت</button>
+                                <button type="button" class="btn btn-ghost flex-1" onclick="document.getElementById('reject-modal').close()">انصراف</button>
+                            </div>
+                        </form>
+                    </div>
+                    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+                </dialog>
+            {% elif payment.status == 'approved' %}
+                <div role="alert" class="alert alert-soft alert-success">
+                    {% icon "check-circle" "w-4 h-4 shrink-0" %}
+                    <span class="text-sm">
+                        تایید شد{% if payment.approved_by %} توسط {{ payment.approved_by|person_name:"—" }}{% endif %}
+                        {% if payment.approved_at %} — <span class="font-technical">{{ payment.approved_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>{% endif %}
+                    </span>
+                </div>
+                {% if payment.method == 'credit' %}
+                <div role="alert" class="alert alert-soft alert-info text-xs">
+                    {% icon "info" "w-4 h-4 shrink-0" %}
+                    <span>پرداخت اعتباری فقط اجازه‌ی ادامه‌ی کار است. پرداخت واقعی را از صفحه‌ی فاکتور یا «پرونده‌ی مالی» ثبت کنید.</span>
+                </div>
+                {% endif %}
+                {% if needs_amount and payment.amount != claimed_amount %}
+                <div role="alert" class="alert alert-soft alert-warning">
+                    {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+                    <span class="text-xs">مبلغ اعلامی مشتری <span class="font-technical">{{ claimed_amount|intcomma_fa }}</span> تومان بود؛ مبلغ تاییدشده <span class="font-technical font-bold">{{ payment.amount|intcomma_fa }}</span> تومان ثبت شد.</span>
+                </div>
+                {% elif needs_amount %}
+                <div class="fb-inset text-sm flex justify-between gap-2">
+                    <span class="fb-muted">مبلغ تاییدشده</span>
+                    <span class="font-technical font-bold">{{ payment.amount|intcomma_fa }} تومان</span>
+                </div>
+                {% endif %}
+            {% else %}
+                <div role="alert" class="alert alert-soft alert-error">
+                    {% icon "x-circle" "w-4 h-4 shrink-0" %}
+                    <span class="text-sm">رد شد{% if payment.approved_by %} توسط {{ payment.approved_by|person_name:"—" }}{% endif %}؛ دلیل در یادداشت بالا ثبت شده است.</span>
+                </div>
+            {% endif %}
+
+            {% if is_cheque and payment.cheque_status %}
+            <section class="fb-card fb-pad flex flex-col gap-4" id="cheque-card">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="fb-section-title">وضعیت چک (داخلی)</h2>
+                    <span class="fb-badge fb-badge-{{ cheque_variant }}">{{ payment.get_cheque_status_display }}</span>
+                </div>
+                <p class="fb-hint">مشتری این وضعیت‌ها را نمی‌بیند؛ فقط «چک برگشت خورد» و «چک عودت داده شد» در فاکتورش دیده می‌شود.</p>
+                {% if cheque_warning %}
+                <div role="alert" class="alert alert-soft alert-warning">
+                    {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span class="text-xs">{{ cheque_warning }}</span>
+                </div>
+                {% endif %}
+                <div class="fb-inset flex flex-col gap-1.5 text-sm">
+                    <div class="flex justify-between gap-2"><span class="fb-muted">شناسه‌ی صیادی</span><span class="font-technical">{{ payment.cheque_number|fa_digits }}</span></div>
+                    <div class="flex justify-between gap-2"><span class="fb-muted">بانک</span><span>{{ payment.cheque_bank|default:"—" }}</span></div>
+                    <div class="flex justify-between gap-2"><span class="fb-muted">سررسید</span><span class="font-technical">{{ payment.cheque_due_date|to_jalali:"%Y/%m/%d" }}</span></div>
+                    {% if payment.cheque_endorsed_to %}
+                    <div class="flex justify-between gap-2"><span class="fb-muted">خرج‌شده به</span><span>{{ payment.cheque_endorsed_to }}</span></div>
+                    {% endif %}
+                </div>
+
+                {% if cheque_choices %}
+                <form method="post" action="{% url 'finance:payment_cheque_status' payment.id %}" id="cheque-status-form" data-fb-once class="flex flex-col gap-3">
                     {% csrf_token %}
                     {% next_field %}
                     <div class="fb-field">
-                        <label class="fb-label" for="edit-cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
-                        <input type="text" id="edit-cheque-number" name="number" value="{{ payment.cheque_number }}" required
-                               data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                        <label class="fb-label" for="cheque-status-select">تغییر وضعیت به</label>
+                        <select id="cheque-status-select" name="status" required class="select w-full">
+                            <option value="">انتخاب کنید...</option>
+                            {% for c in cheque_choices %}<option value="{{ c.value }}"{% if c.reason %} data-reason="1"{% endif %}>{{ c.label }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="hidden" data-endorse-field>
+                        <div class="fb-field">
+                            <label class="fb-label" for="cheque-endorsed-to">نام کسی که چک را گرفته (در صورت نیاز)</label>
+                            <input type="text" id="cheque-endorsed-to" name="endorsed_to" maxlength="150" class="input w-full">
+                        </div>
                     </div>
                     <div class="fb-field">
-                        <label class="fb-label" for="edit-cheque-bank">بانک</label>
-                        <input type="text" id="edit-cheque-bank" name="bank" value="{{ payment.cheque_bank }}" maxlength="100" class="input w-full">
+                        <label class="fb-label" for="cheque-note">توضیح</label>
+                        <input type="text" id="cheque-note" name="note" maxlength="400" class="input w-full">
+                        <span class="fb-hint">برای «برگشتی»، «عودت‌شده» و بازگشت به «تحویل گرفته‌شده» نوشتن دلیل لازم است.</span>
                     </div>
-                    <div class="fb-field">
-                        <label class="fb-label" for="edit-cheque-due">تاریخ سررسید</label>
-                        <input type="text" id="edit-cheque-due" name="due_date" value="{{ cheque_due_value }}" required data-jalali-date
-                               dir="ltr" inputmode="none" autocomplete="off" class="input w-full font-technical">
-                    </div>
-                    <button type="submit" class="btn btn-soft btn-sm self-start">ذخیره‌ی اطلاعات</button>
+                    <button type="submit" class="btn btn-primary btn-sm self-start">ثبت وضعیت</button>
                 </form>
-            </div>
+                {% else %}
+                <p class="fb-hint">این وضعیت پایانی است و تغییر نمی‌کند.</p>
+                {% endif %}
+
+                <div class="collapse collapse-arrow bg-base-100 border border-base-300">
+                    <input type="checkbox" aria-label="ویرایش اطلاعات چک">
+                    <div class="collapse-title text-sm font-semibold">ویرایش اطلاعات چک</div>
+                    <div class="collapse-content">
+                        <form method="post" action="{% url 'finance:payment_cheque_info' payment.id %}" data-fb-once class="flex flex-col gap-3">
+                            {% csrf_token %}
+                            {% next_field %}
+                            <div class="fb-field">
+                                <label class="fb-label" for="edit-cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
+                                <input type="text" id="edit-cheque-number" name="number" value="{{ payment.cheque_number }}" required
+                                       data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                            </div>
+                            <div class="fb-field">
+                                <label class="fb-label" for="edit-cheque-bank">بانک</label>
+                                <input type="text" id="edit-cheque-bank" name="bank" value="{{ payment.cheque_bank }}" maxlength="100" class="input w-full">
+                            </div>
+                            <div class="fb-field">
+                                <label class="fb-label" for="edit-cheque-due">تاریخ سررسید</label>
+                                <input type="text" id="edit-cheque-due" name="due_date" value="{{ cheque_due_value }}" required data-jalali-date
+                                       dir="ltr" inputmode="none" autocomplete="off" class="input w-full font-technical">
+                            </div>
+                            <button type="submit" class="btn btn-soft btn-sm self-start">ذخیره‌ی اطلاعات</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <h3 class="fb-section-title">سابقه</h3>
+                    {% for h in cheque_history %}
+                    <div class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs">
+                        <span><span class="fb-badge fb-badge-neutral">{{ h.title }}</span> {{ h.note }}</span>
+                        <span class="fb-muted">{{ h.who }} · <span class="font-technical">{{ h.at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
         </div>
- 
-        <div class="flex flex-col gap-2">
-            <h3 class="fb-section-title">سابقه</h3>
-            {% for h in cheque_history %}
-            <div class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs">
-                <span><span class="fb-badge fb-badge-neutral">{{ h.title }}</span> {{ h.note }}</span>
-                <span class="fb-muted">{{ h.who }} · <span class="font-technical">{{ h.at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
-            </div>
-            {% endfor %}
-        </div>
-    </section>
-    {% endif %}
+    </div>
 </div>
 {% endblock %}
 
@@ -283,7 +291,6 @@
     if (!form) return;
     var input = document.getElementById('verified-amount');
     var warn = document.getElementById('amount-mismatch');
-    var btn = document.getElementById('approve-btn');
     var claimed = parseInt(form.dataset.claimed, 10);
 
     function normalize(s) {
@@ -295,13 +302,7 @@
         var v = parseInt(normalize(input.value), 10);
         warn.classList.toggle('hidden', !(v && v !== claimed));
     });
-    form.addEventListener('submit', function () {
-        setTimeout(function () { btn.disabled = true; }, 0);   // بعد از ساخته‌شدن داده‌ی فرم، تا مقدار action ارسال شود
-    });
-    window.addEventListener('pageshow', function (e) { if (e.persisted) btn.disabled = false; });
 })();
-</script>
-<script>
 (function () {
     var form = document.getElementById('cheque-status-form');
     if (!form) return;

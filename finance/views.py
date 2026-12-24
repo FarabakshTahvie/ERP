@@ -5,7 +5,9 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db.models import BooleanField, Case, DateTimeField, F, IntegerField, Sum, Value, When
-from django.http import Http404, FileResponse, HttpResponseRedirect, JsonResponse
+from urllib.parse import quote
+from django.http import Http404, FileResponse, HttpResponseRedirect, JsonResponse, QueryDict
+from utils.tabs import build_tabs_context
 from django.shortcuts import render, get_object_or_404, redirect
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -189,14 +191,75 @@ PAYMENT_EXPORT_EXTRA = [
 ]
 
 
-def _payments_table_context(request):
-    qs = _visible_payments(request.user).annotate(
-        review_rank=Case(When(status=Payment.Status.PENDING, then=0), default=1, output_field=IntegerField()),
-        pending_at=Case(When(status=Payment.Status.PENDING, then=F("created_at")), output_field=DateTimeField()),
-        cheque_soon=Case(When(cheque_soon_q(), then=Value(True)), default=Value(False), output_field=BooleanField()),
-    ).order_by("review_rank", "pending_at", "-created_at")
+PAYMENT_TABLES = {
+    "pending": {"prefix": "pyp_", "container": "table-payments-pending",
+                "url": "finance:payments_pending_table", "empty": "پرداختی منتظر تایید نیست."},
+    "cheques": {"prefix": "pyc_", "container": "table-payments-cheques",
+                "url": "finance:payments_cheques_table", "empty": "چکی ثبت نشده است."},
+    "all": {"prefix": "py_", "container": "table-payments",
+            "url": "finance:payments_table", "empty": "هنوز پرداختی ثبت نشده."},
+}
+
+
+def _pending_review_qs(user):
+    """منتظرهای بررسی، قدیمی‌ترین اول. منبع مشترک تب «منتظر»، شمارنده و «تأیید و رفتن به بعدی»."""
+    return (_visible_payments(user).filter(status=Payment.Status.PENDING)
+            .exclude(method=Payment.Method.GATEWAY).order_by("created_at", "pk"))
+
+
+def _payments_return_url(request, tab, prefix):
+    """آدرس برگشت از جزئیات؛ از پارامترهای خود جدول ساخته می‌شود تا در درخواست htmx عقب نماند."""
+    query = QueryDict(mutable=True)
+    for key in request.GET:
+        if key == "next" or key.startswith(prefix):
+            query.setlist(key, request.GET.getlist(key))
+    query["tab"] = tab
+    return f"{reverse('finance:payments_review')}?{query.urlencode()}"
+
+
+def _payments_table_context(request, tab="all"):
+    spec = PAYMENT_TABLES[tab]
     today = timezone.localdate()
- 
+
+    if tab == "pending":
+        qs = _pending_review_qs(request.user)
+    else:
+        qs = _visible_payments(request.user).annotate(
+            cheque_soon=Case(When(cheque_soon_q(), then=Value(True)), default=Value(False),
+                             output_field=BooleanField()))
+        if tab == "cheques":
+            qs = qs.filter(method=Payment.Method.CHEQUE).order_by("-created_at", "-pk")
+        else:
+            qs = qs.annotate(
+                review_rank=Case(When(status=Payment.Status.PENDING, then=0), default=1, output_field=IntegerField()),
+                pending_at=Case(When(status=Payment.Status.PENDING, then=F("created_at")), output_field=DateTimeField()),
+            ).order_by("review_rank", "pending_at", "-created_at")
+
+    method_column = {"label": "روش", "sort_field": "method"}
+    if tab != "cheques":
+        method_column.update(filter_key="method", filter_type="select", choices=Payment.Method.choices)
+    status_column = {"label": "وضعیت", "sort_field": "status"}
+    if tab != "pending":
+        status_column.update(filter_key="status", filter_type="select", choices=Payment.Status.choices)
+
+    columns = [
+        {"label": "پروژه", "sort_field": "invoice__project__name"},
+        {"label": "فاکتور", "sort_field": "invoice__number"},
+        method_column,
+        {"label": "مبلغ (تومان)", "sort_field": "amount", "filter_key": "amount", "filter_type": "number_range"},
+        {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date", "filter_type": "date_range",
+         "filter_field": "created_at"},
+        status_column,
+    ]
+    if tab != "pending":
+        columns += [
+            {"label": "وضعیت چک", "sort_field": "cheque_status", "filter_key": "cheque", "filter_type": "select",
+             "filter_field": "cheque_status", "choices": Payment.ChequeStatus.choices},
+            {"label": "سررسید چک", "sort_field": "cheque_due_date", "filter_key": "cheque_soon",
+             "filter_type": "boolean", "true_label": f"تا {to_fa_digits(CHEQUE_SOON_DAYS)} روز آینده یا گذشته",
+             "false_label": "سایر"},
+        ]
+
     def cheque_cells(p):
         if not p.cheque_status:
             return [{"type": "muted", "value": "—"}, {"type": "muted", "value": "—"}]
@@ -211,45 +274,27 @@ def _payments_table_context(request):
         else:
             due_cell = {"type": "muted", "value": text}
         return [status_cell, due_cell]
- 
+
+    suffix = "?next=" + quote(_payments_return_url(request, tab, spec["prefix"]), safe="")
+
     def row_builder(p):
-        from utils.navigation import nav_reverse
-        return {
-            "url": nav_reverse(request, "finance:payment_detail", args=[p.id]),
-            "cells": [
-                {"type": "text", "value": p.invoice.project.name},
-                {"type": "muted", "value": to_fa_digits(p.invoice.number)},
-                {"type": "badge", "value": p.get_method_display(), "variant": "neutral"},
-                {"type": "text", "value": to_fa_digits(separate_digits(p.amount))},
-                {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d %H:%M")},
-                {"type": "badge", "value": p.status_label, "variant": p.status_variant},
-                *cheque_cells(p),
-            ],
-        }
- 
+        cells = [
+            {"type": "text", "value": p.invoice.project.name},
+            {"type": "muted", "value": to_fa_digits(p.invoice.number)},
+            {"type": "badge", "value": p.get_method_display(), "variant": "neutral"},
+            {"type": "text", "value": to_fa_digits(separate_digits(p.amount))},
+            {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d %H:%M")},
+            {"type": "badge", "value": p.status_label, "variant": p.status_variant},
+        ]
+        if tab != "pending":
+            cells += cheque_cells(p)
+        return {"url": reverse("finance:payment_detail", args=[p.id]) + suffix, "cells": cells}
+
     return build_table_context(
-        request, qs,
-        columns=[
-            {"label": "پروژه", "sort_field": "invoice__project__name"},
-            {"label": "فاکتور", "sort_field": "invoice__number"},
-            {"label": "روش", "sort_field": "method", "filter_key": "method", "filter_type": "select",
-             "choices": Payment.Method.choices},
-            {"label": "مبلغ (تومان)", "sort_field": "amount", "filter_key": "amount", "filter_type": "number_range"},
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date", "filter_type": "date_range",
-             "filter_field": "created_at"},
-            {"label": "وضعیت", "sort_field": "status", "filter_key": "status", "filter_type": "select",
-             "choices": Payment.Status.choices},
-            {"label": "وضعیت چک", "sort_field": "cheque_status", "filter_key": "cheque", "filter_type": "select",
-             "filter_field": "cheque_status", "choices": Payment.ChequeStatus.choices},
-            {"label": "سررسید چک", "sort_field": "cheque_due_date", "filter_key": "cheque_soon",
-             "filter_type": "boolean", "true_label": f"تا {to_fa_digits(CHEQUE_SOON_DAYS)} روز آینده یا گذشته",
-             "false_label": "سایر"},
-        ],
-        row_builder=row_builder,
-        container_id="table-payments",
-        param_prefix="py_",
-        empty_icon="receipt", empty_text="هنوز پرداختی ثبت نشده.",
-        list_url=reverse("finance:payments_table"),
+        request, qs, columns=columns, row_builder=row_builder,
+        container_id=spec["container"], param_prefix=spec["prefix"],
+        empty_icon="receipt", empty_text=spec["empty"],
+        list_url=reverse(spec["url"]),
         search_fields=["invoice__project__name", "invoice__number", "invoice__billed_party__name", "reference_number"],
         search_placeholder="جستجو در پروژه، فاکتور، طرف‌حساب یا شماره پیگیری...",
         export_extra=PAYMENT_EXPORT_EXTRA,
@@ -259,15 +304,47 @@ def _payments_table_context(request):
 @login_required
 @user_passes_test(_can_review_payments)
 def payments_review(request):
-    context = _payments_table_context(request)
-    context["pending_count"] = _visible_payments(request.user).filter(status=Payment.Status.PENDING).count()
-    return render(request, "finance/payments_review.html", context)
+    # لینک‌های قدیمی (مثلاً از میز مالی) فقط پارامتر py_ دارند و باید در تب «همه» باز شوند
+    if "tab" not in request.GET and any(key.startswith("py_") for key in request.GET):
+        query = request.GET.copy()
+        query["tab"] = "all"
+        return redirect(f"{request.path}?{query.urlencode()}")
+
+    pending_count = _pending_review_qs(request.user).count()
+
+    def panel(key, label, count_builder=None):
+        spec = PAYMENT_TABLES[key]
+        return {
+            "key": key, "label": label, "url": reverse(spec["url"]),
+            # شناسه‌ی پنل از شناسه‌ی خود جدول جداست تا کارت تو در تو نشود
+            "container_id": f"panel-{spec['container']}",
+            "count_builder": count_builder,
+            "eager_render": lambda: render_table(
+                request, _payments_table_context(request, key)).content.decode("utf-8"),
+        }
+
+    tabs = build_tabs_context(request, tabs=[
+        panel("pending", "منتظر تأیید", lambda: pending_count),
+        panel("cheques", "چک‌ها"),
+        panel("all", "همه"),
+    ])
+    return render(request, "finance/payments_review.html", {"tabs": tabs, "pending_count": pending_count})
 
 
 @login_required
 @user_passes_test(_can_review_payments)
 def payments_table(request):
-    return render_table(request, _payments_table_context(request))
+    return render_table(request, _payments_table_context(request, "all"))
+
+
+@cap_required("payments.review")
+def payments_pending_table(request):
+    return render_table(request, _payments_table_context(request, "pending"))
+
+
+@cap_required("payments.review")
+def payments_cheques_table(request):
+    return render_table(request, _payments_table_context(request, "cheques"))
 
 
 def _payment_detail_context(request, payment, values=None):
@@ -298,6 +375,15 @@ def payment_detail(request, payment_id):
     return render(request, "finance/payment_detail.html", _payment_detail_context(request, payment))
 
 
+def _after_approve_next(request, approved):
+    following = _pending_review_qs(request.user).exclude(pk=approved.pk).first()
+    if following is None:
+        messages.success(request, "پرداخت تایید شد؛ پرداخت منتظر دیگری نمانده است.")
+        return redirect_next(request, reverse("finance:payments_review"))
+    messages.success(request, "پرداخت تایید شد؛ پرداخت منتظر بعدی باز شد.")
+    return redirect(keep_next(request, reverse("finance:payment_detail", args=[following.pk])))
+
+
 @login_required
 @user_passes_test(_can_review_payments)
 def payment_decide(request, payment_id):
@@ -308,7 +394,7 @@ def payment_decide(request, payment_id):
 
     action = request.POST.get("action")
     try:
-        if action == "approve":
+        if action in ("approve", "approve_next"):
             extra = {}
             if payment.method == Payment.Method.CHEQUE:
                 extra = dict(cheque_number=request.POST.get("cheque_number"),
@@ -316,11 +402,13 @@ def payment_decide(request, payment_id):
                              cheque_due_date=_parse_jalali(request.POST.get("cheque_due_date")))
             approved = approve_payment(payment, approved_by=request.user,
                                        verified_amount=request.POST.get("verified_amount"), **extra)
-            messages.success(request, "پرداخت تایید شد.")
             if approved.method == Payment.Method.CHEQUE:
                 warning = cheque_due_warning(approved.cheque_due_date)
                 if warning:
                     messages.warning(request, warning)
+            if action == "approve_next":
+                return _after_approve_next(request, approved)
+            messages.success(request, "پرداخت تایید شد.")
         elif action == "reject":
             reject_payment(payment, rejected_by=request.user, reason=request.POST.get("reason", ""))
             messages.warning(request, "پرداخت رد شد.")
