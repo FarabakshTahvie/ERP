@@ -1,76 +1,104 @@
 {% load custom_tags %}
 <div class="fb-card fb-table-region overflow-hidden" id="{{ container_id }}">
-    {% if search_enabled or has_modal or show_pagination or has_date_filter %}
-    <div id="{{ container_id }}-controls" class="p-3 border-b border-base-300 flex flex-col gap-3">
-        {% if search_enabled or has_modal or has_date_filter %}
-        <div class="flex items-center gap-2">
-            {% if search_enabled %}
-            <form class="relative flex-1" role="search"
-                  hx-get="{{ list_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML">
-                {% for name, value in preserved_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
-                <input type="hidden" name="{{ page_param }}" value="1">
-                <input type="text" name="{{ search_param }}" value="{{ search_query }}"
-                       placeholder="{{ search_placeholder }}" autocomplete="off" enterkeyhint="search"
-                       class="input input-sm w-full pl-11">
-                <button type="submit" aria-label="جستجو"
-                        class="btn btn-ghost btn-xs btn-square absolute left-1.5 top-1/2 -translate-y-1/2 text-base-content/50">
-                    {% icon "search" "w-4 h-4" %}
-                </button>
-            </form>
+    {% if search_enabled or has_modal or has_date_filter %}
+    <div id="{{ container_id }}-controls" class="p-3 border-b border-base-300 flex items-center gap-2{% if not search_enabled and not has_filters and not has_date_filter and not export_enabled %} lg:hidden{% endif %}">
+        {% if search_enabled %}
+        <form class="relative flex-1 min-w-0" role="search"
+              hx-get="{{ list_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML">
+            {% for name, value in preserved_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+            <input type="hidden" name="{{ page_param }}" value="1">
+            <input type="text" name="{{ search_param }}" value="{{ search_query }}"
+                   placeholder="{{ search_placeholder }}" aria-label="{{ search_placeholder }}"
+                   autocomplete="off" enterkeyhint="search"
+                   class="input input-sm w-full {% if search_query %}pl-20{% else %}pl-11{% endif %}">
+            {% if search_query %}
+            <button type="button" aria-label="پاک‌کردن جستجو"
+                    hx-get="{{ search_clear_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML"
+                    class="btn btn-ghost btn-xs btn-square absolute left-9 top-1/2 -translate-y-1/2">
+                {% icon "x" "w-3.5 h-3.5" %}
+            </button>
             {% endif %}
-            {% include "utils/partials/table_filter_modal.html" %}
-            {% include "utils/partials/table_date_modal.html" %}
-            {% include "utils/partials/table_export_modal.html" %}
-        </div>
+            <button type="submit" aria-label="جستجو"
+                    class="btn btn-ghost btn-xs btn-square absolute left-1.5 top-1/2 -translate-y-1/2 text-base-content/50">
+                {% icon "search" "w-4 h-4" %}
+            </button>
+        </form>
         {% endif %}
-        {% if show_pagination %}
-            {% include "utils/partials/pagination_bar.html" %}
-        {% endif %}
+        {% include "utils/partials/table_filter_modal.html" %}
+        {% include "utils/partials/table_date_modal.html" %}
+        {% include "utils/partials/table_export_modal.html" %}
     </div>
     {% endif %}
+
+    {% if active_filters %}
+    <div class="fb-chips px-3 py-2 border-b border-base-300">
+        {% for f in active_filters %}
+        <button type="button" class="fb-chip" data-fb-chip="{{ f.key }}"
+                hx-get="{{ f.remove_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML"
+                aria-label="حذف فیلتر {{ f.label }}: {{ f.value }}">
+            <span class="fb-chip-text">{{ f.label }}: {{ f.value }}</span>
+            {% icon "x" "w-3.5 h-3.5 shrink-0" %}
+        </button>
+        {% endfor %}
+        <button type="button" class="btn btn-ghost btn-xs" data-fb-clear-all
+                hx-get="{{ clear_all_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML">پاک‌کردن همه</button>
+    </div>
+    {% endif %}
+
+    <p class="px-3 py-2 text-xs fb-muted">
+        {% if paginator.count %}{{ paginator.count|fa_digits }} مورد{% if paginator.num_pages > 1 %}، نمایش {{ page_obj.start_index|fa_digits }} تا {{ page_obj.end_index|fa_digits }}{% endif %}{% else %}بدون مورد{% endif %}
+    </p>
+
     <div class="overflow-x-auto">
         <table class="table table-sm">
             <thead>
                 <tr class="text-xs fb-muted">
                     {% for col in columns %}
-                    <th class="font-medium">
-                        {% if col.sort_field %}
-                            {% sort_next_dir sort_field sort_dir col.sort_field as next_dir %}
-                            <button type="button" class="inline-flex items-center gap-1 hover:text-base-content cursor-pointer"
-                                    hx-get="{{ list_url }}{% table_url sort_param col.sort_field dir_param next_dir page_param 1 %}"
-                                    hx-target="#{{ container_id }}" hx-swap="outerHTML">
-                                <span>{{ col.label }}</span>
-                                {% if sort_field == col.sort_field %}
-                                    {% icon "arrow-up-down" "w-3.5 h-3.5 text-primary" %}
-                                {% else %}
-                                    {% icon "arrow-up-down" "w-3.5 h-3.5 opacity-50" %}
-                                {% endif %}
-                            </button>
-                        {% else %}
-                            {{ col.label }}
-                        {% endif %}
+                    {% if col.sort_field %}
+                    <th class="font-medium" aria-sort="{% if sort_field != col.sort_field %}none{% elif sort_dir == 'desc' %}descending{% else %}ascending{% endif %}">
+                        {% sort_next_dir sort_field sort_dir col.sort_field as next_dir %}
+                        <button type="button" class="inline-flex items-center gap-1 hover:text-base-content cursor-pointer"
+                                hx-get="{{ list_url }}{% table_url sort_param col.sort_field dir_param next_dir page_param 1 %}"
+                                hx-target="#{{ container_id }}" hx-swap="outerHTML">
+                            <span>{{ col.label }}</span>
+                            {% if sort_field != col.sort_field %}
+                                {% icon "arrow-up-down" "w-3.5 h-3.5 opacity-50" %}
+                            {% elif sort_dir == 'desc' %}
+                                {% icon "arrow-down" "w-3.5 h-3.5 text-primary" %}
+                            {% else %}
+                                {% icon "arrow-up" "w-3.5 h-3.5 text-primary" %}
+                            {% endif %}
+                        </button>
                     </th>
+                    {% else %}
+                    <th class="font-medium">{{ col.label }}</th>
+                    {% endif %}
                     {% endfor %}
                 </tr>
             </thead>
             <tbody>
                 {% for row in rows %}
-                <tr class="{% if row.url %}hover:bg-base-200/60 cursor-pointer{% endif %}"
-                    {% if row.url %}onclick="window.location.href='{{ row.url }}'"{% endif %}>
+                <tr{% if row.url %} data-href="{{ row.url }}" class="hover:bg-base-200/60 cursor-pointer"{% endif %}>
                     {% for cell in row.cells %}
                     <td class="align-middle{% if forloop.first %} font-medium{% endif %}">
                         {% if cell.type == 'badge' %}
                             <span class="fb-badge fb-badge-{{ cell.variant|default:'neutral' }}">{{ cell.value }}</span>
                         {% elif cell.type == 'link' %}
-                            <a href="{{ cell.url }}" class="link link-primary" onclick="event.stopPropagation()">{{ cell.value }}</a>
+                            <a href="{{ cell.url }}" class="link link-primary">{{ cell.value }}</a>
                         {% elif cell.type == 'muted' %}
+                            {% if forloop.counter0 == row.link_index %}
+                            <a href="{{ row.url }}" class="fb-row-link"><span class="fb-muted text-xs font-technical">{{ cell.value }}</span></a>
+                            {% else %}
                             <span class="fb-muted text-xs font-technical">{{ cell.value }}</span>
+                            {% endif %}
                         {% elif cell.type == 'actions' %}
-                            <div class="flex gap-1 flex-wrap" onclick="event.stopPropagation()">
+                            <div class="flex gap-1 flex-wrap" data-row-ignore>
                                 {% for act in cell.actions %}
                                 <a href="{{ act.url }}" class="btn btn-ghost btn-xs">{{ act.label }}</a>
                                 {% endfor %}
                             </div>
+                        {% elif forloop.counter0 == row.link_index %}
+                            <a href="{{ row.url }}" class="fb-row-link">{{ cell.value }}</a>
                         {% else %}
                             {{ cell.value }}
                         {% endif %}
@@ -88,4 +116,10 @@
             </tbody>
         </table>
     </div>
+
+    {% if show_pagination %}
+    <div class="px-3 py-2 border-t border-base-300">
+        {% include "utils/partials/pagination_bar.html" %}
+    </div>
+    {% endif %}
 </div>

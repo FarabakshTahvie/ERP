@@ -1,6 +1,6 @@
 {% load custom_tags %}
 {% if has_modal %}
-<button type="button" class="btn btn-soft btn-sm btn-square relative shrink-0"
+<button type="button" class="btn btn-soft btn-sm btn-square relative shrink-0{% if not has_filters %} lg:hidden{% endif %}"
         onclick="document.getElementById('{{ container_id }}-filter-modal').showModal()"
         aria-label="فیلتر و مرتب‌سازی" title="فیلتر و مرتب‌سازی">
     {% icon "sliders-horizontal" "w-4 h-4" %}
@@ -14,9 +14,10 @@
         <h3 class="font-bold text-base mb-1">فیلتر و مرتب‌سازی</h3>
         <p class="text-xs fb-muted mb-4">فقط روی همین جدول اثر می‌گذارد.</p>
 
-        <form method="get" action="{{ list_url }}"
+        <form method="get" action="{{ list_url }}" data-fb-filter-form
               hx-get="{{ list_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML"
               class="flex flex-col gap-3">
+            {% for name, value in filter_preserved_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
             <input type="hidden" name="{{ search_param }}" value="{{ search_query }}">
             <input type="hidden" name="{{ size_param }}" value="{{ page_size }}">
             <input type="hidden" name="{{ page_param }}" value="1">
@@ -25,7 +26,7 @@
             {% if col.filter_value_to %}<input type="hidden" name="{{ param_prefix }}fto_{{ col.filter_key }}" value="{{ col.filter_value_to }}">{% endif %}
             {% endif %}{% endfor %}
 
-            <div class="fb-field">
+            <div class="fb-field lg:hidden">
                 <label class="fb-label" for="{{ container_id }}-sort-select">مرتب‌سازی بر اساس</label>
                 <div class="grid grid-cols-2 gap-2">
                     <select id="{{ container_id }}-sort-select" name="{{ sort_param }}" class="select select-sm w-full">

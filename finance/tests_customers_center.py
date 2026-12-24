@@ -327,7 +327,9 @@ class CustomersCenterAccessAndViewsTests(CustomersCenterBase):
         resp = c.get(reverse("finance:customer_payments_table", args=[self.party.id]) + "?cp_page=6")
         self.assertEqual(resp.status_code, 200)
         # 55 items with page size 10 -> page 6 has 5 items
-        self.assertEqual(resp.content.decode("utf-8").count("<tr class="), 6)  # 1 header + 5 rows
+        self.assertEqual(resp.context["paginator"].count, 55)
+        self.assertEqual(len(resp.context["page_obj"].object_list), 5)
+        self.assertEqual(resp.content.decode("utf-8").count("<tr data-href="), 5)
 
     def test_csv_and_pdf_exports_headers_formula_safety_and_audit_log(self):
         self.make_invoice(
