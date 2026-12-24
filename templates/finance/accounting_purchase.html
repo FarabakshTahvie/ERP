@@ -5,12 +5,11 @@
 <div class="fb-page fb-page--lg">
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-            <a href="{% url 'finance:accounting_purchases' %}" class="link link-hover text-sm fb-muted">بازگشت به خریدها</a>
-            <h1 class="fb-page-title mt-2">خرید از {{ purchase.supplier.name }}</h1>
+            <h1 class="fb-page-title">خرید از {{ purchase.supplier.name }}</h1>
             <p class="fb-page-sub">تاریخ خرید: <span class="font-technical">{{ purchase.purchased_at|to_jalali:"%Y/%m/%d" }}</span></p>
         </div>
         {% if caps.purchases_edit %}
-        <a href="{% url 'finance:accounting_purchase_edit' purchase.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش خرید</a>
+        <a href="{% chain_url 'finance:accounting_purchase_edit' purchase.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش خرید</a>
         {% endif %}
     </div>
     {% include "finance/partials/accounting_nav.html" %}

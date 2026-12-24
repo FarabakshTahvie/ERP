@@ -4,14 +4,13 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% url 'people:customers' %}" class="link link-hover text-sm fb-muted">بازگشت به مشتریان و شرکا</a>
-        <h1 class="fb-page-title mt-2">{{ party.name }}</h1>
+        <h1 class="fb-page-title">{{ party.name }}</h1>
         <div class="flex flex-wrap items-center gap-2 mt-2">
             <span class="fb-badge fb-badge-neutral">{{ roles }}</span>
             {% if party.phone_number %}<span dir="ltr" class="font-technical text-sm">{{ party.phone_number|fa_digits }}</span>{% endif %}
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
-            {% if can_edit %}<a href="{% url 'people:party_edit' party.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>{% endif %}
+            {% if can_edit %}<a href="{% chain_url 'people:party_edit' party.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>{% endif %}
             <a href="{% url 'finance:accounting_customers' %}?client_id={{ party.id }}&amp;next={{ request.get_full_path|urlencode }}" class="btn btn-soft btn-sm">مرکز مشتریان</a>
         </div>
     </div>

@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% url 'dashboard:suspended' %}" class="link link-hover text-sm fb-muted">بازگشت به پروژه‌های معلق</a>
-        <div class="flex items-center gap-3 mt-2 flex-wrap">
+        <div class="flex items-center gap-3 flex-wrap">
             <h1 class="fb-page-title">پروژه {{ project.name }}</h1>
             <span class="fb-muted text-sm">({{ project.code }})</span>
             {% if is_cancelled %}

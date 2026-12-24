@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page">
     <div>
-        <a href="{% url 'finance:accounting_purchase' purchase.id %}" class="link link-hover text-sm fb-muted">بازگشت به جزئیات خرید</a>
-        <h1 class="fb-page-title mt-2">ویرایش خرید</h1>
+        <h1 class="fb-page-title">ویرایش خرید</h1>
         <p class="fb-page-sub">تاریخ خرید و ردیف‌های ثبت‌شده در این صفحه تغییر نمی‌کنند؛ فقط اطلاعات سند را می‌توانید اصلاح کنید. ردیف تازه را با دکمه‌ی + در بخش «اقلام» و فایل را از بخش «فایل‌ها» در صفحه‌ی جزئیات خرید اضافه کنید.</p>
     </div>
 
@@ -49,7 +48,7 @@
 
 
         <div class="fb-sticky-bar">
-            <a href="{% url 'finance:accounting_purchase' purchase.id %}" class="btn btn-ghost">انصراف</a>
+            <a href="{{ back_url }}" class="btn btn-ghost">انصراف</a>
             <button type="submit" class="btn btn-primary">ذخیره</button>
         </div>
     </form>

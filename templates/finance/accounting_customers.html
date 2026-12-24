@@ -34,8 +34,7 @@
     {% else %}
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div class="min-w-0">
-            <a href="{% url 'finance:accounting_customers' %}" class="link link-hover text-sm fb-muted">بازگشت به فهرست بدهکاران</a>
-            <div class="flex items-center gap-2 flex-wrap mt-2">
+            <div class="flex items-center gap-2 flex-wrap">
                 <h1 class="fb-page-title">{{ selected_client.name }}</h1>
                 {% if selected_roles and selected_roles != '—' %}
                 <span class="fb-badge fb-badge-neutral">{{ selected_roles }}</span>

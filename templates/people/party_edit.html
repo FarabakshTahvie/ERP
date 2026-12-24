@@ -3,8 +3,7 @@
 {% block content %}
 <div class="fb-page fb-page--sm">
     <div>
-        <a href="{% url 'people:party_detail' party.id %}" class="link link-hover text-sm fb-muted">بازگشت به پرونده</a>
-        <h1 class="fb-page-title mt-2">ویرایش طرف‌حساب</h1>
+        <h1 class="fb-page-title">ویرایش طرف‌حساب</h1>
         <p class="fb-page-sub">نقش‌ها و کد ملی/ثبت از اینجا عوض نمی‌شوند. شماره‌ی موبایل حساب ورود جداست و با این شماره عوض نمی‌شود.</p>
     </div>
     <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-4">
@@ -27,7 +26,7 @@
             <textarea id="p-desc" name="description" rows="3" class="textarea w-full">{{ values.description }}</textarea></div>
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary flex-1">ذخیره</button>
-            <a href="{% url 'people:party_detail' party.id %}" class="btn btn-ghost flex-1">انصراف</a>
+            <a href="{{ back_url }}" class="btn btn-ghost flex-1">انصراف</a>
         </div>
     </form>
 </div>

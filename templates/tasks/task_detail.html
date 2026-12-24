@@ -4,11 +4,10 @@
 {% block content %}
 <div class="fb-page">
     <div>
-        <a href="{% url 'tasks:list' %}" class="link link-hover text-sm fb-muted">بازگشت به وظایف</a>
-        <h1 class="fb-page-title mt-2">{{ task.title }}</h1>
+        <h1 class="fb-page-title">{{ task.title }}</h1>
         <p class="fb-page-sub">ثبت‌شده در <span class="font-technical">{{ task.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></p>
         <div class="flex flex-wrap gap-2 mt-3">
-            <a href="{% url 'tasks:edit' task.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>
+            <a href="{% chain_url 'tasks:edit' task.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>
         </div>
     </div>
 

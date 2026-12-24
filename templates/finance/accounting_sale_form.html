@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% if sale %}{% url 'finance:accounting_sale' sale.id %}{% else %}{% url 'finance:accounting_sales' %}{% endif %}" class="link link-hover text-sm fb-muted">بازگشت</a>
-        <h1 class="fb-page-title mt-2">{% if sale %}ویرایش فروش <span class="font-technical">{{ sale.number|fa_digits }}</span>{% else %}ثبت فروش{% endif %}</h1>
+        <h1 class="fb-page-title">{% if sale %}ویرایش فروش <span class="font-technical">{{ sale.number|fa_digits }}</span>{% else %}ثبت فروش{% endif %}</h1>
         <p class="fb-page-sub">{% if sale and not lines_editable %}فروش تحویل شده؛ فقط مشتری و توضیح قابل ویرایش است. پرداخت‌ها را در صفحه‌ی جزئیات ثبت کنید.{% else %}ثبت فروش موجودی را کم نمی‌کند. بعد از ثبت، در صفحه‌ی جزئیات پیش‌فاکتور را دانلود و فروش را «تحویل» می‌کنید.{% endif %}</p>
     </div>
     {% include "finance/partials/accounting_nav.html" %}
@@ -80,7 +79,7 @@
         {% endif %}
 
         <div class="fb-sticky-bar">
-            <a href="{% if sale %}{% url 'finance:accounting_sale' sale.id %}{% else %}{% url 'finance:accounting_sales' %}{% endif %}" class="btn btn-ghost">انصراف</a>
+            <a href="{{ back_url }}" class="btn btn-ghost">انصراف</a>
             <button type="submit" class="btn btn-primary">{% if sale %}ذخیره{% else %}ثبت فروش{% endif %}</button>
         </div>
     </form>

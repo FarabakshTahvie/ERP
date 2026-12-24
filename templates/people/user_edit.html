@@ -3,8 +3,7 @@
 {% block content %}
 <div class="fb-page fb-page--sm">
     <div>
-        <a href="{% url 'people:user_detail' person.id %}" class="link link-hover text-sm fb-muted">بازگشت به پروفایل</a>
-        <h1 class="fb-page-title mt-2">ویرایش اطلاعات</h1>
+        <h1 class="fb-page-title">ویرایش اطلاعات</h1>
         <p class="fb-page-sub">نقش از پنل مدیریت عوض می‌شود. اگر نام کاربری همان شماره‌ی موبایل بوده باشد، با تغییر شماره هم عوض می‌شود.</p>
     </div>
     <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-4">
@@ -31,7 +30,7 @@
         {% endif %}
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary flex-1">ذخیره</button>
-            <a href="{% url 'people:user_detail' person.id %}" class="btn btn-ghost flex-1">انصراف</a>
+            <a href="{{ back_url }}" class="btn btn-ghost flex-1">انصراف</a>
         </div>
     </form>
 </div>

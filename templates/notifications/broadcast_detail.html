@@ -5,8 +5,7 @@
 <div class="fb-page fb-page--lg">
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-            <a href="{% url 'notifications:broadcast_history' %}" class="link link-hover text-sm fb-muted">بازگشت به تاریخچه</a>
-            <h1 class="fb-page-title mt-2">{{ broadcast.title|default:broadcast.body|truncatechars:40 }}</h1>
+            <h1 class="fb-page-title">{{ broadcast.title|default:broadcast.body|truncatechars:40 }}</h1>
             <p class="fb-page-sub">
                 {{ broadcast.created_by|person_name:"—" }} ·
                 <span class="font-technical">{{ broadcast.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
@@ -71,6 +70,7 @@
         <p class="text-sm mb-4">برای {{ stats.failed_count|fa_digits }} پیام ناموفق دوباره درخواست ارسال ثبت شود؟</p>
         <form method="post" action="{% url 'notifications:broadcast_retry' broadcast.id %}" data-fb-once class="flex gap-2">
             {% csrf_token %}
+            {% next_field %}
             <button type="submit" class="btn btn-primary flex-1">ارسال دوباره</button>
             <button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button>
         </form>

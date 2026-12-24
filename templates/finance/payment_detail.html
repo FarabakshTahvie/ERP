@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--sm">
     <div>
-        <a href="{% url 'finance:payments_review' %}" class="link link-hover text-sm fb-muted">بازگشت به پرداخت‌ها</a>
-        <h1 class="fb-page-title mt-2">بررسی پرداخت</h1>
+        <h1 class="fb-page-title">بررسی پرداخت</h1>
         <div class="flex items-center gap-2 flex-wrap mt-2">
             <span class="fb-badge fb-badge-neutral">{{ payment.get_method_display }}</span>
             <span class="fb-badge fb-badge-{{ payment.status_variant }}">{{ payment.status_label }}</span>
@@ -82,6 +81,7 @@
         <form method="post" action="{% url 'finance:payment_decide' payment.id %}" id="approve-form"
               data-claimed="{{ claimed_amount|stringformat:'d' }}" class="fb-card fb-pad flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div role="alert" class="alert alert-soft alert-warning">
                 {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
                 <div class="text-xs">
@@ -125,6 +125,7 @@
         {% else %}
         <form method="post" action="{% url 'finance:payment_decide' payment.id %}" class="fb-card fb-pad flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div role="alert" class="alert alert-soft alert-info">
                 {% icon "info" "w-4 h-4 shrink-0" %}
                 <span class="text-xs">تایید پرداخت اعتباری یعنی کار ادامه پیدا کند، نه اینکه پول رسیده باشد. این مبلغ در «پرداخت‌شده»ی فاکتور حساب نمی‌شود.</span>
@@ -142,6 +143,7 @@
                 <p class="text-xs fb-muted mb-4">دلیل رد در یادداشت پرداخت ثبت می‌شود.</p>
                 <form method="post" action="{% url 'finance:payment_decide' payment.id %}" class="flex flex-col gap-3">
                     {% csrf_token %}
+                    {% next_field %}
                     <input type="hidden" name="action" value="reject">
                     <textarea name="reason" required class="textarea w-full" rows="3" placeholder="دلیل رد (اجباری)">{{ values.reason }}</textarea>
                     <div class="flex gap-2">
@@ -209,6 +211,7 @@
         {% if cheque_choices %}
         <form method="post" action="{% url 'finance:payment_cheque_status' payment.id %}" id="cheque-status-form" data-fb-once class="flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field">
                 <label class="fb-label" for="cheque-status-select">تغییر وضعیت به</label>
                 <select id="cheque-status-select" name="status" required class="select w-full">
@@ -239,6 +242,7 @@
             <div class="collapse-content">
                 <form method="post" action="{% url 'finance:payment_cheque_info' payment.id %}" data-fb-once class="flex flex-col gap-3">
                     {% csrf_token %}
+                    {% next_field %}
                     <div class="fb-field">
                         <label class="fb-label" for="edit-cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
                         <input type="text" id="edit-cheque-number" name="number" value="{{ payment.cheque_number }}" required

@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page">
     <div>
-        <a href="{% url 'tasks:detail' task.id %}" class="link link-hover text-sm fb-muted">بازگشت به جزئیات</a>
-        <h1 class="fb-page-title mt-2">ویرایش وظیفه</h1>
+        <h1 class="fb-page-title">ویرایش وظیفه</h1>
         <p class="fb-page-sub">اگر مسئولی وظیفه را ثبت کرده باشد، حذفش ممکن نیست. افزودن زیروظیفه‌ی تازه، وظیفه را برای همه‌ی مسئولان دوباره باز می‌کند.</p>
     </div>
     <section class="fb-card fb-pad">{% include "tasks/partials/task_form.html" %}</section>
