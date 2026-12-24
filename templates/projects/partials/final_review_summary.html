@@ -1,0 +1,37 @@
+{% load custom_tags %}
+<section id="fr-summary" class="flex flex-col gap-2"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="fb-section-title">خلاصه‌ی ثبت‌شده‌ی پروژه</h2>
+        <span class="fb-badge fb-badge-neutral">{{ pnl.state_label }}</span>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-3 gap-2">
+        <div class="fb-card fb-pad min-w-0">
+            <div class="fb-stat-value font-technical">{{ pnl.revenue|intcomma_fa }}</div>
+            <div class="fb-stat-label">فروش، طبق فاکتور (تومان)</div>
+        </div>
+        <div class="fb-card fb-pad min-w-0">
+            <div class="fb-stat-value font-technical">{{ pnl.collected|intcomma_fa }}</div>
+            <div class="fb-stat-label">دریافت‌شده (تومان)</div>
+        </div>
+        <div class="fb-card fb-pad min-w-0">
+            <div class="fb-stat-value font-technical">{{ pnl.stock_cost|intcomma_fa }}</div>
+            <div class="fb-stat-label">هزینه‌ی انبار ثبت‌شده تا الان (تومان)</div>
+        </div>
+        <div class="fb-card fb-pad min-w-0">
+            <div class="fb-stat-value font-technical">{{ pnl.recorded_costs|intcomma_fa }}</div>
+            <div class="fb-stat-label">هزینه‌های ثبت‌شده (تومان)</div>
+        </div>
+        <div class="fb-card fb-pad min-w-0">
+            <div class="fb-stat-value font-technical" data-live-stock>—</div>
+            <div class="fb-stat-label">هزینه‌ی انبار با ثبت جدول تسویه، تقریبی (تومان)</div>
+        </div>
+        <div class="fb-card fb-pad min-w-0">
+            <div class="fb-stat-value font-technical" data-live-result>—</div>
+            <div class="fb-stat-label">فروش منهای هزینه‌های ثبت‌شده، بعد از تسویه، تقریبی (تومان)</div>
+        </div>
+    </div>
+    <div class="alert alert-soft alert-info text-xs">
+        {% icon "info" "w-4 h-4 shrink-0" %}
+        <span>دستمزد، ایاب‌ذهاب و هر هزینه‌ی ثبت‌نشده در این عدد نیست؛ قضاوت درباره‌ی نتیجه‌ی مالی با حسابدار است. برای ثبت هزینه یا تغییر فاکتور به «پرونده‌ی مالی» در مرکز حسابداری بروید. بهای دقیق کالا هنگام ثبت از لات‌ها محاسبه می‌شود.</span>
+    </div>
+</section>

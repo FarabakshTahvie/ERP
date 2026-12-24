@@ -3,7 +3,8 @@ import io
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.utils.html import escape
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -138,16 +139,31 @@ def final_review(request, project_id):
 
 
 
+def _consume_error(message):
+    """خطای پنجره‌ی «کالای دیگر». htmx فقط پاسخ ۲xx را swap می‌کند؛ پس ۲۰۰ با HX-Retarget."""
+    response = HttpResponse(escape(message))
+    response["HX-Retarget"] = "#fr-consume-error"
+    response["HX-Reswap"] = "innerHTML"
+    return response
+
+
 @login_required
 @require_POST
 def final_review_consume(request, project_id):
-    project = _obj(Project, project_id)
+    project = _obj(Project.objects.select_related("owner", "partner", "location"), project_id)
     if not ops.can_view_final_review(request.user, project):
         raise Http404
     from finance import accounting
     from inventory.services import get_active_item
+    in_page = bool(request.headers.get("HX-Request"))
+    stage = project.stages.filter(kind=StageKind.FINAL_REVIEW).first()
+    if in_page and stage is None:
+        raise Http404
     try:
-        item = get_active_item(request.POST.get("item_id"))
+        item_id = (request.POST.get("item_id") or "").strip()
+        if not item_id:
+            raise ValueError("یک کالا از فهرست انتخاب کنید.")
+        item = get_active_item(item_id)
         if item.pk in {r["item"].pk for r in accounting.project_reconciliation(project)}:
             raise ValueError("این کالا در جدول تسویه هست؛ مقدارش را همان‌جا تغییر دهید.")
         qty = request.POST.get("qty")
@@ -155,10 +171,18 @@ def final_review_consume(request, project_id):
         record_manual_stock_change(item=item, kind="consume", qty_raw=qty, notes=notes,
                                    user=request.user, related_object=project)
     except ValueError as e:
+        if in_page:
+            return _consume_error(str(e))
         messages.error(request, str(e))
     else:
         accounting.log_event(kind="stock_fix", project=project, actor=request.user,
                              text=f"مصرف کالای دیگر: {item.name} × {qty} — {notes}")
+        if in_page:
+            context = _final_review_context(request, project, stage, posted=request.POST)
+            context["consumed_notice"] = f"مصرف «{item.name}» ثبت شد و به جدول تسویه اضافه شد."
+            response = render(request, "projects/partials/final_review_consume_response.html", context)
+            response["HX-Trigger"] = "fb-consume-done"
+            return response
         messages.success(request, "مصرف ثبت شد؛ کالا به جدول تسویه اضافه شد.")
     return redirect(keep_next(request, reverse("projects:final_review", args=[project.id])))
 

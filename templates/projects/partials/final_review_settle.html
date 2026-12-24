@@ -1,0 +1,82 @@
+{% load custom_tags %}
+<div id="fr-settle-root" class="flex flex-col gap-3"{% if can_approve %} data-settle-root data-revenue="{{ pnl.revenue|stringformat:'d' }}" data-stock-cost="{{ pnl.stock_cost|stringformat:'d' }}" data-recorded="{{ pnl.recorded_costs|stringformat:'d' }}"{% endif %}>
+    <h2 class="fb-section-title">جمع مصرف همه‌ی مراحل و تسویه‌ی انبار</h2>
+
+    {% if consumed_notice %}
+    <div role="status" class="alert alert-soft alert-success text-xs">
+        {% icon "check-circle" "w-4 h-4 shrink-0" %}<span>{{ consumed_notice }}</span>
+    </div>
+    {% endif %}
+
+    {% if can_approve %}
+    <p class="fb-hint">مصرف مرحله‌ها همان لحظه از انبار کم شده؛ ستون «کسرشده تاکنون» همان است. با «تأیید نهایی» فقط تفاوت «مصرف نهایی» با «کسرشده تاکنون» از انبار کم یا به انبار برگردانده می‌شود. پیشنهاد سیستم برای «مصرف نهایی»: جمع مصرف مرحله‌ها (زیر نام کالا به تفکیک مرحله آمده)؛ کالایی که مصرف مرحله ندارد همان مقدار کسرشده را می‌گیرد. اگر عددی را عوض کنید دلیل لازم است.</p>
+
+    {% if shortfalls %}
+    <div role="alert" class="alert alert-soft alert-warning text-xs flex flex-col items-start gap-1">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="font-semibold">موجودی انبار {{ shortfalls|length|fa_digits }} کالا از مصرف ثبت‌شده کمتر است.</span>
+        <span>مصرف انجام شده و مرحله‌ها به همین خاطر متوقف نشدند. قبل از تأیید، برای هر کالای دارای «کسری» یکی از این سه کار را بکنید: موجودی را با «ثبت خرید» یا «ثبت مصرف یا تعدیل» کامل کنید و صفحه را تازه کنید؛ یا زیر «مصرف نهایی» همان کالا «کسری انبار را ثبت کن» را بزنید (مقدار کسری با تعدیل افزایشی به بهای میانگین به انبار اضافه و همان لحظه مصرف می‌شود؛ در هزینه‌ی پروژه می‌آید و در «اضافه‌ی انبار» مرکز حسابداری دیده می‌شود)؛ یا اگر عدد مصرف اشتباه بوده «مصرف نهایی» را اصلاح و دلیلش را بنویسید.</span>
+    </div>
+    {% endif %}
+
+    <form method="post" id="fr-settle-form" data-fb-once>
+        {% csrf_token %}
+        <div class="overflow-x-auto">
+            <table class="table table-sm text-xs">
+                <thead><tr class="fb-muted"><th>کالا</th><th>واحد</th><th>جمع مصرف مرحله‌ها</th><th>کسرشده تاکنون</th><th>موجودی انبار</th><th>مصرف نهایی</th><th>تغییر</th></tr></thead>
+                <tbody>
+                {% for r in recon %}
+                    <tr data-net="{{ r.net_str }}" data-unit="{{ r.unit_str }}" data-name="{{ r.item.name }}" data-unit-label="{{ r.unit_label }}">
+                        <td class="font-semibold">{{ r.item.name }}</td>
+                        <td>{{ r.unit_label }}</td>
+                        <td class="font-technical">{% if r.basis == 'usage' %}{{ r.used|floatformat:"-4"|fa_digits }}{% else %}—{% endif %}</td>
+                        <td class="font-technical">{{ r.net_out|floatformat:"-4"|fa_digits }}</td>
+                        <td class="font-technical">{{ r.stock|floatformat:"-4"|fa_digits }}{% if r.stock_short %} <span class="fb-badge fb-badge-warning">کسری {{ r.shortfall_str|fa_digits }}</span>{% endif %}</td>
+                        <td>
+                            <input type="text" name="final_qty_{{ r.item.id }}" value="{{ r.final_value }}" required data-decimal data-settle-qty
+                                   data-suggested="{{ r.expected_input }}" dir="ltr" inputmode="decimal" aria-label="مصرف نهایی {{ r.item.name }}"
+                                   class="input input-xs w-24 font-technical">
+                            <input type="text" name="reason_{{ r.item.id }}" value="{{ r.reason_value }}" data-settle-reason
+                                   placeholder="دلیل تغییر (اجباری)" aria-label="دلیل تغییر {{ r.item.name }}"
+                                   class="input input-xs w-full mt-1 hidden">
+                            {% if r.stock_short %}
+                            <label class="flex items-start gap-2 mt-1 text-xs cursor-pointer w-56">
+                                <input type="checkbox" name="cover_{{ r.item.id }}" value="1" {% if r.cover_checked %}checked{% endif %} class="checkbox checkbox-xs mt-0.5">
+                                <span>کسری انبار را ثبت کن ({{ r.shortfall_str|fa_digits }} {{ r.unit_label }})</span>
+                            </label>
+                            {% endif %}
+                        </td>
+                        <td class="font-technical" data-change>—</td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="fb-empty">مصرفی ثبت نشده است.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+    {% else %}
+    <p class="text-xs text-success font-semibold">مرحله‌ی بازبینی نهایی قبلاً تکمیل شده یا پروژه در وضعیت تکمیل/لغوشده است.</p>
+    {% if recon %}
+    <div class="overflow-x-auto">
+        <table class="table table-sm text-xs">
+            <thead><tr class="fb-muted"><th>کالا</th><th>واحد</th><th>جمع مصرف مرحله‌ها</th><th>کسرشده از انبار (خالص)</th></tr></thead>
+            <tbody>
+            {% for r in recon %}
+                <tr>
+                    <td class="font-semibold">{{ r.item.name }}</td>
+                    <td>{{ r.unit_label }}</td>
+                    <td class="font-technical">{% if r.basis == 'usage' %}{{ r.used|floatformat:"-4"|fa_digits }}{% else %}—{% endif %}</td>
+                    <td class="font-technical">{{ r.net_out|floatformat:"-4"|fa_digits }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <button type="button" class="btn btn-dash btn-primary btn-sm w-full" data-fb-open="fr-consume-dialog">
+        {% icon "plus" "w-4 h-4" %} کالای دیگر
+    </button>
+</div>

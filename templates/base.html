@@ -332,15 +332,24 @@
         });
 
         // جلوگیری از ارسال دوباره: <form data-fb-once>
+        // form.elements دکمه‌های بیرون از فرم (با ویژگی form="...") را هم دارد
+        function fbSubmitButtons(form) {
+            return Array.prototype.filter.call(form.elements, function (el) {
+                return el.tagName === 'BUTTON' && el.type === 'submit';
+            });
+        }
         document.addEventListener('submit', function (e) {
             var form = e.target;
             if (!form.hasAttribute || !form.hasAttribute('data-fb-once') || form.hasAttribute('data-fb-dialog-form') || e.defaultPrevented) return;
             setTimeout(function () {   // بعد از ساخته‌شدن داده‌ی فرم، تا مقدار دکمه‌ی ارسال‌کننده برود
-                form.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = true; });
+                fbSubmitButtons(form).forEach(function (b) { b.disabled = true; });
             }, 0);
         });
         window.addEventListener('pageshow', function (e) {
-            if (e.persisted) document.querySelectorAll('form[data-fb-once] button[type=submit]').forEach(function (b) { b.disabled = false; });
+            if (!e.persisted) return;
+            document.querySelectorAll('form[data-fb-once]').forEach(function (form) {
+                fbSubmitButtons(form).forEach(function (b) { b.disabled = false; });
+            });
         });
     </script>
     <script src="{% static_v 'js/jalali_picker.js' %}"></script>
