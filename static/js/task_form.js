@@ -4,6 +4,7 @@
     var n = document.getElementById(id);
     try { return n ? JSON.parse(n.textContent || '[]') : []; } catch (e) { return []; }
   }
+  function say(node, text) { if (node) { node.textContent = text || ''; node.classList.toggle('hidden', !text); } }
 
   function initSubtasks(form) {
     var mount = form.querySelector('[data-subtasks-mount]'), hidden = form.querySelector('[data-subtasks-hidden]');
@@ -51,14 +52,19 @@
   }
 
   function initAttachments(form) {
+    var err = form.querySelector('[data-attachment-error]');
     form.addEventListener('click', function (e) {
       var b = e.target.closest('[data-attachment-delete]');
-      if (!b || !window.fbSend) return;
-      if (!window.confirm('این پیوست حذف شود؟')) return;
-      b.disabled = true;
-      window.fbSend(b.dataset.url, new FormData(), window.FB_CSRF).then(function (res) {
-        if (res.ok) { var row = b.closest('[data-attachment]'); if (row) row.remove(); }
-        else { b.disabled = false; window.alert(res.error || 'حذف انجام نشد.'); }
+      if (!b || !window.fbSend || !window.fbConfirm) return;
+      say(err, '');
+      window.fbConfirm({ title: 'حذف پیوست', body: 'این پیوست حذف شود؟', okLabel: 'حذف', danger: true }).then(function (yes) {
+        if (!yes) return;
+        b.disabled = true;
+        window.fbSend(b.dataset.url, new FormData(), window.FB_CSRF).then(function (res) {
+          if (res.ok) { var row = b.closest('[data-attachment]'); if (row) row.remove(); return; }
+          b.disabled = false;
+          say(err, res.error || 'حذف انجام نشد.');
+        });
       });
     });
   }

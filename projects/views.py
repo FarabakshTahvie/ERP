@@ -16,6 +16,7 @@ from django.db.models.functions import Coalesce
 from utils.utils import separate_digits, normalize_phone
 from utils.jalali_forms import JalaliDateField
 from utils.jalali import jalali_str, to_fa_digits
+from utils.navigation import keep_next, redirect_next, set_crumb
 from core.capabilities import can
 from accounts.models import User
 from core.models import Party
@@ -434,6 +435,9 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         s.parked = s.id in parked_ids
         s.return_title = titles.get(s.return_to_id)
 
+    set_crumb(request, "projects:staff_project_overview", project.name)
+    set_crumb(request, "projects:my_task_detail", project.name)
+
     return render(request, "projects/staff_project_overview.html", {
         "project": project, "stages": stages, "highlight_stage_id": highlight_stage_id,
         "can_edit": can_edit_project(user, project) and project.status in EDITABLE_PROJECT_STATUSES,
@@ -750,14 +754,14 @@ def project_edit(request, project_id):
                 contract_date = JalaliDateField().clean(raw_date.strip())
             except ValidationError as e:
                 messages.error(request, " ".join(e.messages))
-                return redirect("projects:project_edit", project.id)
+                return redirect(keep_next(request, reverse("projects:project_edit", args=[project.id])))
 
         raw_visit = (request.POST.get("visit_date") or "").strip()
         try:
             visit_date = JalaliDateField().clean(raw_visit) if raw_visit else None
         except ValidationError as e:
             messages.error(request, " ".join(e.messages))
-            return redirect("projects:project_edit", project.id)
+            return redirect(keep_next(request, reverse("projects:project_edit", args=[project.id])))
 
         try:
             with transaction.atomic():
@@ -779,14 +783,15 @@ def project_edit(request, project_id):
                     update_visit_date(project=project, actor=request.user, visit_date=visit_date)
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("projects:project_edit", project.id)
+            return redirect(keep_next(request, reverse("projects:project_edit", args=[project.id])))
         messages.success(request, "تغییرات ذخیره شد و پیش‌فاکتور با مبلغ جدید بازتولید شد." if rebuilt else "تغییرات ذخیره شد.")
-        return redirect("projects:staff_project_overview", project.id)
+        return redirect_next(request, reverse("projects:staff_project_overview", args=[project.id]))
 
     location = project.location
     visit_stage = project.stages.filter(kind=StageKind.VISIT).first()
     visit_editable = not (visit_stage and visit_stage.status == ProjectStage.Status.DONE)
     visit_date_value = jalali_str(project.visit_date, fmt="%Y/%m/%d") if project.visit_date else ""
+    set_crumb(request, "projects:staff_project_overview", project.name)
     return render(request, "projects/technician_edit_project.html", {
         "project": project,
         "can_price": can_edit_pricing(request.user, project),
@@ -969,6 +974,10 @@ def proforma_editor(request, project_id):
     if not can_edit_pricing(request.user, project):
         raise Http404
     preview = None
+
+    def here():   # همان صفحه با حفظ next
+        return redirect(keep_next(request, reverse("projects:proforma_editor", args=[project.id])))
+
     if request.method == "POST":
         action = request.POST.get("action")
         try:
@@ -987,7 +996,7 @@ def proforma_editor(request, project_id):
             elif action == "issue":
                 if request.POST.get("seen_total") != str(_lines_total(project)):
                     messages.warning(request, "مبلغ پیش‌فاکتور بعد از پیش‌نمایش تغییر کرده یا پیش‌نمایش دیده نشده است. پیش‌نمایش را دوباره بگیرید.")
-                    return redirect("projects:proforma_editor", project.id)
+                    return here()
                 if issue_mode(project, request.user) == "early":
                     invoice, conflict = issue_proforma_early(
                         project=project, actor=request.user, send_sms=request.POST.get("send_sms") == "on",
@@ -1000,7 +1009,7 @@ def proforma_editor(request, project_id):
                     messages.success(request, f"پیش‌فاکتور {invoice.number} صادر شد.")
                 if conflict:
                     messages.warning(request, "این شماره موبایل قبلاً برای یک حساب دیگر (مثلاً پرسنل) ثبت شده؛ حساب ورود خودکار ساخته نشد. از پنل ادمین دستی حساب بسازید.")
-                return redirect("projects:proforma_editor", project.id)
+                return here()
             elif action == "extend":
                 invoice = getattr(project, "invoice", None)
                 if invoice is None:
@@ -1008,14 +1017,14 @@ def proforma_editor(request, project_id):
                 extend_deadline(invoice=invoice, days_raw=request.POST.get("days"),
                                 reason=request.POST.get("reason"), actor=request.user)
                 messages.success(request, "مهلت تمدید شد؛ پیش‌فاکتور دوباره برای مشتری فعال است.")
-                return redirect("projects:proforma_editor", project.id)
+                return here()
             elif action == "resend_sms":
                 invoice = getattr(project, "invoice", None)
                 if invoice is None:
                     raise ValueError("پیش‌فاکتور هنوز صادر نشده است.")
                 resend_invoice_sms(invoice=invoice, actor=request.user)
                 messages.success(request, "درخواست ارسال ثبت شد؛ نتیجه را در بخش «پیامک پیش‌فاکتور» ببینید.")
-                return redirect("projects:proforma_editor", project.id)
+                return here()
             elif action == "restore_invoice":
                 invoice = getattr(project, "invoice", None)
                 if invoice is None:
@@ -1024,7 +1033,7 @@ def proforma_editor(request, project_id):
                 restore_invoice_service(invoice=invoice, reason=request.POST.get("reason"), actor=request.user,
                                         deadline_days=request.POST.get("days"))
                 messages.success(request, "فاکتور برگشت. پرداخت‌های ردشده‌ی قبلی برنمی‌گردند؛ مشتری باید پرداخت تازه ثبت کند.")
-                return redirect("projects:proforma_editor", project.id)
+                return here()
             elif action == "resume_held":
                 from .services import resume_suspended_stage
                 with transaction.atomic():
@@ -1037,15 +1046,16 @@ def proforma_editor(request, project_id):
                         extend_deadline(invoice=invoice, days_raw=request.POST.get("days"),
                                         reason=request.POST.get("reason"), actor=request.user)
                 messages.success(request, "مرحله به چرخه برگشت و دوباره برای تایید مشتری فرستاده شد.")
-                return redirect("projects:proforma_editor", project.id)
+                return here()
         except ValueError as e:
             messages.error(request, str(e))
-            return redirect("projects:proforma_editor", project.id)
+            return here()
         if preview is None:
-            return redirect("projects:proforma_editor", project.id)
+            return here()
     ctx = _proforma_context(request, project)
     ctx.update(_finance_context(request, project, ctx["invoice"]))
     ctx["preview"] = preview
+    set_crumb(request, "projects:staff_project_overview", project.name)
     return render(request, "projects/proforma_editor.html", ctx)
 
 

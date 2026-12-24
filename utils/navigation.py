@@ -1,5 +1,6 @@
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
+from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -217,16 +218,270 @@ def _parent_url(spec, kwargs):
     return url + (("?" + urlencode(query)) if query else "")
 
 
-def resolve_back(request):
-    """آدرس دکمه‌ی برگشت یا None (صفحه‌ی ریشه). هرگز استثنا نمی‌دهد."""
+PAGE_LABELS = {
+    "home": "خانه",
+    "dashboard:overview": "داشبورد",
+    "projects:my_tasks": "کارهای من",
+    "accounts:login": "ورود",
+    "accounts:force_set_password": "تعیین رمز",
+    "accounts:register_staff": "کاربر جدید",
+    "accounts:password_reset_request": "بازیابی رمز",
+    "accounts:change_password": "تغییر رمز عبور",
+    "dashboard:stages": "ارجاع کارها",
+    "dashboard:assign_stage": "ارجاع مرحله",
+    "dashboard:suspended": "معلق و لغوشده",
+    "dashboard:held_detail": "جزئیات پروژه‌ی معلق",
+    "dashboard:notifications": "اطلاع‌رسانی‌ها",
+    "dashboard:notification_detail": "جزئیات اطلاع‌رسانی",
+    "people:staff": "کارکنان",
+    "people:customers": "مشتریان و شرکا",
+    "people:user_detail": "پروفایل",
+    "people:user_edit": "ویرایش اطلاعات",
+    "people:user_reset_password": "بازنشانی رمز",
+    "people:party_detail": "پرونده‌ی طرف‌حساب",
+    "people:party_edit": "ویرایش طرف‌حساب",
+    "tasks:list": "وظایف",
+    "tasks:detail": "جزئیات وظیفه",
+    "tasks:edit": "ویرایش وظیفه",
+    "inventory:item_new": "کالای جدید",
+    "inventory:item_edit": "ویرایش کالا",
+    "inventory:purchase_new": "ثبت خرید",
+    "inventory:stock_movement_new": "مصرف یا تعدیل انبار",
+    "inventory:bulk_opening": "ورود گروهی موجودی",
+    "inventory:bulk_reconciliation": "انبارگردانی",
+    "inventory:warehouse_list": "انبارها",
+    "inventory:stock_transfer_new": "انتقال بین انبارها",
+    "notifications:center": "اعلان‌ها",
+    "notifications:broadcast_form": "ارسال پیام",
+    "notifications:broadcast_preview": "پیش‌نمایش پیام",
+    "notifications:broadcast_history": "تاریخچه‌ی ارسال",
+    "notifications:broadcast_detail": "جزئیات پیام",
+    "projects:staff_project_overview": "پروژه",
+    "projects:project_edit": "ویرایش پروژه",
+    "projects:proforma_editor": "فاکتور و پرداخت",
+    "projects:final_review": "بازبینی نهایی",
+    "projects:my_task_detail": "کار من",
+    "projects:new_project_form": "پروژه‌ی جدید",
+    "projects:portal_stage_approval": "تأیید مرحله",
+    "projects:portal_project_progress": "پیشرفت پروژه",
+    "projects:portal_stage_confirmation": "تأیید دریافت",
+    "finance:accounting_overview": "حسابداری",
+    "finance:accounting_projects": "پروژه‌ها",
+    "finance:accounting_project": "پرونده‌ی مالی",
+    "finance:accounting_stock": "حرکات انبار",
+    "finance:accounting_inventory": "موجودی انبار",
+    "finance:accounting_purchases": "خریدها",
+    "finance:accounting_purchase": "جزئیات خرید",
+    "finance:accounting_purchase_edit": "ویرایش خرید",
+    "finance:accounting_suppliers": "تأمین‌کننده‌ها",
+    "finance:accounting_supplier": "تأمین‌کننده",
+    "finance:accounting_periods": "قفل ماه‌ها",
+    "finance:accounting_sales": "فروش کالا",
+    "finance:accounting_sale_new": "ثبت فروش",
+    "finance:accounting_sale": "جزئیات فروش",
+    "finance:accounting_sale_edit": "ویرایش فروش",
+    "finance:accounting_sale_customer": "مشتری فروش",
+    "finance:accounting_reports": "گزارش‌ها",
+    "finance:accounting_customers": "مرکز مشتریان",
+    "finance:payments_review": "پرداخت‌ها",
+    "finance:payment_detail": "بررسی پرداخت",
+    "finance:portal_invoice_detail": "فاکتور",
+    "finance:portal_add_payment": "ثبت پرداخت",
+    "finance:portal_statement": "صورت‌حساب",
+    "finance:bank_cards": "کارت‌های بانکی",
+    "locations:list": "موقعیت‌ها",
+    "filemanager:list": "فایل منیجر",
+    "messenger:inbox": "پیام‌رسان",
+    "messenger:chat": "گفت‌وگو",
+    "messenger:profile": "پروفایل پیام‌رسان",
+    "messenger:tasks": "وظایف پیام‌رسان",
+    "messenger:task_detail": "جزئیات وظیفه‌ی پیام‌رسان",
+    "catalog:manage": "مدیریت ویترین",
+    "catalog:service_list": "خدمات ما",
+    "catalog:item_list": "محصولات ما",
+    "catalog:service_detail": "جزئیات خدمت",
+    "catalog:item_detail": "جزئیات محصول",
+}
+
+# مقصدهای منو: برای کارکنان فقط با next معتبر دکمه‌ی برگشت دارند
+MENU_ROOTS = {
+    "home", "finance:accounting_overview", "finance:accounting_projects",   # فاز ۴: projects:list
+    "dashboard:stages", "dashboard:suspended", "finance:payments_review", "people:customers",
+    "finance:accounting_sales", "finance:accounting_reports", "finance:accounting_periods",
+    "finance:accounting_inventory", "finance:accounting_purchases", "tasks:list", "people:staff",
+    "messenger:inbox", "notifications:broadcast_form", "finance:bank_cards", "locations:list",
+    "filemanager:list", "catalog:service_list", "catalog:item_list", "dashboard:notifications",
+}
+
+PORTAL_PAGES = {
+    "projects:portal_stage_approval", "projects:portal_project_progress", "projects:portal_stage_confirmation",
+    "finance:portal_invoice_detail", "finance:portal_add_payment", "finance:portal_statement",
+}
+
+# قابلیت لازم برای دیدن یک والد؛ همان گیت ویوی آن
+PARENT_CAPS = {
+    "dashboard:overview": "dashboard.manager",
+    "dashboard:stages": "stages.assign",
+    "dashboard:suspended": "suspended.view",
+    "dashboard:notifications": "notifications.manage",
+    "people:staff": "people.view",
+    "people:customers": "people.view",
+    "people:user_detail": "people.view",
+    "people:party_detail": "people.view",
+    "tasks:list": "tasks.manage",
+    "tasks:detail": "tasks.manage",
+    "notifications:broadcast_form": "broadcast.use",
+    "notifications:broadcast_history": "broadcast.use",
+    "finance:accounting_overview": "accounting.access",
+    "finance:accounting_projects": "accounting.access",
+    "finance:accounting_inventory": "accounting.access",
+    "finance:accounting_purchases": "accounting.access",
+    "finance:accounting_purchase": "accounting.access",
+    "finance:accounting_suppliers": "accounting.access",
+    "finance:accounting_sales": "accounting.access",
+    "finance:accounting_sale": "accounting.access",
+    "finance:payments_review": "payments.review",
+}
+
+STOCK_CHILDREN = {"inventory:item_new", "inventory:item_edit", "inventory:warehouse_list"}
+
+# رندر دوباره‌ی فرم روی آدرس اندپوینت، همان صفحه حساب می‌شود
+PAGE_ALIASES = {"finance:payment_decide": "finance:payment_detail"}
+
+
+def _page_name(request):
+    match = getattr(request, "resolver_match", None)
+    if match is None:
+        return None, {}
+    return PAGE_ALIASES.get(match.view_name, match.view_name), match.kwargs
+
+
+def _shell_excluded(name):
+    namespace = name.split(":")[0]
+    if namespace in ("messenger", "filemanager", "website"):
+        return True
+    if namespace == "accounts" and name != "accounts:register_staff":
+        return True
+    return name in PORTAL_PAGES
+
+
+def _granted(request, granted):
+    if granted is not None:
+        return granted
+    from core.capabilities import capabilities_for
+    return capabilities_for(getattr(request, "user", None))
+
+
+def is_staff_shell(request, granted=None):
+    """کارکنان روی صفحه‌ای که پوسته‌ی کارکنان دارد."""
+    name, _ = _page_name(request)
+    return bool(name and _granted(request, granted).get("messenger.use") and not _shell_excluded(name))
+
+
+def _next_value(request):
+    """تنها راه خواندن next: از POST یا GET و فقط مسیر داخلی امن."""
+    return safe_internal_path(request, request.POST.get(NEXT_PARAM) or request.GET.get(NEXT_PARAM))
+
+
+def back_from_next(request):
+    value = _next_value(request)
+    if value and urlsplit(value).path != request.path:
+        return value
+    return None
+
+
+def redirect_next(request, default):
+    """بعد از تمام‌شدن کار: برگشت به مبدأ (next امن)، وگرنه default."""
+    return redirect(_next_value(request) or default)
+
+
+def keep_next(request, url):
+    """url با همان next امنِ درخواست، تا «از کجا آمدم» بعد از POST گم نشود."""
+    value = _next_value(request)
+    if not value or urlsplit(value).path == urlsplit(url).path:
+        return url
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}{NEXT_PARAM}={quote(value, safe='')}"
+
+
+def set_crumb(request, name, label):
+    """برچسب پویای یک پله‌ی مسیر (مثلاً نام پروژه)."""
+    labels = getattr(request, "fb_crumb_labels", None)
+    if labels is None:
+        labels = request.fb_crumb_labels = {}
+    labels[name] = str(label)
+
+
+def _ancestors(name, kwargs, granted):
+    """والدهای قابل‌دسترسی از نزدیک به دور: (نام، آدرس، query)."""
+    seen = {name}
+    while True:
+        if name in STOCK_CHILDREN and granted.get("accounting.access"):
+            spec = ("finance:accounting_inventory", [], {})
+        else:
+            spec = PAGE_PARENTS.get(name)
+        if not spec:
+            return
+        parent, kw_names, query = spec
+        if parent in seen:
+            return
+        seen.add(parent)
+        cap = PARENT_CAPS.get(parent)
+        if cap is None or granted.get(cap):
+            yield parent, _parent_url(spec, kwargs), query
+        name, kwargs = parent, {k: kwargs[k] for k in kw_names}
+
+
+def _is_customer_file(request, name):
+    # موقت تا فاز ۷: پرونده‌ی یک مشتری همان آدرس فهرست بدهکاران با client_id است
+    return name == "finance:accounting_customers" and bool(request.GET.get("client_id"))
+
+
+def resolve_back(request, granted=None):
+    """آدرس دکمه‌ی برگشت یا None. هرگز استثنا نمی‌دهد."""
     try:
-        match = request.resolver_match
-        if match is None or match.view_name in TOP_LEVEL:
+        name, kwargs = _page_name(request)
+        if name is None or name in TOP_LEVEL:
             return None
-        candidate = safe_internal_path(request, request.GET.get(NEXT_PARAM))
-        if candidate and urlsplit(candidate).path != request.path:
+        candidate = back_from_next(request)
+        if candidate:
             return candidate
-        spec = PAGE_PARENTS.get(match.view_name)
-        return _parent_url(spec, match.kwargs) if spec else reverse("home")
+        granted = _granted(request, granted)
+        if not is_staff_shell(request, granted):   # مشتری و صفحه‌های مستثنا: رفتار قبلی
+            spec = PAGE_PARENTS.get(name)
+            return _parent_url(spec, kwargs) if spec else reverse("home")
+        if _is_customer_file(request, name):
+            return reverse(name)
+        if name in MENU_ROOTS:
+            return None
+        for _parent, url, _query in _ancestors(name, kwargs, granted):
+            return url
+        return reverse("home")
     except Exception:
         return None
+
+
+def resolve_breadcrumbs(request, granted=None):
+    """[{label, url}] از ریشه تا صفحه‌ی فعلی (آخری url ندارد) یا []. هرگز استثنا نمی‌دهد."""
+    try:
+        name, kwargs = _page_name(request)
+        granted = _granted(request, granted)
+        if name is None or name in TOP_LEVEL or name not in PAGE_LABELS or not is_staff_shell(request, granted):
+            return []
+        labels = getattr(request, "fb_crumb_labels", {})
+        chain = []
+        for parent, url, query in _ancestors(name, kwargs, granted):
+            if parent == "home" and query.get("tab") == "stock":
+                label = "موجودی انبار"
+            else:
+                label = labels.get(parent) or PAGE_LABELS[parent]
+            chain.append({"label": label, "url": url})
+        chain.reverse()
+        if _is_customer_file(request, name):
+            chain.append({"label": PAGE_LABELS[name], "url": reverse(name)})
+        if not chain:
+            chain = [{"label": PAGE_LABELS["home"], "url": reverse("home")}]
+        chain.append({"label": labels.get(name) or PAGE_LABELS[name], "url": None})
+        return chain
+    except Exception:
+        return []

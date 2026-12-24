@@ -7,8 +7,7 @@
     <div class="fb-card fb-pad flex flex-col gap-3">
         <div class="flex items-center justify-between flex-wrap gap-2">
             <div>
-                <a href="{% nav_url 'projects:staff_project_overview' project.id %}" class="link link-hover text-xs fb-muted">بازگشت به نمای پروژه</a>
-                <h1 class="fb-page-title mt-1">بازبینی نهایی پروژه: {{ project.name }}</h1>
+                <h1 class="fb-page-title">بازبینی نهایی پروژه: {{ project.name }}</h1>
             </div>
             <div class="flex items-center gap-2">
                 <span class="fb-badge fb-badge-neutral">کد: <span dir="ltr" class="font-technical">{{ project.code|fa_digits }}</span></span>
@@ -298,6 +297,7 @@
         <p class="fb-hint">برای کالایی که از انبار مصرف شده ولی تکنسین‌ها در مرحله‌ها ثبتش نکرده‌اند. بعد از ثبت، به جدول تسویه می‌آید. کالاهای داخل جدول را همان‌جا تغییر دهید.</p>
         <form method="post" action="{% url 'projects:final_review_consume' project.id %}" id="fr-consume-form" data-fb-once class="flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field">
                 <span class="fb-label">کالا</span>
                 <div id="fr-stock-item-picker"></div>

@@ -93,9 +93,17 @@
             <div class="navbar min-h-14 px-0 gap-2">
                 <div class="flex-1 flex items-center">
                     {% if back_url %}
-                    <a href="{{ back_url }}" data-fb-back class="fb-back btn btn-ghost btn-sm btn-square me-1" aria-label="بازگشت">
-                        {% icon "arrow-right" "w-4 h-4" %}
-                    </a>
+                        {% if staff_nav %}
+                        <span class="fb-back-staff"{% if back_from_next %} data-fb-has-next{% endif %}>
+                            <a href="{{ back_url }}" data-fb-back class="btn btn-ghost btn-sm btn-square me-1" aria-label="بازگشت">
+                                {% icon "arrow-right" "w-4 h-4" %}
+                            </a>
+                        </span>
+                        {% else %}
+                        <a href="{{ back_url }}" data-fb-back class="fb-back btn btn-ghost btn-sm btn-square me-1" aria-label="بازگشت">
+                            {% icon "arrow-right" "w-4 h-4" %}
+                        </a>
+                        {% endif %}
                     {% endif %}
                     <a href="{% url 'home' %}" class="inline-flex items-center" aria-label="صفحه اصلی">
                         <img src="{% static 'icons/logo.svg' %}" alt="فرابخش"
@@ -217,6 +225,8 @@
     {% endif %}
     {% endblock %}
 
+    {% block breadcrumbs %}{% include "utils/partials/breadcrumbs.html" %}{% endblock %}
+
     {% if messages and not fb_upload_request %}
     <div class="toast toast-top toast-center z-50 p-4 space-y-2 max-w-md w-full pointer-events-none">
         {% for message in messages %}
@@ -251,6 +261,18 @@
         </div>
     </footer>
     {% endblock %}
+
+    <dialog id="fb-confirm" class="modal" aria-labelledby="fb-confirm-title" aria-describedby="fb-confirm-body">
+        <div class="modal-box max-w-sm flex flex-col gap-3">
+            <h3 id="fb-confirm-title" class="font-bold text-base" data-fbc="title"></h3>
+            <p id="fb-confirm-body" class="text-sm whitespace-pre-line" data-fbc="body"></p>
+            <div class="modal-action">
+                <button type="button" class="btn btn-ghost btn-sm" data-fbc="cancel">انصراف</button>
+                <button type="button" class="btn btn-primary btn-sm" data-fbc="ok">تأیید</button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
 
     <script>
         function fbAttachToastFade(root) {
@@ -300,7 +322,7 @@
         // جلوگیری از ارسال دوباره: <form data-fb-once>
         document.addEventListener('submit', function (e) {
             var form = e.target;
-            if (!form.hasAttribute || !form.hasAttribute('data-fb-once') || e.defaultPrevented) return;
+            if (!form.hasAttribute || !form.hasAttribute('data-fb-once') || form.hasAttribute('data-fb-dialog-form') || e.defaultPrevented) return;
             setTimeout(function () {   // بعد از ساخته‌شدن داده‌ی فرم، تا مقدار دکمه‌ی ارسال‌کننده برود
                 form.querySelectorAll('button[type=submit]').forEach(function (b) { b.disabled = true; });
             }, 0);
@@ -311,8 +333,10 @@
     </script>
     <script src="{% static_v 'js/jalali_picker.js' %}"></script>
     <script src="{% static_v 'js/money_input.js' %}"></script>
+    <script src="{% static_v 'js/confirm.js' %}"></script>
     <script src="{% static_v 'js/bank_cards.js' %}"></script>
     <script src="{% static_v 'js/upload_progress.js' %}"></script>
+    <script src="{% static_v 'js/dialog_form.js' %}"></script>
     {% block extra_js %}{% endblock %}
 
     {% if request.user.is_authenticated and NAJVA_ENABLED %}

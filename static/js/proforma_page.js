@@ -195,8 +195,15 @@
   }
   function askDelete(row) {
     var r = root(), a = { kind: row.dataset.kind, pk: row.dataset.pk };
+    function note(text) {
+      var box = root().querySelector('[data-pf-delete-error]');
+      if (!box) return;
+      say(box, text);
+      if (text) box.scrollIntoView({ block: 'nearest' });
+    }
+    note('');
     post(r.dataset.previewUrl, { kind: a.kind, op: 'delete', pk: a.pk }).then(function (res) {
-      if (!res.ok) { window.alert(res.error || 'بررسی نشد.'); return; }
+      if (!res.ok) { note(res.error || 'بررسی نشد.'); return; }
       showConfirm(res, 'حذف ردیف', function () { return post(r.dataset.deleteUrl, a).then(afterSave); });
     });
   }

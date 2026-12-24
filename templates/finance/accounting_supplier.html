@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% url 'finance:accounting_suppliers' %}" class="link link-hover text-sm fb-muted">بازگشت به تأمین‌کننده‌ها</a>
-        <h1 class="fb-page-title mt-2">{{ party.name }}</h1>
+        <h1 class="fb-page-title">{{ party.name }}</h1>
         {% if party.phone_number %}<p class="fb-page-sub"><span dir="ltr" class="font-technical">{{ party.phone_number|fa_digits }}</span></p>{% endif %}
     </div>
     {% include "finance/partials/accounting_nav.html" %}

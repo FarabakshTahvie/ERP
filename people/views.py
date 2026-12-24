@@ -16,6 +16,7 @@ from finance.models import Invoice, Payment
 from projects.models import Project
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import to_fa_digits
+from utils.navigation import keep_next, redirect_next, set_crumb
 from utils.utils import separate_digits
 
 from . import services
@@ -161,6 +162,7 @@ def customers_table(request):
 @cap_required("people.view")
 def user_detail(request, user_id):
     person = get_object_or_404(User.objects.select_related("party").prefetch_related("specialties"), pk=user_id)
+    set_crumb(request, "people:user_detail", person.get_full_name() or person.username)
     show_activity = can(request.user, "activity.view")
     ctx = {"person": person, "can_edit": can(request.user, "people.edit"), "show_activity": show_activity}
     ctx.update(services.user_work_summary(person))
@@ -186,6 +188,7 @@ def user_detail(request, user_id):
 @cap_required("people.view")
 def party_detail(request, party_id):
     party = get_object_or_404(Party, pk=party_id, is_internal=False)
+    set_crumb(request, "people:party_detail", party.name)
     snapshot = customer_financial_snapshot(party)
     return render(request, "people/party_detail.html", {
         "party": party,
@@ -205,6 +208,7 @@ def party_detail(request, party_id):
 @cap_required("people.edit")
 def user_edit(request, user_id):
     person = get_object_or_404(User, pk=user_id)
+    set_crumb(request, "people:user_detail", person.get_full_name() or person.username)
     selected = {s.id for s in person.specialties.all()}
     values = {"first_name": person.first_name, "last_name": person.last_name,
               "phone_number": person.phone_number or "", "email": person.email,
@@ -220,7 +224,7 @@ def user_edit(request, user_id):
             messages.error(request, str(e))
         else:
             messages.success(request, "اطلاعات ذخیره شد.")
-            return redirect("people:user_detail", person.id)
+            return redirect_next(request, reverse("people:user_detail", args=[person.id]))
     return render(request, "people/user_edit.html", {
         "person": person, "values": values, "selected": selected,
         "specialties": Specialty.objects.filter(is_active=True).order_by("name"),
@@ -236,7 +240,7 @@ def user_reset_password(request, user_id):
         raw = services.reset_user_password(user=person, actor=request.user)
     except ValueError as e:
         messages.error(request, str(e))
-        return redirect("people:user_detail", person.id)
+        return redirect(keep_next(request, reverse("people:user_detail", args=[person.id])))
     return render(request, "people/password_reset_done.html", {"person": person, "raw_password": raw})
 
 
@@ -254,12 +258,13 @@ def user_toggle_active(request, user_id):
         messages.success(request, "حساب فعال شد." if target else "حساب غیرفعال شد.")
         if open_stages:
             messages.warning(request, f"{to_fa_digits(open_stages)} مرحله‌ی او به چرخه برگشت (استخر هم‌تخصص‌ها). مرحله‌ی بی‌مسئول در داشبورد دیده می‌شود.")
-    return redirect("people:user_detail", person.id)
+    return redirect(keep_next(request, reverse("people:user_detail", args=[person.id])))
 
 
 @cap_required("people.edit")
 def party_edit(request, party_id):
     party = get_object_or_404(Party, pk=party_id, is_internal=False)
+    set_crumb(request, "people:party_detail", party.name)
     values = {"name": party.name, "brand_name": party.brand_name, "phone_number": party.phone_number,
               "secondary_phone": party.secondary_phone, "email": party.email,
               "description": party.description, "credit_limit_raw": str(int(party.credit_limit or 0))}
@@ -271,7 +276,7 @@ def party_edit(request, party_id):
             messages.error(request, str(e))
         else:
             messages.success(request, "اطلاعات ذخیره شد.")
-            return redirect("people:party_detail", party.id)
+            return redirect_next(request, reverse("people:party_detail", args=[party.id]))
     return render(request, "people/party_edit.html", {"party": party, "values": values})
 
 

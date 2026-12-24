@@ -4,15 +4,14 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% url 'people:staff' %}" class="link link-hover text-sm fb-muted">بازگشت به افراد</a>
-        <h1 class="fb-page-title mt-2">{{ person.get_full_name|default:person.username }}</h1>
+        <h1 class="fb-page-title">{{ person.get_full_name|default:person.username }}</h1>
         <div class="flex flex-wrap items-center gap-2 mt-2">
             <span class="fb-badge fb-badge-neutral">{{ person.get_role_display }}</span>
             <span class="fb-badge {% if person.is_active %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if person.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
             {% for s in person.specialties.all %}<span class="fb-badge fb-badge-neutral">{{ s.name }}</span>{% endfor %}
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
-            {% if can_edit %}<a href="{% url 'people:user_edit' person.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش اطلاعات</a>{% endif %}
+            {% if can_edit %}<a href="{% chain_url 'people:user_edit' person.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش اطلاعات</a>{% endif %}
             {% if person.party %}<a href="{% nav_url 'people:party_detail' person.party_id %}" class="btn btn-soft btn-sm">پرونده‌ی طرف‌حساب</a>{% endif %}
         </div>
     </div>
@@ -50,6 +49,7 @@
         <h2 class="fb-section-title">مدیریت حساب</h2>
         <form method="post" action="{% url 'people:user_toggle_active' person.id %}" data-fb-once class="flex flex-wrap items-end gap-2">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field flex-1 min-w-48">
                 <label class="fb-label" for="toggle-reason">دلیل {% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %} (اجباری)</label>
                 <input type="text" id="toggle-reason" name="reason" required class="input input-sm w-full">
@@ -57,8 +57,10 @@
             <button type="submit" class="btn btn-soft btn-sm {% if person.is_active %}btn-soft btn-error{% endif %}">{% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}</button>
         </form>
         <form method="post" action="{% url 'people:user_reset_password' person.id %}" data-fb-once
-              onsubmit="return confirm('رمز فعلی باطل و یک رمز موقت ساخته می‌شود. ادامه می‌دهید؟')" class="flex flex-col gap-2">
+              data-fb-confirm="رمز فعلی باطل و یک رمز موقت ساخته می‌شود. ادامه می‌دهید؟"
+              data-fb-confirm-title="بازنشانی رمز" data-fb-confirm-label="بازنشانی رمز" class="flex flex-col gap-2">
             {% csrf_token %}
+            {% next_field %}
             <p class="fb-hint">رمز موقت فقط یک‌بار نمایش داده می‌شود و کاربر در ورود بعدی باید رمز جدید بگذارد. ورودهای فعلی او باطل می‌شود.</p>
             <button type="submit" class="btn btn-soft btn-sm self-start">{% icon "key" "w-4 h-4" %} بازنشانی رمز</button>
         </form>

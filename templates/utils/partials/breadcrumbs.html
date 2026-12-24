@@ -1,0 +1,17 @@
+{% load custom_tags %}
+{% if breadcrumbs|length > 1 %}
+<nav aria-label="مسیر صفحه" class="fb-crumbs">
+    <ol>
+        {% for c in breadcrumbs %}
+        <li>
+            {% if c.url %}
+            <a href="{{ c.url }}" class="link link-hover">{{ c.label }}</a>
+            <span aria-hidden="true">{% icon "chevron-left" "w-4 h-4" %}</span>
+            {% else %}
+            <span aria-current="page">{{ c.label }}</span>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ol>
+</nav>
+{% endif %}

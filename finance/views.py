@@ -20,6 +20,7 @@ from .deadline import deadline_info, expired_message
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
 from utils.jalali_forms import JalaliDateField
+from utils.navigation import keep_next, redirect_next
 from utils.utils import separate_digits
 from utils.templatetags.custom_tags import person_name
 from .aging import debt_invoices, get_customer_aging_data
@@ -301,8 +302,9 @@ def payment_detail(request, payment_id):
 @user_passes_test(_can_review_payments)
 def payment_decide(request, payment_id):
     payment = get_object_or_404(_visible_payments(request.user), pk=payment_id)
+    detail = keep_next(request, reverse("finance:payment_detail", args=[payment.id]))
     if request.method != "POST":
-        return redirect("finance:payment_detail", payment.id)
+        return redirect(detail)
 
     action = request.POST.get("action")
     try:
@@ -324,7 +326,7 @@ def payment_decide(request, payment_id):
             messages.warning(request, "پرداخت رد شد.")
         else:
             messages.error(request, "عملیات نامعتبر است.")
-            return redirect("finance:payment_detail", payment.id)
+            return redirect(detail)
     except ValueError as e:
         messages.error(request, str(e))
         # رندر دوباره با همان ورودی‌ها تا مبلغ وارد‌شده و اطلاعات چک پاک نشود
@@ -336,7 +338,7 @@ def payment_decide(request, payment_id):
                     "cheque_due": request.POST.get("cheque_due_date", ""),
                     "reason": request.POST.get("reason", "")},
         ))
-    return redirect("finance:payments_review")
+    return redirect_next(request, reverse("finance:payments_review"))
 
 
 @login_required
@@ -351,7 +353,7 @@ def payment_cheque_status(request, payment_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "وضعیت چک ثبت شد.")
-    return redirect("finance:payment_detail", payment.id)
+    return redirect(keep_next(request, reverse("finance:payment_detail", args=[payment.id])))
 
 
 @login_required
@@ -370,7 +372,7 @@ def payment_cheque_info(request, payment_id):
         warning = cheque_due_warning(due)
         if warning:
             messages.warning(request, warning)
-    return redirect("finance:payment_detail", payment.id)
+    return redirect(keep_next(request, reverse("finance:payment_detail", args=[payment.id])))
 
 
 @login_required

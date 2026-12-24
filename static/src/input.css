@@ -111,6 +111,8 @@
 @source "../js/line_editor.js";
 @source "../js/uploader.js";
 @source "../js/checklist.js";
+@source "../js/confirm.js";
+@source "../js/dialog_form.js";
 
 @font-face {
   font-family: 'Vazirmatn';
@@ -245,6 +247,30 @@
   .fb-stat-value { font-size: clamp(1.05rem, 4.6vw, 1.5rem); font-weight: 700; line-height: 1.3; text-align: right; overflow-wrap: anywhere; min-width: 0; }
   .fb-stat-label { font-size: .75rem; margin-top: .25rem; color: color-mix(in oklab, var(--color-base-content) 60%, transparent); }
   .fb-empty { text-align: center; padding: 2rem 1rem; font-size: .8125rem; color: color-mix(in oklab, var(--color-base-content) 55%, transparent); }
+
+  /* --- راهنمای بازشونده: یک خط همیشه دیده می‌شود، توضیح کامل با «بیشتر» --- */
+  .fb-more { font-size: .75rem; line-height: 1.8; min-width: 0; }
+  .fb-more > summary {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem;
+    cursor: pointer; list-style: none;
+  }
+  .fb-more > summary::-webkit-details-marker { display: none; }
+  .fb-more > summary::after { content: "بیشتر"; color: var(--color-primary); font-weight: 600; white-space: nowrap; }
+  .fb-more[open] > summary::after { content: "بستن"; }
+  .fb-more > summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .fb-more > :not(summary) { margin-top: .375rem; }
+
+  /* --- مسیر صفحه و دکمه‌ی برگشت کارکنان --- */
+  .fb-crumbs {
+    width: 100%; max-width: 80rem; margin-inline: auto; padding: .75rem 1rem 0;
+    font-size: .75rem; color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  }
+  @media (min-width: 40rem) { .fb-crumbs { padding-inline: 1.5rem; } }
+  @media (min-width: 64rem) { .fb-crumbs { padding-inline: 2rem; } }
+  .fb-crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; list-style: none; margin: 0; padding: 0; }
+  .fb-crumbs li { display: inline-flex; align-items: center; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
+  .fb-crumbs [aria-current="page"] { color: var(--color-base-content); font-weight: 600; }
+  @media (min-width: 64rem) { .fb-back-staff:not([data-fb-has-next]) { display: none; } }
 
   /* --- صفحات تک‌کارتی (ورود، بازیابی رمز، تغییر رمز) --- */
   .fb-auth { min-height: calc(100dvh - 8rem); display: grid; place-items: center; padding: 1.5rem 1rem; }

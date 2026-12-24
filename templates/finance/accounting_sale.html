@@ -5,7 +5,6 @@
 <div class="fb-page fb-page--lg">
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-            <a href="{% url 'finance:accounting_sales' %}" class="link link-hover text-sm fb-muted">بازگشت به فروش کالا</a>
             <div class="flex items-center gap-2 flex-wrap mt-2">
                 <h1 class="fb-page-title">فروش <span class="font-technical">{{ sale.number|fa_digits }}</span></h1>
                 <span class="fb-badge fb-badge-{{ status_variant }}">{{ sale.get_status_display }}</span>
@@ -17,7 +16,7 @@
             <a href="{% url 'finance:accounting_sale_pdf' sale.id %}" class="btn btn-soft btn-sm">{% icon "download" "w-4 h-4" %} دانلود پیش‌فاکتور</a>
             {% endif %}
             {% if caps.sales_create and sale.status != 'cancelled' %}
-            <a href="{% url 'finance:accounting_sale_edit' sale.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>
+            <a href="{% chain_url 'finance:accounting_sale_edit' sale.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>
             {% endif %}
             {% if caps.sales_create and can_cancel %}
             <button type="button" class="btn btn-soft btn-error btn-sm" onclick="document.getElementById('sale-cancel-dialog').showModal()">{% icon "x-circle" "w-4 h-4" %} لغو فروش</button>
@@ -99,6 +98,7 @@
         {% if caps.accounting_access and sale.status != 'cancelled' and sale.remaining > 0 %}
         <form method="post" action="{% url 'finance:accounting_sale_payment_add' sale.id %}" data-fb-once class="flex flex-col gap-3 pt-3 border-t border-base-300">
             {% csrf_token %}
+            {% next_field %}
             <span class="fb-label">ثبت پرداخت (مانده: <span class="font-technical">{{ sale.remaining|intcomma_fa }}</span> تومان)</span>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div class="fb-field">
@@ -147,6 +147,7 @@
         <p class="text-sm">اقلام همین لحظه از انبارِ هر ردیف کم می‌شوند و بعد از آن اقلام و انبارها قابل تغییر نیست. ادامه می‌دهید؟</p>
         <form method="post" action="{% url 'finance:accounting_sale_deliver' sale.id %}" data-fb-once class="flex gap-2 pt-4">
             {% csrf_token %}
+            {% next_field %}
             <button type="submit" class="btn btn-primary flex-1">تحویل و کم‌کردن از انبار</button>
             <button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button>
         </form>
@@ -162,6 +163,7 @@
         <p class="text-xs fb-muted mb-3">فقط فروش ثبت‌شده‌ی بدون پرداخت لغو می‌شود. برگشتی ندارد.</p>
         <form method="post" action="{% url 'finance:accounting_sale_cancel' sale.id %}" data-fb-once class="flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field">
                 <label class="fb-label" for="sale-cancel-reason">دلیل (اجباری)</label>
                 <input type="text" id="sale-cancel-reason" name="reason" required maxlength="300" class="input w-full">
@@ -183,6 +185,7 @@
         <h3 class="font-bold text-base mb-3">ویرایش پرداخت</h3>
         <form method="post" action="{% url 'finance:accounting_sale_payment_edit' p.id %}" data-fb-once class="flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field">
                 <label class="fb-label" for="pe-amount-{{ p.id }}">مبلغ (تومان)</label>
                 <input type="text" id="pe-amount-{{ p.id }}" name="amount" required value="{{ p.amount|stringformat:'d' }}" data-money maxlength="12" dir="ltr" inputmode="numeric" class="input input-sm w-full font-technical">
@@ -219,6 +222,7 @@
         <p class="text-sm mb-3">پرداخت <span class="font-technical">{{ p.amount|intcomma_fa }}</span> تومان حذف می‌شود و در سابقه می‌ماند.</p>
         <form method="post" action="{% url 'finance:accounting_sale_payment_delete' p.id %}" data-fb-once class="flex flex-col gap-3">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field">
                 <label class="fb-label" for="pd-reason-{{ p.id }}">دلیل (اجباری)</label>
                 <input type="text" id="pd-reason-{{ p.id }}" name="reason" required maxlength="300" class="input w-full">

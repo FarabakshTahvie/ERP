@@ -66,3 +66,6 @@
 62. HTML بیرونی همیشه با `nh3` پاک می‌شود و `|safe` فقط روی خروجی پاک‌شده مجاز است.
 63. صفحه‌های عمومی (لندینگ، مقاله‌ها و رزومه) از `website/public_base.html` ساخته می‌شوند، نه `base.html`؛ هدر و فوتر عمومی در `website/partials/site_header.html` و `site_footer.html` است و کلاس‌هایشان `fb-site-*` (در input.css). preview لندینگ همیشه `noindex` است.
 64. رونویسی AI همیشه برچسب AI و هشدار دارد و هرگز در پرتال مشتری نمایش داده نمی‌شود.
+65. در صفحه‌های کارکنان `confirm`، `alert`، `prompt` و `hx-confirm` بومی ممنوع است؛ تأیید با `data-fb-confirm` یا `window.fbConfirm` و خطا کنار همان کنترل می‌آید.
+66. فرم داخل پنجره با `data-fb-dialog-form` و `utils/form_response.py` ساخته می‌شود؛ در خطا هیچ ورودی (حتی فایل) پاک نمی‌شود.
+67. صفحه‌ی کارکنان لینک بازگشت دستی ندارد؛ مسیر از `PAGE_PARENTS` و `PAGE_LABELS` در `utils/navigation.py` ساخته می‌شود و فرمی که `action` جدا دارد `next_field` می‌گیرد.

@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% url 'finance:accounting_sales' %}?tab=leads" class="link link-hover text-sm fb-muted">بازگشت به مشتریان</a>
-        <h1 class="fb-page-title mt-2">{{ base.customer_name|default:"بدون نام" }}</h1>
+        <h1 class="fb-page-title">{{ base.customer_name|default:"بدون نام" }}</h1>
         <p class="fb-page-sub"><span class="font-technical" dir="ltr">{% if base.customer_phone %}{{ base.customer_phone|fa_digits }}{% else %}بدون شماره{% endif %}</span></p>
     </div>
     {% include "finance/partials/accounting_nav.html" %}

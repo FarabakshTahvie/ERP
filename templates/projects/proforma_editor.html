@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <a href="{% nav_url 'projects:staff_project_overview' project.id %}" class="link link-hover text-sm fb-muted">بازگشت به پروژه</a>
-        <h1 class="fb-page-title mt-2">{% if invoice and invoice.document_type == 'final' %}فاکتور{% else %}پیش‌فاکتور{% endif %}</h1>
+        <h1 class="fb-page-title">{% if invoice and invoice.document_type == 'final' %}فاکتور{% else %}پیش‌فاکتور{% endif %}</h1>
         <p class="fb-page-sub">{{ project.name }} — <span class="font-technical">{{ project.code|fa_digits }}</span>{% if invoice %} — <span class="font-technical">{{ invoice.number|fa_digits }}</span>{% endif %}</p>
         <div class="flex flex-wrap gap-2 mt-3">
             {% if caps.accounting_access %}

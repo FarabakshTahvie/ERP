@@ -126,7 +126,9 @@
     return ui;
   }
 
-  function start(form, submitter, files, total) {
+    // opts فقط برای فرم پنجره‌ای (dialog_form.js): { headers, onResponse(status, text), onFail(msg) }
+  function start(form, submitter, files, total, opts) {
+    var dialogMode = !!opts;
     var url = form.getAttribute('action') || window.location.href;   // فرم بدون action یعنی همین صفحه (مثل ارسال معمولی)
     var data;
     try { data = new FormData(form, submitter || undefined); } catch (err) { data = new FormData(form); }
@@ -139,8 +141,14 @@
     var ui = null;
 
     function lock(on) {
+      if (dialogMode) return;   // قفل فرم پنجره‌ای دست dialog_form.js است
       form._fbBusy = on;
       Array.prototype.forEach.call(buttons, function (b) { b.disabled = on; });
+    }
+    function handBack(fn) {     // پنجره‌ی پیشرفت بسته و نتیجه به فرم برگردانده می‌شود
+      ui.dispose();
+      finish();
+      fn();
     }
     function finish() {
       clearTimeout(timer);
@@ -155,11 +163,17 @@
       xhr.open('POST', url);
       xhr.setRequestHeader('X-CSRFToken', window.FB_CSRF || '');
       xhr.setRequestHeader('X-FB-Upload', '1');   // عمداً X-Requested-With نمی‌فرستیم؛ ویوها همان رفتار فرم معمولی را دارند
+      if (dialogMode) Object.keys(opts.headers).forEach(function (k) { xhr.setRequestHeader(k, opts.headers[k]); });
       xhr.upload.onprogress = function (ev) { if (ev.lengthComputable) ui.progress(ev.loaded, ev.total); };
       xhr.upload.onload = function () { ui.wait(); };
       xhr.onload = function () {
         clearTimeout(timer);
         busy = false;
+        if (dialogMode) {
+          var status = xhr.status, text = xhr.responseText;
+          handBack(function () { opts.onResponse(status, text); });
+          return;
+        }
         if (xhr.status >= 200 && xhr.status < 400) {
           window.location.assign(xhr.responseURL || window.location.href);   // XHR ریدایرکت را دنبال کرده؛ آدرس نهایی را عادی باز می‌کنیم
           return;
@@ -169,6 +183,10 @@
       xhr.onerror = function () {
         clearTimeout(timer);
         busy = false;
+        if (dialogMode) {
+          handBack(function () { opts.onFail('اتصال قطع شد. پیش از تلاش دوباره صفحه را تازه کنید و ببینید ثبت شده یا نه.'); });
+          return;
+        }
         ui.fail('اتصال قطع شد؛ دوباره تلاش کنید.', true);
       };
       timer = setTimeout(ui.open, SHOW_AFTER_MS);
@@ -176,7 +194,11 @@
     }
 
     ui = makeOverlay(summary, {
-      cancel: function () { if (xhr) xhr.abort(); ui.dispose(); },
+      cancel: function () {
+        if (xhr) xhr.abort();
+        ui.dispose();
+        if (dialogMode) { finish(); opts.onFail('ارسال لغو شد.'); }
+      },
       retry: send,
       closed: finish
     });
@@ -186,10 +208,13 @@
     send();
   }
 
+  window.fbUpload = { filesOf: filesOf, start: start, maxBytes: MAX_TOTAL };
+
   // روی window ثبت می‌شود تا بعد از همه‌ی شنونده‌های دیگر (تکمیل مرحله، فرم خرید و ...) اجرا شود و اگر کسی preventDefault زده کاری نکند
   window.addEventListener('submit', function (e) {
     var form = e.target;
-    if (e.defaultPrevented || !form || !form.hasAttribute || !form.hasAttribute('data-upload-progress')) return;
+    if (e.defaultPrevented || !form || !form.hasAttribute || !form.hasAttribute('data-upload-progress') ||
+        form.hasAttribute('data-fb-dialog-form')) return;
     if ((form.getAttribute('method') || '').toLowerCase() !== 'post') return;
     // مرورگر قدیمی که دکمه‌ی ارسال‌کننده را نمی‌گوید: دکمه‌ی نام‌دار (مثل «تایید»/«رد») گم می‌شود؛ ارسال معمولی
     if (e.submitter === undefined &&

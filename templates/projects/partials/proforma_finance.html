@@ -75,6 +75,7 @@
     <p class="fb-hint">برای پولی که مشتری حضوری یا خارج از پرتال داده. چون خودتان تایید می‌کنید، مستقیم «تاییدشده» ثبت می‌شود. مانده‌ی فاکتور: <span class="font-technical">{{ invoice.remaining_amount|intcomma_fa }}</span> تومان. بعد از ثبت پرداخت، قیمت‌ها قفل می‌شوند.</p>
     <form method="post" action="{% url 'finance:accounting_add_payment' project.id %}" enctype="multipart/form-data" id="acc-payment-form" data-fb-once data-upload-progress class="flex flex-col gap-3">
         {% csrf_token %}
+        {% next_field %}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="fb-field">
                 <label class="fb-label" for="acc-method">روش پرداخت</label>
@@ -135,6 +136,7 @@
     <h2 class="fb-section-title">سررسید پرداخت</h2>
     <form method="post" action="{% url 'finance:accounting_set_due' project.id %}" data-fb-once class="flex flex-wrap items-end gap-2">
         {% csrf_token %}
+        {% next_field %}
         <div class="fb-field">
             <label class="fb-label" for="due-date-input">تاریخ سررسید</label>
             <input type="text" id="due-date-input" name="due_date" value="{{ finance.due_value }}" dir="ltr" inputmode="none" autocomplete="off"
@@ -147,6 +149,7 @@
     {% if finance.can_cancel %}
     <form method="post" action="{% url 'finance:accounting_cancel_invoice' project.id %}" data-fb-once class="flex flex-col gap-2 {% if finance.can_due %}pt-3 border-t border-base-300{% endif %}">
         {% csrf_token %}
+        {% next_field %}
         <span class="fb-label">لغو فاکتور</span>
         <p class="fb-hint">فقط وقتی پرداخت تاییدشده ندارد. پرداخت‌های منتظر تایید خودکار رد می‌شوند. ماه بسته مانع است.</p>
         <input type="text" name="reason" required placeholder="دلیل لغو (اجباری)" class="input input-sm w-full">
@@ -162,6 +165,7 @@
     <p class="fb-hint">قیمت‌ها قفل شده‌اند (تایید مشتری یا پرداخت)؛ تغییر بعدی فقط با ردیف دستی است. عنوان روی فاکتور مشتری دیده می‌شود؛ دلیل فقط داخلی است. برای لغو یک ردیف، ردیف مخالف آن را ثبت کنید.</p>
     <form method="post" action="{% url 'finance:accounting_adjust_invoice' project.id %}" data-fb-once class="flex flex-col gap-2">
         {% csrf_token %}
+        {% next_field %}
         <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
             <select name="kind" aria-label="نوع" class="select select-sm w-full"><option value="increase">افزایش</option><option value="decrease">کاهش (تخفیف)</option></select>
             <input type="text" name="title" required placeholder="عنوان روی فاکتور" class="input input-sm w-full">

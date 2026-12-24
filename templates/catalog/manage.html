@@ -81,6 +81,7 @@
         {% empty %}
         <p class="fb-hint">فایلی بارگذاری نشده است.</p>
         {% endfor %}
+        <p class="fb-error hidden" role="alert" data-media-error></p>
         {% include "utils/partials/file_dropzone.html" with mode="instant" url=upload_url anchor="media" %}
     </section>
 </div>

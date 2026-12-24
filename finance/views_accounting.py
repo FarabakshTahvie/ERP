@@ -12,7 +12,6 @@ from django.views.decorators.http import require_POST
 from core.capabilities import can, cap_required
 from core.models import Party
 from projects.services import project_prices_editable
-from django.utils.http import url_has_allowed_host_and_scheme
 
 from inventory import sales as sales_svc
 from inventory.models import Purchase, PurchaseLine, Sale, StockMovement, Warehouse
@@ -22,6 +21,7 @@ from projects.models import Project, ProjectCost, StageKind
 from utils.jalali_forms import JalaliDateField
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
+from utils.navigation import keep_next, redirect_next, safe_internal_path, set_crumb
 from utils.utils import separate_digits
 from urllib.parse import quote
 from utils.tabs import build_tabs_context
@@ -48,6 +48,14 @@ def _m(value):
 
 def _q(value):
     return to_fa_digits(format(value.normalize(), "f"))
+
+
+def _to_proforma(request, project):
+    return redirect(keep_next(request, reverse("projects:proforma_editor", args=[project.id])))
+
+
+def _to_project_file(request, project_id):
+    return redirect(keep_next(request, reverse("finance:accounting_project", args=[project_id])))
 
 
 # ---------- نمای کلی ----------
@@ -427,6 +435,7 @@ def leads_table(request):
 @user_passes_test(_can)
 def purchase_detail(request, purchase_id):
     purchase = get_object_or_404(Purchase.objects.select_related("supplier"), pk=purchase_id)
+    set_crumb(request, "finance:accounting_purchase", purchase.supplier.name)
     lines = list(purchase.lines.select_related("item").annotate(line_total=accounting.VALUE).order_by("pk"))
     ctx = {
         "nav_active": "purchases", "purchase": purchase, "lines": lines,
@@ -484,6 +493,7 @@ def _purchase_edit_context(purchase, *, values=None, search=None):
 def purchase_edit(request, purchase_id):
     from inventory.views import _extract_supplier_party_data
     purchase = get_object_or_404(Purchase.objects.select_related("supplier"), pk=purchase_id)
+    set_crumb(request, "finance:accounting_purchase", purchase.supplier.name)
     if request.method == "POST":
         try:
             supplier_id = request.POST.get("supplier_party_id") or None
@@ -512,7 +522,7 @@ def purchase_edit(request, purchase_id):
                 purchase, values=values,
                 search={"party": party, "phone_number": phone, "prefix": "supplier_", "context_role": "supplier"}))
         messages.success(request, "خرید ذخیره شد.")
-        return redirect("finance:accounting_purchase", purchase.id)
+        return redirect_next(request, reverse("finance:accounting_purchase", args=[purchase.id]))
     return render(request, "finance/accounting_purchase_edit.html", _purchase_edit_context(purchase))
 
 
@@ -531,7 +541,7 @@ def project_add_cost(request, project_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "هزینه ثبت شد.")
-    return redirect("finance:accounting_project", project.id)
+    return _to_project_file(request, project.id)
 
 
 @login_required
@@ -550,9 +560,9 @@ def project_delete_cost(request, cost_id):
                              text=f"هزینه حذف شد: {title} — {reason}")
     except ValueError as e:
         messages.error(request, str(e))
-        return redirect("finance:accounting_project", cost.project_id)
+        return _to_project_file(request, cost.project_id)
     messages.success(request, "هزینه حذف شد.")
-    return redirect("finance:accounting_project", project.id)
+    return _to_project_file(request, project.id)
 
 
 @login_required
@@ -571,7 +581,7 @@ def project_adjust_invoice(request, project_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "ردیف به فاکتور اضافه شد.")
-    return redirect("projects:proforma_editor", project.id)
+    return _to_proforma(request, project)
 
 
 @login_required
@@ -607,7 +617,7 @@ def project_add_payment(request, project_id):
         warning = cheque_due_warning(cheque_due) if request.POST.get("method") == "cheque" else ""
         if warning:
             messages.warning(request, warning)
-    return redirect("projects:proforma_editor", project.id)
+    return _to_proforma(request, project)
 
 
 @login_required
@@ -629,7 +639,7 @@ def project_set_due(request, project_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "سررسید ثبت شد." if due else "سررسید پاک شد.")
-    return redirect("projects:proforma_editor", project.id)
+    return _to_proforma(request, project)
 
 
 @login_required
@@ -646,7 +656,7 @@ def project_cancel_invoice(request, project_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "فاکتور لغو شد.")
-    return redirect("projects:proforma_editor", project.id)
+    return _to_proforma(request, project)
 
 
 
@@ -663,11 +673,7 @@ def periods_page(request):
 
 
 def _back(request, default_name):
-    nxt = request.POST.get("next", "")
-    if nxt and url_has_allowed_host_and_scheme(
-            nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
-        return redirect(nxt)
-    return redirect(default_name)
+    return redirect(safe_internal_path(request, request.POST.get("next", "")) or default_name)
 
 
 @login_required
@@ -915,6 +921,7 @@ def customers_center_page(request):
             messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")
             return redirect("finance:accounting_customers")
 
+        set_crumb(request, "finance:accounting_customers", selected_client.name)
         snapshot = customer_financial_snapshot(selected_client)
         goods_sales = customer_goods_sales(selected_client)
         ctx = _customer_payments_ctx(request, selected_client)
@@ -1138,6 +1145,7 @@ def suppliers_table(request):
 @user_passes_test(_can)
 def supplier_detail(request, party_id):
     party = get_object_or_404(Party, pk=party_id)
+    set_crumb(request, "finance:accounting_supplier", party.name)
     lines = PurchaseLine.objects.filter(purchase__supplier=party)
     ctx = {
         "nav_active": "suppliers", "party": party,
@@ -1159,6 +1167,7 @@ def supplier_items_table(request, party_id):
 @user_passes_test(_can)
 def project_detail(request, project_id):
     project = get_object_or_404(accounting.projects_financial_queryset(), pk=project_id)
+    set_crumb(request, "finance:accounting_project", project.name)
     invoice = getattr(project, "invoice", None)
     recon = accounting.project_reconciliation(project)
     return render(request, "finance/accounting_project.html", {

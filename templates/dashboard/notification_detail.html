@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--sm">
     <div>
-        <a href="{% url 'dashboard:notifications' %}" class="link link-hover text-sm fb-muted">بازگشت به اطلاع‌رسانی‌ها</a>
-        <h1 class="fb-page-title mt-2">{{ n.title }}</h1>
+        <h1 class="fb-page-title">{{ n.title }}</h1>
         <div class="flex flex-wrap gap-2 mt-2">
             <span class="fb-badge fb-badge-neutral">{{ n.get_notification_type_display }}</span>
             <span class="fb-badge fb-badge-{% if n.status == 'failed' %}error{% elif n.status == 'seen' %}success{% else %}info{% endif %}">{{ n.get_status_display }}</span>
