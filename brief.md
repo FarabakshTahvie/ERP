@@ -963,7 +963,7 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 
 ## ۵. وضعیت اجرا (ثبت پیشرفت برای ادامه در سشن بعد — بعد از هر فاز این بخش را به‌روز کن)
 
-**شاخه‌ی جاری:** `ux/p1-foundations` (از `main` — HEAD: `f12450e`)
+**شاخه‌ی جاری:** `ux/p2-shell` (از `main` — HEAD: `8a568f7`)
 
 **گام صفر (انجام‌شده):**
 
@@ -1014,7 +1014,14 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - [x] حذف لینک بازگشت هاردکد
 - موقت: `finance:accounting_projects` در `MENU_ROOTS` (فاز ۴) و `_is_customer_file` (فاز ۷)
 - گزارش: تست‌ها ۴۹۵ → ۵۱۰ (۱۵ تازه در `utils/tests_ux_p1.py`؛ ۲ خطای از قبل موجود روی `warehouse_id` در SQLite و Postgres)؛ build ۳۷۹ms، makemigrations بدون تغییر؛ هر ۵ mutation با شکستن تست متناظر تأیید شد. انحراف: در `item_form.html` لینک بازگشت حذف و در `upload_progress.js` بخش ۴.۳ اعمال شد؛ در `proforma_finance.html` سه فرم بدون `action` جدا (`restore_invoice`, `resume_held`) طبق دامنه دست نخوردند.
-**فاز ۲: پوسته و ناوبری** — وضعیت: شروع‌نشده
+**فاز ۲: پوسته و ناوبری** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
+
+- [x] `staff.nav` و `utils/nav_menu.py`
+- [x] سایدبار، کشو، «ثبت جدید»، تب‌های بخش
+- [x] حذف `accounting_nav`، `people_nav` و دیوار دکمه‌ی داشبورد
+- [x] مرتب‌کردن `technician_home`
+- موقت: «همه‌ی پروژه‌ها» ← `finance:accounting_projects` (فاز ۴)، تب‌های مشتریان (فاز ۷)، «وظیفه» ← `tasks:list` (فاز ۹)
+- گزارش: ۵۱۰ → ۵۲۸ تست (۱۸ تست تازه در `utils/tests_ux_p2.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `utils/tests_ux_p0.py::ManagerInventoryLinksTests.test_manager_cannot_open_transfer_and_never_sees_its_link` (سنجش لینک «انبارها» روی `finance:accounting_inventory` به‌جای داشبورد/نمای کلی)؛ build ۶۰۴ms، makemigrations بدون تغییر، `grep` نقش و `innerHTML` تمیز؛ هر ۶ mutation با شکستن تست متناظر تأیید شد. انحراف: ندارد (همه‌ی آیکون‌ها از قبل در sprite بودند).
 **فاز ۳: جدول مشترک** — وضعیت: شروع‌نشده
 **فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: شروع‌نشده
 **فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی** — وضعیت: شروع‌نشده
