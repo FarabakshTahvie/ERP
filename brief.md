@@ -1029,8 +1029,18 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - [x] آیکون جهت و `aria-sort`؛ مرتب‌سازیِ مودال فقط زیر `lg`
 - [x] صفحه‌بندی پایین جدول
 - گزارش: ۵۲۸ → ۵۴۵ تست (۱۷ تست تازه در `utils/tests_ux_p3.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `finance/tests_customers_center.py::CustomersCenterAccessAndViewsTests.test_payments_table_paginates_over_50_records` (سنجش `paginator.count == 55`، `len(page_obj.object_list) == 5` و `<tr data-href=` به‌جای `<tr class=`)؛ build ۶۰۱ms، makemigrations بدون تغییر، بررسی‌های خط قرمز هر سه خالی، `grep -c 'fb-row-link|fb-chip' static/dist/output.css` = 1؛ هر ۷ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: توقف اجباری گام ۰ پس از نبود تعارض و درخواست صریح اجرای کامل `phase-3.md` ادامه داده شد.
-**فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: ۴A تکمیل‌شده، منتظر تأیید؛ ۴B شروع‌نشده
-- گزارش ۴A: ۵۴۵ → ۵۵۶ تست (۱۱ تست تازه در `utils/tests_ux_p4a.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres، `skipped=1`)؛ build ۵۹۶ms، `makemigrations --check --dry-run` بدون تغییر، `grep -c 'fb-queue' static/dist/output.css` = 1؛ هر ۶ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: ویرایش ۲ خط از `utils/tests_ux_p2.py` (خارج از لیست اولیه) با اجازه‌ی صریح کاربر برای هماهنگی با تغییر منو به `projects:list`. هشدار فاصله‌ی ۴A تا ۴B: کارت‌های آماری دوره‌ای تا مرج ۴B در هیچ صفحه‌ای دیده نمی‌شوند.
+**شاخه‌ی جاری:** `ux/p4b-reports` (از `main` — HEAD: `650f953`)
+
+**فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
+
+- [x] ۴-الف همه‌ی پروژه‌ها و `projects.view_all`
+- [x] ۴-ب امروز
+- [x] ۴-ج میز مالی و `finance/work_queue.py`
+- [x] ۴-د گزارش‌ها و دوره‌ی قبل
+- [x] ۴-ه قفل ماه
+- [x] ۴-و «مهلت‌گذشته» و مایگریشن
+- گزارش ۴A: ۵۴۵ → ۵۵۶ تست (۱۱ تست تازه در `utils/tests_ux_p4a.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres، `skipped=1`)؛ build ۵۹۶ms، `makemigrations --check --dry-run` بدون تغییر، `grep -c 'fb-queue' static/dist/output.css` = 1؛ هر ۶ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: ویرایش ۲ خط از `utils/tests_ux_p2.py` (خارج از لیست اولیه) با اجازه‌ی صریح کاربر برای هماهنگی با تغییر منو به `projects:list`.
+- گزارش ۴B: کامیت `be90432` روی `ux/p4b-reports`؛ ۵۸۹ → ۶۰۰ تست (۱۱ تست تازه: ۲ در `utils/tests_ux_p4b_baseline.py` و ۹ در `utils/tests_ux_p4b.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ `pnpm run build` (۳۸۱ms)، `makemigrations --check --dry-run` بدون تغییر در SQLite و Postgres، مایگریشن `notifications/0023_alter_notification_notification_type_and_more.py` (فقط دو `AlterField`)؛ هر ۵ mutation با شکستن تست متناظر تأیید و برگردانده شد. مقایسه‌ی تعاریف: فروش/دریافت/خرید هم‌تعریف؛ `final_result` فقط پروژه‌های تسویه‌شده (هزینه‌ی کل عمر)، `net_difference` خرید و هزینه‌ی ثبت‌شده‌ی دوره (موقت)، جداگانه نمایش داده می‌شوند. متن پنجره‌ی بستن ماه با `assert_open` واقعی تطبیق داده شد (افزودن فایل خرید و مصرف/تعدیل دستی انبار؛ بدون هزینه‌ی پروژه). انحراف‌ها: `proforma_body.html` از قبل در فاز ۵ به‌روز بود (دست نخورد)؛ در `test_only_manager_unlocks` به‌جای `set_lock` از `PeriodLock.objects.create` استفاده شد چون `set_lock` وقتی رکورد جدید با پیش‌فرض `is_locked=True` ساخته می‌شود `ValueError("وضعیت این ماه همین است.")` می‌داد.
 **فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
 
 - [x] ۵-الف تب‌های پروژه با حفظ `next`
