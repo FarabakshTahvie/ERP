@@ -32,32 +32,38 @@ def get_jalali_date_range(start_date, end_date):
         raise ValueError("فرمت تاریخ‌های ورودی نامعتبر است یا تاریخ پایان قبل از شروع است.")
 
 
+def _between(qs, field, low, high):
+    if low is not None:
+        qs = qs.filter(**{f"{field}__gte": low})
+    if high is not None:
+        qs = qs.filter(**{f"{field}__lte": high})
+    return qs
+
+
 def generate_periodic_financial_report(start_g, end_g):
     """فقط اعداد؛ بدون برچسب سود/زیان. فروش = همه‌ی فاکتورهای غیرلغوشده با تاریخ صدور در بازه؛
-    دریافتی = پرداخت تاییدشده‌ی غیراعتباری با تاریخ مؤثر Coalesce(paid_at, approved_at, created_at)."""
+    دریافتی = پرداخت تاییدشده‌ی غیراعتباری با تاریخ مؤثر Coalesce(paid_at, approved_at, created_at).
+    هر دو سر بازه شامل‌اند و None یعنی آن سر محدودیت ندارد."""
     from projects.services import held_project_ids
     held = held_project_ids()
-    start_dt = timezone.make_aware(datetime.combine(start_g, time.min))
-    end_dt = timezone.make_aware(datetime.combine(end_g, time.max))
+    start_dt = timezone.make_aware(datetime.combine(start_g, time.min)) if start_g else None
+    end_dt = timezone.make_aware(datetime.combine(end_g, time.max)) if end_g else None
 
-    total_revenue = (Invoice.objects.exclude(status=Invoice.Status.CANCELLED)
-                     .exclude(project_id__in=held)
-                     .filter(issue_date__gte=start_g, issue_date__lte=end_g)
+    invoices = Invoice.objects.exclude(status=Invoice.Status.CANCELLED).exclude(project_id__in=held)
+    total_revenue = (_between(invoices, "issue_date", start_g, end_g)
                      .aggregate(t=Sum("total_amount"))["t"] or Decimal("0"))
 
-    purchases_sum = PurchaseLine.objects.filter(
-        purchase__purchased_at__date__gte=start_g, purchase__purchased_at__date__lte=end_g,
-    ).aggregate(t=Sum(models.F("qty") * models.F("unit_cost")))["t"] or Decimal("0")
+    purchases_sum = _between(PurchaseLine.objects.all(), "purchase__purchased_at__date", start_g, end_g).aggregate(
+        t=Sum(models.F("qty") * models.F("unit_cost")))["t"] or Decimal("0")
 
-    operational_costs_sum = ProjectCost.objects.exclude(project_id__in=held).filter(
-        created_at__gte=start_dt, created_at__lte=end_dt,
+    operational_costs_sum = _between(
+        ProjectCost.objects.exclude(project_id__in=held), "created_at", start_dt, end_dt,
     ).aggregate(t=Sum("amount"))["t"] or Decimal("0")
 
-    total_received = (counted_payments(Payment.objects.all())
-                      .exclude(invoice__project_id__in=held)
-                      .annotate(eff_at=Coalesce("paid_at", "approved_at", "created_at"))
-                      .filter(eff_at__gte=start_dt, eff_at__lte=end_dt)
-                      .aggregate(t=Sum("amount"))["t"] or Decimal("0"))
+    received = (counted_payments(Payment.objects.all())
+                .exclude(invoice__project_id__in=held)
+                .annotate(eff_at=Coalesce("paid_at", "approved_at", "created_at")))
+    total_received = _between(received, "eff_at", start_dt, end_dt).aggregate(t=Sum("amount"))["t"] or Decimal("0")
 
     total_expenses = purchases_sum + operational_costs_sum
     return {

@@ -5,43 +5,79 @@
 <div class="fb-page fb-page--lg">
     <div>
         <h1 class="fb-page-title">قفل ماه‌های مالی</h1>
-        <p class="fb-page-sub">ماه بسته‌شده تغییر نمی‌کند: خرید، پرداخت دستی و اصلاح فاکتوری با تاریخ داخل آن ماه ثبت نمی‌شود.</p>
+        <p class="fb-page-sub">ماه بسته‌شده تغییر نمی‌کند: خرید، تراکنش انبار، پرداخت دستی و اصلاح فاکتوری با تاریخ داخل آن ماه ثبت نمی‌شود.</p>
     </div>
 
-    <div class="space-y-3">
+    <div class="flex flex-col gap-3">
         {% for p in periods %}
-        <div class="fb-inset flex items-center justify-between gap-3 flex-wrap">
-            <div>
-                <span class="font-semibold text-sm">{{ p.label }}</span>
-                {% if p.pending_count > 0 %}
-                <span class="text-xs text-warning mt-0.5 inline-flex items-center gap-1">{% icon "alert-triangle" "w-3.5 h-3.5 shrink-0" %} {{ p.pending_count|fa_digits }} پرداخت منتظر تایید در این ماه وجود دارد.</span>
+        <div class="fb-card fb-pad flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-sm">{{ p.label }}</span>
+                    {% if p.locked %}<span class="fb-badge fb-badge-info">بسته</span>{% else %}<span class="fb-badge fb-badge-neutral">باز</span>{% endif %}
+                </div>
+                {% if not p.locked %}
+                <button type="button" class="btn btn-soft btn-error btn-xs" onclick="document.getElementById('lock-{{ p.year|stringformat:'d' }}-{{ p.month }}').showModal()">{% icon "lock" "w-4 h-4" %} بستن ماه</button>
+                {% elif can_unlock %}
+                <button type="button" class="btn btn-soft btn-xs" onclick="document.getElementById('unlock-{{ p.year|stringformat:'d' }}-{{ p.month }}').showModal()">بازکردن ماه</button>
                 {% endif %}
             </div>
-            <div class="flex items-center gap-2">
-                {% if p.locked %}
-                <span class="fb-badge fb-badge-info">بسته</span>
-                {% if can_unlock %}
-                <form method="post" action="{% url 'finance:accounting_period_toggle' %}" data-fb-once class="flex items-center gap-2">
+            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div class="fb-inset min-w-0"><dt class="fb-muted">فروش پروژه</dt><dd class="font-semibold break-words"><span class="font-technical">{{ p.sales|intcomma_fa }}</span> تومان</dd></div>
+                <div class="fb-inset min-w-0"><dt class="fb-muted">دریافت پروژه</dt><dd class="font-semibold break-words"><span class="font-technical">{{ p.collected|intcomma_fa }}</span> تومان</dd></div>
+                <div class="fb-inset min-w-0"><dt class="fb-muted">خرید</dt><dd class="font-semibold break-words"><span class="font-technical">{{ p.purchases|intcomma_fa }}</span> تومان</dd></div>
+            </dl>
+            {% if p.pending_count %}
+            <p class="text-xs text-warning inline-flex items-center gap-1">{% icon "alert-triangle" "w-3.5 h-3.5 shrink-0" %} {{ p.pending_count|fa_digits }} پرداخت منتظر تایید در این ماه وجود دارد.</p>
+            {% endif %}
+        </div>
+
+        {% if not p.locked %}
+        <dialog id="lock-{{ p.year|stringformat:'d' }}-{{ p.month }}" class="modal">
+            <div class="modal-box max-w-sm flex flex-col gap-3">
+                <h3 class="font-bold text-base">بستن {{ p.label }}</h3>
+                <p class="text-sm">بعد از بستن، با تاریخ داخل این ماه این‌ها ممکن نیست:</p>
+                <ul class="list-disc pr-5 text-xs flex flex-col gap-1">
+                    <li>ثبت خرید، ویرایش سند خرید، افزودن ردیف و افزودن فایل به آن</li>
+                    <li>مصرف و تعدیل دستی موجودی انبار</li>
+                    <li>بازتولید، اصلاح، لغو و برگرداندن فاکتورهای صادرشده در این ماه</li>
+                    <li>ثبت پرداخت دستی پروژه</li>
+                    <li>ثبت، ویرایش و حذف پرداخت فروش کالا</li>
+                </ul>
+                <p class="fb-hint">تأیید پرداخت‌های منتظر مشتری بسته نمی‌شود.</p>
+                <form method="post" action="{% url 'finance:accounting_period_toggle' %}" data-fb-once class="flex gap-2">
                     {% csrf_token %}
-                    <input type="hidden" name="year" value="{{ p.year }}">
-                    <input type="hidden" name="month" value="{{ p.month }}">
-                    <input type="hidden" name="action" value="unlock">
-                    <input type="text" name="reason" required placeholder="دلیل بازکردن (اجباری)" class="input input-xs w-48">
-                    <button type="submit" class="btn btn-soft btn-xs">بازکردن ماه</button>
-                </form>
-                {% endif %}
-                {% else %}
-                <span class="fb-badge fb-badge-neutral">باز</span>
-                <form method="post" action="{% url 'finance:accounting_period_toggle' %}" data-fb-once>
-                    {% csrf_token %}
-                    <input type="hidden" name="year" value="{{ p.year }}">
+                    <input type="hidden" name="year" value="{{ p.year|stringformat:'d' }}">
                     <input type="hidden" name="month" value="{{ p.month }}">
                     <input type="hidden" name="action" value="lock">
-                    <button type="submit" class="btn btn-soft btn-error btn-xs">بستن ماه</button>
+                    <button type="submit" class="btn btn-soft btn-error btn-sm flex-1">بستن ماه</button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="this.closest('dialog').close()">انصراف</button>
                 </form>
-                {% endif %}
             </div>
-        </div>
+            <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+        </dialog>
+        {% elif can_unlock %}
+        <dialog id="unlock-{{ p.year|stringformat:'d' }}-{{ p.month }}" class="modal">
+            <div class="modal-box max-w-sm flex flex-col gap-3">
+                <h3 class="font-bold text-base">بازکردن {{ p.label }}</h3>
+                <form method="post" action="{% url 'finance:accounting_period_toggle' %}" data-fb-once class="flex flex-col gap-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="year" value="{{ p.year|stringformat:'d' }}">
+                    <input type="hidden" name="month" value="{{ p.month }}">
+                    <input type="hidden" name="action" value="unlock">
+                    <div class="fb-field">
+                        <label class="fb-label" for="reason-{{ p.year|stringformat:'d' }}-{{ p.month }}">دلیل (اجباری)</label>
+                        <input type="text" id="reason-{{ p.year|stringformat:'d' }}-{{ p.month }}" name="reason" required maxlength="300" class="input w-full">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm flex-1">بازکردن ماه</button>
+                        <button type="button" class="btn btn-ghost btn-sm flex-1" onclick="this.closest('dialog').close()">انصراف</button>
+                    </div>
+                </form>
+            </div>
+            <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+        </dialog>
+        {% endif %}
         {% endfor %}
     </div>
 </div>

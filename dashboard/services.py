@@ -158,7 +158,7 @@ def attention_items(stats, now=None):
         oldest_days=days_since(overdue[0].due, today=today) if overdue else None)
 
     proformas = list(work_queue.suspended_proformas_qs(today))
-    add("suspended_proformas", "پیش‌فاکتور معلق (مهلت تایید گذشته)", len(proformas), group="finance",
+    add("suspended_proformas", "پیش‌فاکتور مهلت‌گذشته", len(proformas), group="finance",
         url=reverse("finance:accounting_overview") + "#suspended-proformas",
         hint="مشتری نمی‌تواند تایید کند؛ قیمت‌ها را اصلاح و مهلت را تمدید کنید.",
         rows=[{"title": f"{i.number} — {i.billed_party.name}", "sub": i.project.name,

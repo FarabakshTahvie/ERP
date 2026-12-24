@@ -1,74 +1,121 @@
 {% extends "base.html" %}
 {% load custom_tags %}
-{% block title %}گزارش‌های دوره‌ای مالی | حسابداری{% endblock %}
+{% block title %}گزارش‌ها | حسابداری{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <h1 class="fb-page-title">گزارش‌های دوره‌ای مالی</h1>
-        <p class="fb-page-sub">محاسبه درآمدهای ناخالص، هزینه‌های جاری و انبارگردانی به تفکیک بازه زمانی شمسی.</p>
-        <p class="text-xs fb-muted mt-1">پروژه‌های معلق و لغو‌شده در این گزارش نیستند؛ با تغییر وضعیت پروژه، گزارش دوره‌های گذشته (حتی ماه بسته) ممکن است جابه‌جا شود.</p>
+        <h1 class="fb-page-title">گزارش‌ها</h1>
+        <p class="fb-page-sub">فروش، دریافت، نتیجه و انبار به تفکیک بازه‌ی شمسی.</p>
     </div>
 
-    <div class="fb-card p-4">
+    <div class="fb-card fb-pad flex flex-col gap-3">
+        <div class="flex flex-wrap gap-2">
+            {% for key, label in periods %}
+            <a href="?period={{ key }}" class="btn btn-xs {% if period == key %}btn-primary{% else %}btn-soft{% endif %}">{{ label }}</a>
+            {% endfor %}
+        </div>
         <form method="get" class="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="period" value="custom">
             <div class="fb-field">
-                <label class="fb-label">تاریخ شروع (شمسی)</label>
-                <input type="text" name="start_date" placeholder="۱۴۰۵/۰۱/۰۱" value="{{ start_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
+                <label class="fb-label" for="rp-start">از تاریخ</label>
+                <input type="text" id="rp-start" name="start_date" value="{{ start_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
             </div>
             <div class="fb-field">
-                <label class="fb-label">تاریخ پایان (شمسی)</label>
-                <input type="text" name="end_date" placeholder="۱۴۰۵/۰۶/۳۱" value="{{ end_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
+                <label class="fb-label" for="rp-end">تا تاریخ</label>
+                <input type="text" id="rp-end" name="end_date" value="{{ end_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
             </div>
-            <button type="submit" class="btn btn-primary btn-sm">تولید گزارش</button>
-            {% if report %}
-            <a href="?start_date={{ start_date|urlencode }}&end_date={{ end_date|urlencode }}&export=csv" class="btn btn-soft btn-sm">خروجی اکسل/CSV</a>
-            {% endif %}
+            <button type="submit" class="btn btn-soft btn-sm">تولید گزارش</button>
+            {% if export_query %}<a href="?{{ export_query }}" class="btn btn-soft btn-sm">{% icon "download" "w-4 h-4" %} خروجی CSV</a>{% endif %}
         </form>
+        {% if range_label %}<p class="fb-hint">{{ range_label }}</p>{% endif %}
     </div>
 
     {% if error_msg %}
-    <div class="fb-inset text-error text-sm flex items-center gap-1.5">
-        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span>{{ error_msg }}</span>
+    <div role="alert" class="alert alert-soft alert-error">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span class="text-sm">{{ error_msg }}</span>
     </div>
     {% endif %}
 
-    {% if report %}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">درآمد ناخالص فاکتورها</span>
-            <div class="fb-stat-value font-technical">{{ report.total_revenue|intcomma_fa }} تومان</div>
-        </div>
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">مجموع کل هزینه‌ها</span>
-            <div class="fb-stat-value font-technical">{{ report.total_expenses|intcomma_fa }} تومان</div>
-        </div>
-        <div class="fb-card fb-pad">
-            <span class="fb-stat-label">کل دریافتی‌های تاییدشده</span>
-            <div class="fb-stat-value font-technical">{{ report.total_received|intcomma_fa }} تومان</div>
-        </div>
-    </div>
+    {% include "finance/partials/integrity_alert.html" %}
 
-    <div class="fb-card p-4 space-y-3">
-        <h2 class="fb-section-title">جزئیات گزارش تفاضلی</h2>
+    <p class="text-xs fb-muted">پروژه‌های معلق و لغو‌شده در این گزارش نیستند؛ با تغییر وضعیت پروژه، گزارش دوره‌های گذشته (حتی ماه بسته) ممکن است جابه‌جا شود. آمارشان در صفحه‌ی <a href="{% url 'dashboard:suspended' %}" class="link link-primary">پروژه‌های معلق</a> است.</p>
+
+    {% if stats %}
+    <section class="fb-card fb-pad flex flex-col gap-3">
+        <h2 class="fb-section-title">فروش و دریافت</h2>
+        {% if previous_label %}<p class="fb-hint">دوره‌ی قبل: {{ previous_label }}</p>{% endif %}
         <div class="overflow-x-auto">
-            <table class="table table-sm w-full">
+            <table class="table table-sm">
+                <thead><tr class="text-xs fb-muted">
+                    <th class="font-medium">شاخص (تومان)</th>
+                    <th class="font-medium">این دوره</th>
+                    {% if previous %}<th class="font-medium">دوره‌ی قبل</th>{% endif %}
+                </tr></thead>
                 <tbody>
+                    {% for f in flows %}
                     <tr>
-                        <td class="font-semibold">فروش منهای خرید و هزینه‌های ثبت‌شده</td>
-                        <td class="font-technical text-left font-bold text-lg fb-stat-value">{{ report.net_difference|intcomma_fa }} تومان</td>
+                        <td><div class="font-medium">{{ f.label }}</div><div class="fb-hint">{{ f.hint }}</div></td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ f.current|intcomma_fa }}</span></td>
+                        {% if previous %}<td class="whitespace-nowrap fb-muted"><span class="font-technical">{{ f.previous|intcomma_fa }}</span></td>{% endif %}
                     </tr>
-                    <tr>
-                        <td>سهم خرید مواد اولیه انبار</td>
-                        <td class="font-technical text-left fb-muted">{{ report.purchases_sum|intcomma_fa }} تومان</td>
-                    </tr>
-                    <tr>
-                        <td>سهم هزینه‌های عملیاتی پروژه‌ها</td>
-                        <td class="font-technical text-left fb-muted">{{ report.operational_costs_sum|intcomma_fa }} تومان</td>
-                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </div>
-    </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">کل زمان</h2>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="fb-card fb-pad min-w-0">
+                <div class="fb-stat-value font-technical text-warning">{{ stats.receivable|intcomma_fa }}</div>
+                <div class="fb-stat-label">مانده‌ی بدهی مشتریان</div>
+                <div class="fb-hint mt-1">
+                    کل زمان؛ به بازه وابسته نیست.
+                    {% if stats.held_receivable %}<span class="block mt-0.5">به‌علاوه‌ی {{ stats.held_receivable|intcomma_fa }} تومان مانده‌ی پروژه‌های معلق و لغو‌شده (خارج از این عدد) — <a href="{% url 'dashboard:suspended' %}" class="link link-primary">مشاهده</a></span>{% endif %}
+                </div>
+            </div>
+            {% include "finance/partials/stat_card.html" with label="مانده‌ی فروش کالا" value=stats.goods_receivable tone="text-warning" hint="کل زمان؛ به بازه وابسته نیست." %}
+            {% include "finance/partials/stat_card.html" with label="ارزش فعلی موجودی انبار" value=stats.stock_value tone="" hint="کل زمان؛ به بازه وابسته نیست." %}
+        </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">نتیجه</h2>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stat_card.html" with label="فروش منهای هزینه‌های ثبت‌شده — پروژه‌های تسویه‌شده (بعد از تسویه)" value=stats.final_result tone="" hint="فقط پروژه‌هایی که بازبینی نهایی‌شان تایید شده. دستمزد و هر هزینه‌ی ثبت‌نشده در آن نیست." %}
+            {% include "finance/partials/stat_card.html" with label="تعداد پروژه‌ی تسویه‌شده" value=stats.final_count tone="" hint="" %}
+        </div>
+        <div class="fb-card fb-pad flex flex-col gap-2">
+            <h3 class="fb-section-title">گزارش دوره‌ای (موقت)</h3>
+            <p class="fb-hint">بر پایه‌ی خرید و هزینه‌ی ثبت‌شده در همین بازه است، نه مصرف هر پروژه؛ با عدد پروژه‌های تسویه‌شده فرق دارد. هزینه‌ی ثبت‌نشده در آن نیست.</p>
+            <div class="overflow-x-auto">
+                <table class="table table-sm">
+                    <tbody>
+                        <tr><td>درآمد ناخالص فاکتورها</td><td class="text-left"><span class="font-technical">{{ report.total_revenue|intcomma_fa }}</span> تومان</td></tr>
+                        <tr><td>کل دریافتی‌های تاییدشده</td><td class="text-left"><span class="font-technical">{{ report.total_received|intcomma_fa }}</span> تومان</td></tr>
+                        <tr><td>سهم خرید مواد اولیه انبار</td><td class="text-left"><span class="font-technical">{{ report.purchases_sum|intcomma_fa }}</span> تومان</td></tr>
+                        <tr><td>سهم هزینه‌های عملیاتی پروژه‌ها</td><td class="text-left"><span class="font-technical">{{ report.operational_costs_sum|intcomma_fa }}</span> تومان</td></tr>
+                        <tr><td>مجموع کل هزینه‌ها</td><td class="text-left"><span class="font-technical">{{ report.total_expenses|intcomma_fa }}</span> تومان</td></tr>
+                        <tr><td class="font-semibold">فروش منهای خرید و هزینه‌های ثبت‌شده</td><td class="text-left font-semibold"><span class="font-technical">{{ report.net_difference|intcomma_fa }}</span> تومان</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <details class="fb-card fb-pad">
+        <summary class="fb-section-title cursor-pointer">خرید و انبار</summary>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-3">
+            {% include "finance/partials/stat_card.html" with label="خرید کالا" value=stats.purchases tone="" hint="فقط خریدهای ثبت‌شده." %}
+            {% include "finance/partials/stat_card.html" with label="موجودی اولیه" value=stats.opening tone="" hint="خرید حساب نمی‌شود." %}
+            {% include "finance/partials/stat_card.html" with label="مصرف از انبار" value=stats.consumption tone="" hint="" %}
+            {% include "finance/partials/stat_card.html" with label="برگشت از پروژه" value=stats.returns tone="text-success" hint="" %}
+            {% include "finance/partials/stat_card.html" with label="مصرف بدون پروژه" value=stats.consumption_unlinked tone="text-warning" hint="به هیچ پروژه‌ای وصل نیست." %}
+            {% include "finance/partials/stat_card.html" with label="کسری انبار (تعدیل کاهشی)" value=stats.adjust_loss tone="text-error" hint="" %}
+            {% include "finance/partials/stat_card.html" with label="اضافه‌ی انبار (تعدیل افزایشی)" value=stats.adjust_gain tone="text-success" hint="" %}
+        </div>
+    </details>
     {% endif %}
 </div>
 {% endblock %}

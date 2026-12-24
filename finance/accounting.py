@@ -99,32 +99,51 @@ def _remaining(qs):
 
 
 # ---------- نمای کلی ----------
-def accounting_overview(period_key="all", today=None):
-    from projects.services import held_project_ids
-    start, end = period_range(period_key, today)
-    held = held_project_ids()
+def project_flows(start, end, held):
+    """فروش و دریافت پروژه‌ها در [start, end)."""
     invoices = Invoice.objects.exclude(status=Invoice.Status.CANCELLED).exclude(project_id__in=held)
+    collected = (counted_payments(Payment.objects.all())
+                 .exclude(invoice__project_id__in=held)
+                 .annotate(eff_at=Coalesce("paid_at", "approved_at", "created_at"))
+                 .filter(_range_q("eff_at", start, end)))
+    return {
+        "sales": _sum(invoices.filter(_range_q("issue_date", start, end, is_date=True)), F("total_amount")),
+        "collected": _sum(collected, F("amount")),
+    }
+
+
+def purchases_total(start, end):
+    return _sum(PurchaseLine.objects.filter(_range_q("purchase__purchased_at", start, end)), VALUE)
+
+
+def period_flows(start, end, held=None):
+    """چهار عدد جدول مقایسه (+ مانده‌ی فروش کالا که به بازه وابسته نیست)."""
+    from projects.services import held_project_ids
+    held = held_project_ids() if held is None else held
+    goods = sales_svc.period_numbers(start, end)
+    return {
+        **project_flows(start, end, held),
+        "goods_sales": goods["sales"],
+        "goods_collected": goods["collected"],
+        "goods_receivable": goods["remaining"],
+    }
+
+
+def overview_for_range(start, end):
+    """همه‌ی آمار برای بازه‌ی [start, end)؛ None یعنی بدون محدودیت."""
+    from projects.services import held_project_ids
+    held = held_project_ids()
     debts = debt_invoices(Invoice.objects.all())
-    collected_qs = (
-        counted_payments(Payment.objects.all())
-        .exclude(invoice__project_id__in=held)
-        .annotate(eff_at=Coalesce("paid_at", "approved_at", "created_at")).filter(_range_q("eff_at", start, end))
-    )
     moves = StockMovement.objects.filter(_range_q("created_at", start, end))
     ct = ContentType.objects.get_for_model(Project)
     moves_linked_held = moves.exclude(related_content_type=ct, related_object_id__in=held)
     final_rows = list(projects_financial_queryset().filter(final_done=True).filter(_range_q("final_at", start, end)))
-    goods = sales_svc.period_numbers(start, end)
     return {
-        "period": period_key, "start": start, "end": end,
-        "sales": _sum(invoices.filter(_range_q("issue_date", start, end, is_date=True)), F("total_amount")),
-        "collected": _sum(collected_qs, F("amount")),
+        "start": start, "end": end,
+        **period_flows(start, end, held),
         "receivable": _remaining(debts.exclude(project_id__in=held)),
         "held_receivable": _remaining(debts.filter(project_id__in=held)),
-        "purchases": _sum(PurchaseLine.objects.filter(_range_q("purchase__purchased_at", start, end)), VALUE),
-        "goods_sales": goods["sales"],
-        "goods_collected": goods["collected"],
-        "goods_receivable": goods["remaining"],
+        "purchases": purchases_total(start, end),
         "opening": _sum(moves.filter(movement_type=MT.OPENING), VALUE),
         "consumption": _sum(moves_linked_held.filter(movement_type=MT.OUT), VALUE),
         "consumption_unlinked": _sum(moves.filter(movement_type=MT.OUT, related_content_type__isnull=True), VALUE),
@@ -138,6 +157,31 @@ def accounting_overview(period_key="all", today=None):
     }
 
 
+def accounting_overview(period_key="all", today=None):
+    start, end = period_range(period_key, today)
+    return {"period": period_key, **overview_for_range(start, end)}
+
+
+def previous_range(period_key, start=None, end=None, today=None):
+    """دوره‌ی قبل به شکل [start, end)؛ (None, None) یعنی مقایسه ندارد."""
+    if period_key in ("this_month", "last_month"):
+        current, _ = period_range(period_key, today)
+        j = jdatetime.date.fromgregorian(date=current - timedelta(days=1))
+        return _first_day(j.year, j.month), current
+    if period_key == "this_year":
+        current, _ = period_range(period_key, today)
+        j = jdatetime.date.fromgregorian(date=current)
+        return _first_day(j.year - 1, 1), current
+    if period_key == "custom" and start and end:
+        return start - (end - start), start
+    return None, None
+
+
+def check_report_bounds(first, last):
+    if first < date(1900, 1, 1) or last > date(2999, 1, 1):
+        raise ValueError("تاریخ خارج از محدوده‌ی مجاز است.")
+
+
 def attention_items():
     """فهرست «نیازمند اقدام»؛ فقط مواردی که تعدادشان صفر نیست."""
     out = []
@@ -146,7 +190,7 @@ def attention_items():
         if count:
             out.append({"key": key, "label": label, "count": count, "url": url, "level": level})
 
-    add("suspended_proformas", "پیش‌فاکتور معلق (مهلت تایید گذشته)", work_queue.suspended_proformas_qs().count(),
+    add("suspended_proformas", "پیش‌فاکتور مهلت‌گذشته", work_queue.suspended_proformas_qs().count(),
         reverse("finance:accounting_overview") + "#suspended-proformas")
     add("payments", "پرداخت منتظر تایید", work_queue.pending_payments_qs().count(),
         reverse("finance:payments_review"))
@@ -176,27 +220,24 @@ def final_review_queue(limit=20):
 
 
 def period_rows(count=14):
-    """ماه‌های شمسی گذشته (جدیدترین اول): وضعیت قفل و تعداد پرداخت منتظر تایید همان ماه."""
+    """ماه‌های شمسی گذشته (جدیدترین اول): قفل، فروش و دریافت پروژه، خرید و پرداخت منتظر همان ماه."""
     from core.models import PeriodLock
     from core.periods import current_ym, month_label
-    from datetime import datetime, time
-    from django.utils.timezone import make_aware, get_current_timezone
+    from projects.services import held_project_ids
     y, m = current_ym()
-    locked = {(l.year, l.month) for l in PeriodLock.objects.filter(is_locked=True)}
+    locked = set(PeriodLock.objects.filter(is_locked=True).values_list("year", "month"))
+    held = held_project_ids()
     rows = []
-    tz = get_current_timezone()
-    _dt = lambda d: make_aware(datetime.combine(d, time.min), tz)
     for _ in range(count):
         m -= 1
         if m < 1:
             y, m = y - 1, 12
-        start = jdatetime.date(y, m, 1).togregorian()
-        end = (jdatetime.date(y + 1, 1, 1) if m == 12 else jdatetime.date(y, m + 1, 1)).togregorian()
-        pending = (Payment.objects.filter(status=Payment.Status.PENDING,
-                                          created_at__gte=_dt(start), created_at__lt=_dt(end))
-                   .exclude(method=Payment.Method.GATEWAY).count())
-        rows.append({"year": y, "month": m, "label": month_label(y, m),
-                     "locked": (y, m) in locked, "pending_count": pending})
+        start = _first_day(y, m)
+        end = _first_day(y + 1, 1) if m == 12 else _first_day(y, m + 1)
+        pending = work_queue.pending_payments_qs().filter(_range_q("created_at", start, end)).count()
+        rows.append({"year": y, "month": m, "label": month_label(y, m), "locked": (y, m) in locked,
+                     "pending_count": pending, "purchases": purchases_total(start, end),
+                     **project_flows(start, end, held)})
     return rows
 
 
