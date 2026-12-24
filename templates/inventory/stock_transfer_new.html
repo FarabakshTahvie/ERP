@@ -24,6 +24,7 @@
                     <option value="">انتخاب کن...</option>
                     {% for w in warehouses %}<option value="{{ w.id }}" {% if values.to_warehouse_id == w.id|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
                 </select>
+                <span id="transfer-wh-error" class="fb-error hidden" role="alert">انبار مبدا و مقصد نباید یکی باشند.</span>
             </div>
         </div>
 
@@ -67,11 +68,23 @@
     var postedItem = "{{ values.item_id }}";
     if (postedItem) picker.select(Number(postedItem));
 
+    var fromSel = document.getElementById('from-wh'), toSel = document.getElementById('to-wh');
+    var whError = document.getElementById('transfer-wh-error');
+    function sameWarehouse() {
+        var same = !!(fromSel.value && toSel.value && fromSel.value === toSel.value);
+        whError.classList.toggle('hidden', !same);
+        toSel.classList.toggle('select-error', same);
+        toSel.setAttribute('aria-invalid', same ? 'true' : 'false');
+        return same;
+    }
+    fromSel.addEventListener('change', sameWarehouse);
+    toSel.addEventListener('change', sameWarehouse);
+    sameWarehouse();
+
     document.getElementById('transfer-form').addEventListener('submit', function (e) {
-        var from = document.getElementById('from-wh').value, to = document.getElementById('to-wh').value;
-        if (from && to && from === to) {
+        if (sameWarehouse()) {
             e.preventDefault();
-            window.alert('انبار مبدا و مقصد نباید یکی باشند.');
+            toSel.focus();
             return;
         }
         if (!document.getElementById('transfer-item-id').value) {

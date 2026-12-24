@@ -4,8 +4,7 @@
 {% block content %}
 <div class="fb-page fb-page--sm">
     <div>
-        <a href="{{ stock_url }}" class="link link-hover text-sm fb-muted">بازگشت به موجودی انبار</a>
-        <h1 class="fb-page-title mt-2">{% if item %}ویرایش کالا{% else %}کالای جدید{% endif %}</h1>
+        <h1 class="fb-page-title">{% if item %}ویرایش کالا{% else %}کالای جدید{% endif %}</h1>
         {% if item and not item.is_active %}<div class="mt-2"><span class="fb-badge fb-badge-neutral">غیرفعال</span></div>{% endif %}
     </div>
 
@@ -88,7 +87,7 @@
 
         <div class="flex gap-2">
             <button type="submit" class="btn btn-primary flex-1">{% if item %}ذخیره تغییرات{% else %}ثبت کالا{% endif %}</button>
-            <a href="{{ stock_url }}" class="btn btn-ghost flex-1">انصراف</a>
+            <a href="{{ back_url }}" class="btn btn-ghost flex-1">انصراف</a>
         </div>
     </form>
 
@@ -101,7 +100,8 @@
     {% endif %}
     {% if item and can_delete %}
     <form method="post" action="{% url 'inventory:item_delete' item.id %}" data-fb-once
-          onsubmit="return confirm('این کالا برای همیشه حذف شود؟ برگشت ندارد.');"
+          data-fb-confirm="این کالا برای همیشه حذف شود؟ برگشت ندارد."
+          data-fb-confirm-title="حذف همیشگی کالا" data-fb-confirm-label="حذف همیشگی" data-fb-confirm-danger
           class="fb-card fb-pad flex items-center justify-between gap-3">
         {% csrf_token %}
         <span class="text-xs fb-muted">این کالا هیچ‌جا (خرید، انبار، پروژه، فروش) استفاده نشده؛ برخلاف غیرفعال‌کردن، این دکمه کامل پاکش می‌کند.</span>

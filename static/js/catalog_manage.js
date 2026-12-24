@@ -40,6 +40,7 @@
   });
 
   var coverErr = document.querySelector('[data-cover-error]');
+  var mediaErr = document.querySelector('[data-media-error]');
   function coverRequest(url, fd, control) {
     say(coverErr, '');
     control.disabled = true;
@@ -62,22 +63,30 @@
   var coverRemove = document.querySelector('[data-cover-remove]');
   if (coverRemove) {
     coverRemove.addEventListener('click', function () {
-      if (!window.confirm('عکس شاخص حذف شود؟')) return;
-      var fd = new FormData();
-      fd.append('remove', '1');
-      coverRequest(coverRemove.dataset.url, fd, coverRemove);
+      window.fbConfirm({ title: 'حذف عکس شاخص', body: 'عکس شاخص حذف شود؟', okLabel: 'حذف', danger: true }).then(function (yes) {
+        if (!yes) return;
+        var fd = new FormData();
+        fd.append('remove', '1');
+        coverRequest(coverRemove.dataset.url, fd, coverRemove);
+      });
     });
   }
 
   document.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-media-delete]') : null;
     if (!btn) return;
-    if (!window.confirm('این فایل حذف شود؟ اگر در متن آمده باشد، از متن هم برداشته می‌شود.')) return;
-    btn.disabled = true;
-    window.fbSend(btn.dataset.url, new FormData(), window.FB_CSRF).then(function (res) {
-      if (res.ok) { window.location.reload(); return; }
-      btn.disabled = false;
-      window.alert(res.error || 'حذف نشد.');
+    say(mediaErr, '');
+    window.fbConfirm({
+      title: 'حذف فایل', body: 'این فایل حذف شود؟ اگر در متن آمده باشد، از متن هم برداشته می‌شود.',
+      okLabel: 'حذف', danger: true
+    }).then(function (yes) {
+      if (!yes) return;
+      btn.disabled = true;
+      window.fbSend(btn.dataset.url, new FormData(), window.FB_CSRF).then(function (res) {
+        if (res.ok) { window.location.reload(); return; }
+        btn.disabled = false;
+        say(mediaErr, res.error || 'حذف نشد.');
+      });
     });
   });
 })();

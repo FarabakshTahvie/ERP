@@ -1,16 +1,35 @@
 (function () {
   // فرم‌های کوچک با fetch؛ بعد از موفقیت صفحه تازه می‌شود
-  document.addEventListener('submit', function (e) {
-    var f = e.target.closest('[data-ops-form]'); if (!f) return;
-    e.preventDefault();
-    if (f.dataset.confirm && !window.confirm(f.dataset.confirm)) return;
-    var err = f.querySelector('[data-form-error]'), b = f.querySelector('button[type=submit]');
+  function showError(f, text) {
+    var err = f.querySelector('[data-form-error]');
+    if (!err) {
+      if (!text) return;
+      err = document.createElement('p');
+      err.className = 'fb-error';
+      err.setAttribute('role', 'alert');
+      err.setAttribute('data-form-error', '');
+      f.appendChild(err);
+    }
+    err.textContent = text || '';
+    err.classList.toggle('hidden', !text);
+  }
+
+  function sendOps(f) {
+    var b = f.querySelector('button[type=submit]');
+    showError(f, '');
     if (b) b.disabled = true;
     window.fbSend(f.action, new FormData(f), window.FB_CSRF).then(function (res) {
       if (b) b.disabled = false;
       if (res.ok) { window.location.reload(); return; }
-      if (err) { err.textContent = res.error || 'ثبت نشد.'; err.classList.remove('hidden'); } else alert(res.error || 'ثبت نشد.');
+      showError(f, res.error || 'ثبت نشد.');
     });
+  }
+
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest('[data-ops-form]'); if (!f) return;
+    e.preventDefault();
+    if (!f.dataset.confirm) { sendOps(f); return; }
+    window.fbConfirm({ title: 'تأیید', body: f.dataset.confirm }).then(function (yes) { if (yes) sendOps(f); });
   });
 
   window.fbOpsPickers = function (items) {
