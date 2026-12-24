@@ -20,6 +20,7 @@ EXPECTED = {
     "tables.export": MGR_ACC,
     "locations.manage": MGR_ACC,
     "files.manage": MGR_ACC,
+    "projects.view_all": MGR_ACC,
     "inventory.manage": {"warehouse", "accountant"},
     "purchases.create": MGR | {"warehouse", "accountant"},
     "items.create": MGR | {"warehouse", "accountant"},

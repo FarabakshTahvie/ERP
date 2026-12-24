@@ -1,9 +1,11 @@
 from django.urls import path
-from . import views, views_ops, views_confirm, views_proforma, views_location
+from . import views, views_ops, views_confirm, views_proforma, views_location, list_views
 
 app_name = "projects"
 
 urlpatterns = [
+    path("staff/projects/", list_views.project_list, name="list"),
+    path("staff/projects/table/", list_views.project_list_table, name="list_table"),
     path("staff/stages/<int:stage_id>/usage/", views_ops.usage_set, name="usage_set"),
     path("staff/stages/<int:stage_id>/shipping-slip/pdf/", views_ops.shipping_slip_pdf, name="shipping_slip_pdf"),
     path("staff/stages/<int:stage_id>/install-service/", views_ops.install_service_set, name="install_service_set"),

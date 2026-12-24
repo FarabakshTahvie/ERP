@@ -25,10 +25,11 @@ _DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890
 
 PAGE_LABELS = {
     "home": "صفحه اصلی",
-    "dashboard:overview": "داشبورد مدیر",
+    "dashboard:overview": "امروز",
     "dashboard:stages": "مراحل فعال و ارجاع",
     "dashboard:suspended": "پروژه‌های معلق",
     "dashboard:held_detail": "پرونده‌ی پروژه‌ی معلق",
+    "projects:list": "همه‌ی پروژه‌ها",
     "projects:staff_project_overview": "نمای پروژه",
     "projects:my_task_detail": "جزئیات کار",
     "projects:proforma_editor": "ویرایشگر پیش‌فاکتور",
@@ -37,7 +38,7 @@ PAGE_LABELS = {
     "projects:project_edit": "ویرایش پروژه",
     "finance:payments_review": "پرداخت‌ها",
     "finance:payment_detail": "بررسی پرداخت",
-    "finance:accounting_overview": "مرکز حسابداری",
+    "finance:accounting_overview": "میز مالی",
     "finance:accounting_project": "پرونده‌ی مالی",
     "finance:accounting_purchase": "جزئیات خرید",
     "finance:accounting_purchase_edit": "ویرایش خرید",

@@ -62,16 +62,10 @@ def _to_project_file(request, project_id):
 @login_required
 @user_passes_test(_can)
 def overview(request):
-    period = request.GET.get("period", "all")
-    if period not in dict(accounting.PERIODS):
-        period = "all"
     return render(request, "finance/accounting_overview.html", {
-        "nav_active": "overview", "periods": accounting.PERIODS, "period": period,
-        "stats": accounting.accounting_overview(period),
-        "attention": accounting.attention_items(),
-        "review_queue": accounting.final_review_queue(),
-        "proforma_queue": accounting.proforma_queue(),
-        "suspended_queue": accounting.suspended_proforma_queue(),
+        "nav_active": "overview",
+        "desk": accounting.desk_context(),
+        "integrity": accounting.stock_integrity(),
         "price_review_count": catalog_showcase.review_count(),
     })
 

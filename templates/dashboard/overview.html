@@ -1,19 +1,27 @@
 {% extends "base.html" %}
 {% load custom_tags %}
-{% block title %}داشبورد مدیر | فرابخش{% endblock %}
+{% block title %}امروز | فرابخش{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
-        <h1 class="fb-page-title">سلام، {{ request.user.get_full_name|default:request.user.username }}</h1>
+        <h1 class="fb-page-title">امروز، {{ today_label }}</h1>
         <p class="fb-page-sub">وضعیت کل شرکت در یک نگاه</p>
     </div>
+
+    {% include "finance/partials/integrity_alert.html" %}
 
     <section class="flex flex-col gap-3">
         <h2 class="fb-section-title">پروژه‌ها</h2>
         <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
-            {% include "finance/partials/stat_card.html" with label="در حال اجرا" value=counts.in_progress tone="text-primary" hint="" %}
-            {% include "finance/partials/stat_card.html" with label="دارای مرحله‌ی معلق" value=counts.suspended tone="text-error" hint="" %}
-            {% include "finance/partials/stat_card.html" with label="تکمیل‌شده" value=counts.completed tone="" hint="" %}
+            <a href="{% url 'projects:list' %}?pj_f_status=in_progress" class="block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="در حال اجرا" value=counts.in_progress tone="text-primary" hint="" %}
+            </a>
+            <a href="{% url 'dashboard:suspended' %}" class="block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="دارای مرحله‌ی معلق" value=counts.suspended tone="text-error" hint="" %}
+            </a>
+            <a href="{% url 'projects:list' %}?pj_f_status=completed" class="block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="تکمیل‌شده" value=counts.completed tone="" hint="" %}
+            </a>
         </div>
     </section>
 
@@ -37,74 +45,44 @@
         <p class="text-xs fb-muted">پروژه‌های معلق و لغو‌شده در این اعداد نیستند؛ آمارشان در صفحه‌ی <a href="{% url 'dashboard:suspended' %}" class="link link-primary">پروژه‌های معلق</a> است.</p>
     </section>
 
-    <section class="flex flex-col gap-3">
-        <h2 class="fb-section-title">قفل ماه‌ها</h2>
-        <div class="fb-card fb-pad flex flex-col gap-2">
-            {% for p in months %}
-            <div class="fb-inset flex items-center justify-between gap-3 flex-wrap">
-                <div class="min-w-0">
-                    <span class="text-sm font-semibold">{{ p.label }}</span>
-                    {% if p.pending_count %}<span class="text-xs text-warning block mt-0.5">{{ p.pending_count|fa_digits }} پرداخت منتظر تایید در این ماه</span>{% endif %}
-                </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                    {% if p.locked %}
-                    <span class="fb-badge fb-badge-info">بسته</span>
-                    {% if caps.periods_unlock %}
-                    <form method="post" action="{% url 'finance:accounting_period_toggle' %}" data-fb-once class="flex items-center gap-2 flex-wrap">
-                        {% csrf_token %}
-                        <input type="hidden" name="year" value="{{ p.year }}">
-                        <input type="hidden" name="month" value="{{ p.month }}">
-                        <input type="hidden" name="action" value="unlock">
-                        <input type="hidden" name="next" value="{% url 'dashboard:overview' %}">
-                        <input type="text" name="reason" required placeholder="دلیل بازکردن (اجباری)" class="input input-xs w-44">
-                        <button type="submit" class="btn btn-soft btn-xs">بازکردن</button>
-                    </form>
-                    {% endif %}
-                    {% else %}
-                    <span class="fb-badge fb-badge-neutral">باز</span>
-                    <form method="post" action="{% url 'finance:accounting_period_toggle' %}" data-fb-once>
-                        {% csrf_token %}
-                        <input type="hidden" name="year" value="{{ p.year }}">
-                        <input type="hidden" name="month" value="{{ p.month }}">
-                        <input type="hidden" name="action" value="lock">
-                        <input type="hidden" name="next" value="{% url 'dashboard:overview' %}">
-                        <button type="submit" class="btn btn-soft btn-error btn-xs">بستن</button>
-                    </form>
-                    {% endif %}
-                </div>
-            </div>
-            {% endfor %}
-            <a href="{% url 'finance:accounting_periods' %}" class="link link-hover text-xs fb-muted self-start">همه‌ی ماه‌ها</a>
+    <section class="fb-queue flex flex-col gap-3">
+        <h2 class="fb-section-title">منتظر اقدام</h2>
+        {% if attention %}
+        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="گروه کارها">
+            <label class="fb-choice"><input type="radio" name="today-filter" value="all" class="sr-only" checked> همه</label>
+            <label class="fb-choice"><input type="radio" name="today-filter" value="project" class="sr-only"> پروژه</label>
+            <label class="fb-choice"><input type="radio" name="today-filter" value="finance" class="sr-only"> مالی</label>
+            <label class="fb-choice"><input type="radio" name="today-filter" value="stock" class="sr-only"> انبار و سیستم</label>
         </div>
-    </section>
-
-    <section class="flex flex-col gap-3">
-        <h2 class="fb-section-title">نیازمند اقدام</h2>
+        {% endif %}
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {% for a in attention %}
-            <div class="fb-card fb-pad flex flex-col gap-2 min-w-0">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold">{{ a.label }}</span>
-                    <span class="fb-badge fb-badge-{{ a.level }}">{{ a.count|fa_digits }}</span>
+            <div data-group="{{ a.group }}" class="min-w-0">
+                <div class="fb-card fb-pad flex flex-col gap-2 min-w-0 h-full">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-sm font-semibold">{{ a.label }}</span>
+                        <span class="fb-badge fb-badge-{{ a.level }}">{{ a.count|fa_digits }}</span>
+                    </div>
+                    {% if a.oldest_days %}<p class="text-xs fb-muted">قدیمی‌ترین: {{ a.oldest_days|fa_digits }} روز</p>{% endif %}
+                    {% if a.hint %}<p class="fb-hint">{{ a.hint }}</p>{% endif %}
+                    {% for r in a.rows %}
+                    <a href="{{ r.url }}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300 min-w-0">
+                        <span class="font-semibold min-w-0 break-words">{{ r.title }}</span>
+                        <span class="fb-muted shrink-0">{% if r.amount %}<span class="font-technical">{{ r.amount|intcomma_fa }}</span> · {% endif %}{{ r.sub }}</span>
+                    </a>
+                    {% endfor %}
+                    {% if a.url %}<a href="{{ a.url }}" class="btn btn-soft btn-sm self-start">مشاهده</a>{% endif %}
                 </div>
-                {% if a.hint %}<p class="fb-hint">{{ a.hint }}</p>{% endif %}
-                {% for r in a.rows %}
-                <a href="{{ r.url }}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300 min-w-0">
-                    <span class="font-semibold min-w-0 break-words">{{ r.title }}</span>
-                    <span class="fb-muted shrink-0">{% if r.amount %}<span class="font-technical">{{ r.amount|intcomma_fa }}</span> · {% endif %}{{ r.sub }}</span>
-                </a>
-                {% endfor %}
-                {% if a.url %}<a href="{{ a.url }}" class="btn btn-soft btn-sm self-start">مشاهده</a>{% endif %}
             </div>
             {% empty %}
             <div class="fb-card lg:col-span-2"><div class="fb-empty">موردی منتظر اقدام نیست.</div></div>
             {% endfor %}
+            {% if attention %}
+            {% for g in empty_groups %}
+            <div data-group-empty="{{ g }}" class="fb-card lg:col-span-2"><div class="fb-empty">در این گروه موردی نیست.</div></div>
+            {% endfor %}
+            {% endif %}
         </div>
-    </section>
-
-    <section class="flex flex-col gap-3">
-        <h2 class="fb-section-title">پروژه‌های در حال اجرا</h2>
-        {% include "utils/partials/generic_table.html" %}
     </section>
 </div>
 {% endblock %}

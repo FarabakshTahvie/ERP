@@ -27,6 +27,5 @@ class DashboardAccessTests(TestCase):
         for user in (self.accountant, self.tech, self.client_user):
             c.force_login(user)
             self.assertEqual(c.get(reverse("dashboard:overview")).status_code, 404, user.username)
-            self.assertEqual(c.get(reverse("dashboard:projects_table")).status_code, 404, user.username)
         c.logout()
         self.assertEqual(c.get(reverse("dashboard:overview")).status_code, 302)

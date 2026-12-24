@@ -14,7 +14,7 @@ from utils.test_helpers import make_accountant
 
 COMMON = {"home", "messenger:inbox", "catalog:service_list", "catalog:item_list"}
 OFFICE = COMMON | {
-    "finance:accounting_overview", "finance:accounting_projects", "dashboard:suspended",
+    "finance:accounting_overview", "projects:list", "dashboard:suspended",
     "finance:payments_review", "people:customers", "finance:accounting_sales",
     "finance:accounting_reports", "finance:accounting_periods", "finance:accounting_inventory",
     "finance:accounting_purchases", "tasks:list", "people:staff", "notifications:broadcast_form",
@@ -134,7 +134,7 @@ class MenuTests(ShellBase):
         cases = {
             "dashboard:overview": "home",
             "dashboard:assign_stage": "dashboard:stages",
-            "projects:final_review": "finance:accounting_projects",
+            "projects:final_review": "projects:list",
             "finance:payment_decide": "finance:payments_review",
             "finance:accounting_supplier": "finance:accounting_purchases",
             "finance:accounting_purchase_edit": "finance:accounting_purchases",

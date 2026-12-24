@@ -26,7 +26,7 @@ OWN = {   # پارامترهای هر چیپ
     "num": {"t3_fmin_num", "t3_fmax_num"}, "date": {"t3_ffrom_date", "t3_fto_date"},
 }
 TABLES = (   # (نام URL، پیشوند، کاربر)
-    ("dashboard:projects_table", "dm_", "manager"),
+    ("projects:list_table", "pj_", "manager"),
     ("dashboard:stages_table", "ds_", "manager"),
     ("dashboard:suspended_table", "hs_", "accountant"),
     ("dashboard:cancelled_table", "hc_", "accountant"),
