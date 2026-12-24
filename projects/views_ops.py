@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from inventory.services import record_manual_stock_change, stockable_items
+from utils.navigation import keep_next, set_crumb
 from . import ops, shipping_slip, usage
 from .models import Project, ProjectStage, StageKind, StageUsage
 from .stage_ops import complete_stage, report_delivery
@@ -78,6 +79,7 @@ def _final_review_context(request, project, stage, *, posted=None):
     تا بعد از خطا ورودی‌ها پاک نشوند (پیشنهاد سیستم = همان `data-suggested`)."""
     from finance import accounting
     from inventory.services import stockable_items
+    set_crumb(request, "projects:staff_project_overview", project.name)
     fin = accounting.projects_financial_queryset().get(pk=project.pk)
     recon = accounting.project_reconciliation(project)
     for r in recon:
@@ -158,7 +160,7 @@ def final_review_consume(request, project_id):
         accounting.log_event(kind="stock_fix", project=project, actor=request.user,
                              text=f"مصرف کالای دیگر: {item.name} × {qty} — {notes}")
         messages.success(request, "مصرف ثبت شد؛ کالا به جدول تسویه اضافه شد.")
-    return redirect("projects:final_review", project.id)
+    return redirect(keep_next(request, reverse("projects:final_review", args=[project.id])))
 
 
 @login_required
@@ -175,7 +177,7 @@ def move_stage(request, project_id):
         messages.error(request, str(e))
     else:
         messages.success(request, f"مرحله‌ی «{target.title}» باز شد.")
-    return redirect("projects:staff_project_overview", project.id)
+    return redirect(keep_next(request, reverse("projects:staff_project_overview", args=[project.id])))
 
 
 @login_required

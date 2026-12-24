@@ -16,12 +16,18 @@ from inventory import sales as sales_svc
 from inventory.models import Sale, SalePayment, Warehouse
 from inventory.services import stock_by_warehouse, stockable_items
 from utils.generic_table import render_table
+from utils.jalali import to_fa_digits
 from utils.jalali_forms import JalaliDateField
+from utils.navigation import keep_next, redirect_next, set_crumb
 
 from .views_accounting import _sales_ctx
 
 DETAIL = "finance:accounting_sale"
 FORM = "finance/accounting_sale_form.html"
+
+
+def _to_sale(request, sale_id):
+    return redirect(keep_next(request, reverse(DETAIL, args=[sale_id])))
 
 
 def _lines_json(post):
@@ -98,6 +104,7 @@ def sale_new(request):
 @cap_required("accounting.access")
 def sale_detail(request, sale_id):
     sale = get_object_or_404(sales_svc.sales_queryset(), pk=sale_id)
+    set_crumb(request, "finance:accounting_sale", to_fa_digits(sale.number or "—"))
     payments = list(sale.payments.select_related("created_by"))
     lines = list(sale.lines.select_related("item", "warehouse").order_by("pk"))
     stock = stock_by_warehouse({l.item_id for l in lines})
@@ -122,6 +129,7 @@ def sale_detail(request, sale_id):
 @cap_required("sales.create")
 def sale_edit(request, sale_id):
     sale = get_object_or_404(sales_svc.sales_queryset(), pk=sale_id)
+    set_crumb(request, "finance:accounting_sale", to_fa_digits(sale.number or "—"))
     if sale.status == Sale.Status.CANCELLED:
         messages.error(request, "فروش لغوشده قابل ویرایش نیست.")
         return redirect(DETAIL, sale.id)
@@ -136,7 +144,7 @@ def sale_edit(request, sale_id):
             messages.error(request, str(e))
             return render(request, FORM, _form_context(sale, request.POST))
         messages.success(request, "تغییرات ذخیره شد.")
-        return redirect(DETAIL, sale.id)
+        return redirect_next(request, reverse(DETAIL, args=[sale.id]))
     return render(request, FORM, _form_context(sale, None))
 
 
@@ -150,7 +158,7 @@ def sale_deliver(request, sale_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "تحویل ثبت شد و اقلام از انبار کم شد.")
-    return redirect(DETAIL, sale.id)
+    return _to_sale(request, sale.id)
 
 
 @cap_required("sales.create")
@@ -163,7 +171,7 @@ def sale_cancel(request, sale_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "فروش لغو شد.")
-    return redirect(DETAIL, sale.id)
+    return _to_sale(request, sale.id)
 
 
 @cap_required("accounting.access")
@@ -194,7 +202,7 @@ def payment_add(request, sale_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "پرداخت ثبت شد.")
-    return redirect(DETAIL, sale.id)
+    return _to_sale(request, sale.id)
 
 
 @cap_required("accounting.access")
@@ -210,7 +218,7 @@ def payment_edit(request, payment_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "پرداخت ویرایش شد.")
-    return redirect(DETAIL, payment.sale_id)
+    return _to_sale(request, payment.sale_id)
 
 
 @cap_required("accounting.access")
@@ -223,7 +231,7 @@ def payment_delete(request, payment_id):
         messages.error(request, str(e))
     else:
         messages.success(request, "پرداخت حذف شد.")
-    return redirect(DETAIL, payment.sale_id)
+    return _to_sale(request, payment.sale_id)
 
 
 def _customer_base(sale_id):
@@ -241,6 +249,7 @@ def _customer_ctx(request, base):
 @cap_required("accounting.access")
 def sale_customer(request, sale_id):
     base = _customer_base(sale_id)
+    set_crumb(request, "finance:accounting_sale_customer", base.customer_name or to_fa_digits(base.customer_phone))
     ctx = _customer_ctx(request, base)
     ctx.update(nav_active="sales", base=base,
                stats=sales_svc.sales_stats(sales_svc.customer_sales_qs(base)))

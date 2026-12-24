@@ -12,6 +12,7 @@ from accounts.models import User
 from core.capabilities import can, cap_required
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
+from utils.navigation import set_crumb
 from utils.tabs import build_tabs_context
 
 from . import services
@@ -133,6 +134,7 @@ def done_table(request):
 @cap_required("tasks.manage")
 def task_detail(request, task_id):
     task = _creator_task_or_404(request, task_id, deep=True)
+    set_crumb(request, "tasks:detail", task.title)
     subtasks = list(task.subtasks.all())
     sub_ids = {s.pk for s in subtasks}
     rows = []
@@ -150,6 +152,7 @@ def task_detail(request, task_id):
 @cap_required("tasks.manage")
 def task_edit(request, task_id):
     task = _creator_task_or_404(request, task_id, deep=True)
+    set_crumb(request, "tasks:detail", task.title)
     return render(request, "tasks/task_edit.html", _form_context(task))
 
 

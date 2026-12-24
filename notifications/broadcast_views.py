@@ -16,6 +16,7 @@ from accounts.models import User
 from utils.jalali import to_fa_digits, jalali_str
 from utils.generic_table import build_table_context, render_table
 from utils.models import PushDevice
+from utils.navigation import keep_next
 from finance.accounting import period_range
 from .models import Broadcast, Notification
 from .broadcast import (
@@ -350,4 +351,4 @@ def broadcast_retry(request, broadcast_id):
     broadcast = get_object_or_404(Broadcast, pk=broadcast_id)
     count = retry_failed(broadcast)
     messages.success(request, f"{to_fa_digits(count)} پیام ناموفق مجدداً در صف ارسال قرار گرفتند.")
-    return redirect("notifications:broadcast_detail", broadcast_id=broadcast.id)
+    return redirect(keep_next(request, reverse("notifications:broadcast_detail", args=[broadcast.id])))

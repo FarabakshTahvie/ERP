@@ -5,7 +5,6 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
@@ -20,6 +19,7 @@ from projects.services import (
 )
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
+from utils.navigation import safe_internal_path, set_crumb
 from utils.utils import separate_digits
 from utils.tabs import build_tabs_context
 
@@ -188,10 +188,8 @@ def assign_stage_page(request, stage_id):
 
 
 def _return(request, default):
-    next_url = request.POST.get("next") or request.GET.get("next")
-    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
-        return redirect(next_url)
-    return redirect(default)
+    next_url = safe_internal_path(request, request.POST.get("next") or request.GET.get("next"))
+    return redirect(next_url or default)
 
 
 @cap_required("stages.assign")
@@ -323,6 +321,7 @@ def cancelled_table(request):
 @cap_required("suspended.view")
 def held_detail(request, project_id):
     project = get_object_or_404(Project.objects.prefetch_related("stages__events__actor", "stages__approvals"), pk=project_id)
+    set_crumb(request, "dashboard:held_detail", project.name)
     is_cancelled = project.status == Project.Status.CANCELLED
     has_suspended = project.status == Project.Status.IN_PROGRESS and project.stages.filter(status=ProjectStage.Status.SUSPENDED).exists()
     if not is_cancelled and not has_suspended:

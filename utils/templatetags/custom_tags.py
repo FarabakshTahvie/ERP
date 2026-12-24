@@ -169,3 +169,26 @@ def person_name(user, fallback="—"):
     if not user:
         return fallback
     return user.get_full_name() or user.username
+
+
+@register.simple_tag(takes_context=True)
+def chain_url(context, name, *args):
+    """لینک به صفحه‌ی فرزند: اگر همین صفحه next دارد، کل آدرس فعلی next می‌شود تا زنجیره نشکند."""
+    from urllib.parse import quote
+    from django.urls import reverse
+    from utils.navigation import back_from_next
+    url = reverse(name, args=args)
+    request = context.get("request")
+    if request is None or not back_from_next(request):
+        return url
+    return f"{url}?next={quote(request.get_full_path(), safe='')}"
+
+
+@register.simple_tag(takes_context=True)
+def next_field(context):
+    """فیلد پنهان next برای فرمی که action جدا دارد."""
+    from django.utils.html import format_html
+    from utils.navigation import back_from_next
+    request = context.get("request")
+    value = back_from_next(request) if request else None
+    return format_html('<input type="hidden" name="next" value="{}">', value) if value else ""

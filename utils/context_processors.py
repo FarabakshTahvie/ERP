@@ -36,9 +36,13 @@ def site_info(request):
     }
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
-        from utils.navigation import resolve_back
-        ctx["back_url"] = resolve_back(request)
-        caps = {name.replace(".", "_"): ok for name, ok in capabilities_for(user).items()}
+        from utils.navigation import back_from_next, is_staff_shell, resolve_back, resolve_breadcrumbs
+        granted = capabilities_for(user)
+        ctx["back_url"] = resolve_back(request, granted)
+        ctx["back_from_next"] = back_from_next(request)
+        ctx["staff_nav"] = is_staff_shell(request, granted)
+        ctx["breadcrumbs"] = SimpleLazyObject(lambda: resolve_breadcrumbs(request, granted))
+        caps = {name.replace(".", "_"): ok for name, ok in granted.items()}
         ctx["caps"] = caps                       # در تمپلیت: {% if caps.people_edit %}
         ctx["can_access_accounting"] = caps["accounting_access"]
         if caps["accounting_access"]:
