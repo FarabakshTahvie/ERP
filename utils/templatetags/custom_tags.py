@@ -192,3 +192,20 @@ def next_field(context):
     request = context.get("request")
     value = back_from_next(request) if request else None
     return format_html('<input type="hidden" name="next" value="{}">', value) if value else ""
+
+
+@register.simple_tag(takes_context=True)
+def keep_next_url(context, name, *args):
+    """آدرس صفحه با همان next اولیه‌ی درخواست (نه آدرس صفحه‌ی فعلی)؛ برای تب‌های پروژه و فرم‌هایشان."""
+    from django.urls import reverse
+    from utils.navigation import keep_next
+    url = reverse(name, args=args)
+    request = context.get("request")
+    return keep_next(request, url) if request else url
+
+
+@register.simple_tag
+def project_has_review(project):
+    """آیا پروژه مرحله‌ی بازبینی نهایی دارد."""
+    from projects.models import StageKind
+    return project.stages.filter(kind=StageKind.FINAL_REVIEW).exists()

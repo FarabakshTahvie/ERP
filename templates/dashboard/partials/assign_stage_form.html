@@ -1,0 +1,58 @@
+{% load custom_tags %}
+<div class="flex flex-col gap-3">
+    {% if in_dialog %}
+    <div class="fb-inset flex flex-col gap-1 text-xs">
+        <span class="font-semibold">{{ stage.title }}</span>
+        <span>مسئول فعلی: {% if stage.assigned_to %}{{ stage.assigned_to|person_name:"—" }}{% elif stage.candidate_users.all %}در استخر{% else %}ندارد{% endif %}</span>
+        {% if specialty %}<span>تخصص مرحله: {{ specialty.name }}</span>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if not can_assign %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">فقط مرحله‌ی «در حال انجام» از پروژه‌ی در حال اجرا قابل ارجاع است.</span>
+    </div>
+    {% else %}
+    {% if accountant_only %}
+    <div role="alert" class="alert alert-soft alert-info">
+        {% icon "info" "w-4 h-4 shrink-0" %}
+        <span class="text-xs">این مرحله‌ی مالی فقط به حسابدار ارجاع داده می‌شود.</span>
+    </div>
+    {% endif %}
+    <form method="post" data-fb-once class="flex flex-col gap-4{% if not in_dialog %} fb-card fb-pad{% endif %}"
+          {% if in_dialog %}action="{% url 'dashboard:assign_stage' stage.id %}" data-fb-dialog-form{% endif %}>
+        {% csrf_token %}
+        {% if in_dialog and next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        <div class="fb-field">
+            <label class="fb-label" for="assign-target">ارجاع به</label>
+            <select id="assign-target" name="target_user" required class="select w-full">
+                <option value="">انتخاب کنید...</option>
+                {% if same %}<optgroup label="هم‌تخصص این مرحله">
+                    {% for u in same %}<option value="{{ u.id }}" {% if values.target_user == u.id|stringformat:"s" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+                </optgroup>{% endif %}
+                {% if others %}<optgroup label="{% if specialty and not accountant_only %}خارج از تخصص (در سابقه ثبت می‌شود){% else %}تکنسین‌ها{% endif %}">
+                    {% for u in others %}<option value="{{ u.id }}" {% if values.target_user == u.id|stringformat:"s" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+                </optgroup>{% endif %}
+            </select>
+        </div>
+        <div class="fb-field">
+            <label class="fb-label" for="assign-comment">دلیل ارجاع (اجباری)</label>
+            <textarea id="assign-comment" name="comment" required rows="3" class="textarea w-full">{{ values.comment }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-primary w-full">ارجاع</button>
+    </form>
+    {% endif %}
+
+    {% if events %}
+    <section class="flex flex-col gap-2 text-xs{% if not in_dialog %} fb-card fb-pad{% endif %}">
+        <h2 class="fb-section-title">آخرین رویدادهای این مرحله</h2>
+        {% for ev in events %}
+        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
+            <span>{{ ev.comment|default:"بدون توضیح" }}</span>
+            <span class="fb-muted">{{ ev.actor|person_name:"سیستم" }} · <span class="font-technical">{{ ev.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+</div>

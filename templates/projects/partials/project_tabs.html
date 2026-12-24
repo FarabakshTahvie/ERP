@@ -1,0 +1,22 @@
+{% load custom_tags %}
+{% project_has_review project as review_exists %}
+{% if caps.pricing_edit or caps.accounting_access or caps.final_review_view and review_exists %}
+<nav aria-label="بخش‌های پروژه" class="min-w-0">
+    <div class="tabs tabs-border">
+        {% keep_next_url 'projects:staff_project_overview' project.id as tab_url %}
+        <a href="{{ tab_url }}" data-fb-project-tab="stages" class="tab{% if active == 'stages' %} tab-active{% endif %}"{% if active == 'stages' %} aria-current="page"{% endif %}>مراحل</a>
+        {% if caps.pricing_edit %}
+        {% keep_next_url 'projects:proforma_editor' project.id as tab_url %}
+        <a href="{{ tab_url }}" data-fb-project-tab="invoice" class="tab{% if active == 'invoice' %} tab-active{% endif %}"{% if active == 'invoice' %} aria-current="page"{% endif %}>فاکتور و پرداخت</a>
+        {% endif %}
+        {% if caps.accounting_access %}
+        {% keep_next_url 'finance:accounting_project' project.id as tab_url %}
+        <a href="{{ tab_url }}" data-fb-project-tab="file" class="tab{% if active == 'file' %} tab-active{% endif %}"{% if active == 'file' %} aria-current="page"{% endif %}>پرونده‌ی مالی</a>
+        {% endif %}
+        {% if caps.final_review_view and review_exists %}
+        {% keep_next_url 'projects:final_review' project.id as tab_url %}
+        <a href="{{ tab_url }}" data-fb-project-tab="review" class="tab{% if active == 'review' %} tab-active{% endif %}"{% if active == 'review' %} aria-current="page"{% endif %}>بازبینی نهایی</a>
+        {% endif %}
+    </div>
+</nav>
+{% endif %}

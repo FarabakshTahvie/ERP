@@ -6,19 +6,15 @@
     <div>
         <h1 class="fb-page-title">{% if invoice and invoice.document_type == 'final' %}فاکتور{% else %}پیش‌فاکتور{% endif %}</h1>
         <p class="fb-page-sub">{{ project.name }} — <span class="font-technical">{{ project.code|fa_digits }}</span>{% if invoice %} — <span class="font-technical">{{ invoice.number|fa_digits }}</span>{% endif %}</p>
-        <div class="flex flex-wrap gap-2 mt-3">
-            {% if caps.accounting_access %}
-            <a href="{% nav_url 'finance:accounting_project' project.id %}" class="btn btn-soft btn-sm">{% icon "bar-chart-3" "w-4 h-4" %} پرونده‌ی مالی</a>
-            {% endif %}
-            {% if invoice %}
-            <a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="btn btn-soft btn-sm">{% icon "eye" "w-4 h-4" %} صفحه‌ی مشتری</a>
-            {% endif %}
-        </div>
     </div>
-    {% if preview %}{% include "projects/partials/proforma_preview.html" %}{% endif %}
 
-    {% include "projects/partials/proforma_body.html" %}
-    {% include "projects/partials/proforma_finance.html" %}
+    {% include "projects/partials/project_tabs.html" with active="invoice" %}
+
+    {% if preview %}
+        {% include "projects/partials/proforma_preview.html" %}
+    {% else %}
+        {% include "projects/partials/proforma_body.html" %}
+    {% endif %}
 </div>
 
 <dialog id="pf-confirm" class="modal">
@@ -36,7 +32,7 @@
             <button type="button" class="btn btn-primary btn-sm" data-pf-ok>تایید و ذخیره</button>
         </div>
     </div>
-    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
 </dialog>
 {% endblock %}
 
@@ -45,26 +41,5 @@
 <script src="{% static_v 'js/item_picker.js' %}"></script>
 <script src="{% static_v 'js/line_editor.js' %}"></script>
 <script src="{% static_v 'js/proforma_page.js' %}"></script>
-<script>
-(function () {
-    var form = document.getElementById('acc-payment-form');
-    if (!form) return;
-    var method = form.querySelector('#acc-method');
-    function el(id) { return form.querySelector('#' + id); }
-    function sync() {
-        var m = method.value, cheque = m === 'cheque', cash = m === 'cash';
-        el('acc-ref-wrap').classList.toggle('hidden', cash);
-        el('acc-file-wrap').classList.toggle('hidden', cash);
-        el('acc-cheque-box').classList.toggle('hidden', !cheque);
-        el('acc-file').required = m === 'receipt' || cheque;
-        el('acc-note').required = cash;
-        el('acc-cheque-number').required = cheque;
-        el('acc-cheque-due').required = cheque;
-        el('acc-file-label').textContent = cheque ? 'تصویر چک (اجباری)' : (m === 'receipt' ? 'تصویر رسید (اجباری)' : 'تصویر رسید');
-        el('acc-note-label').textContent = cash ? 'توضیح (اجباری) — مثلاً چه کسی پول را داد' : 'توضیح';
-    }
-    method.addEventListener('change', sync);
-    sync();
-})();
-</script>
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
 {% endblock %}

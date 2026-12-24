@@ -1,179 +1,241 @@
 {% load custom_tags %}
-{% if finance %}
-{% if finance.cancelled and finance.project_cancelled %}
-<div role="alert" class="alert alert-soft alert-warning">
-    {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
-    <span class="text-xs">پروژه هم لغو شده است. فاکتور فقط همراه پروژه برمی‌گردد؛ از «پروژه‌های معلق ← لغوشده» گزینه‌ی «بازگرداندن پروژه از لغو» را بزنید.</span>
-</div>
+{% keep_next_url 'projects:proforma_editor' project.id as editor_url %}
+
+{% if can_issue or can_issue_early %}
+<dialog id="invoice-issue" class="modal">
+    <div class="modal-box max-w-md flex flex-col gap-3">
+        <h3 class="font-bold text-base">{% if can_issue_early %}صدور زودهنگام پیش‌فاکتور{% else %}صدور پیش‌فاکتور{% endif %}</h3>
+        {% if can_issue_early %}
+        <div role="alert" class="alert alert-soft alert-info">
+            {% icon "info" "w-4 h-4 shrink-0" %}
+            <span class="text-xs">مرحله‌ی بازدید هنوز تمام نشده. با صدور، مشتری همین حالا پیش‌فاکتور را در پرتال می‌بیند و می‌تواند تایید و پرداخت کند. مرحله‌ی صدور پیش‌فاکتور وقتی نوبتش برسد خودکار تمام می‌شود.</span>
+        </div>
+        {% endif %}
+        <form method="post" action="{{ editor_url }}" data-fb-once class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="preview">
+            <div class="fb-field">
+                <label class="fb-label" for="pf-deadline">مهلت تایید مشتری (روز)</label>
+                <input type="text" id="pf-deadline" name="deadline_days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                <span class="fb-hint">مشتری تا ساعت ۲۴ روز آخر مهلت دارد؛ مثلاً امروز با مهلت ۱ روز یعنی تا ساعت ۲۴ فردا.</span>
+            </div>
+            <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" name="send_sms" class="checkbox checkbox-sm" {% if can_issue %}checked{% endif %}>
+                <span class="text-sm">پیامک پیش‌فاکتور همراه با نام کاربری و رمز عبور برای طرف‌حساب ارسال شود</span>
+            </label>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">پیش‌نمایش پیش‌فاکتور مشتری</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
+
+{% if can_extend %}
+<dialog id="invoice-extend" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base">تمدید مهلت پیش‌فاکتور</h3>
+        <form method="post" action="{{ editor_url }}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="extend">
+            <div class="fb-field">
+                <label class="fb-label" for="pf-extend-days">چند روز از امروز</label>
+                <input type="text" id="pf-extend-days" name="days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="pf-extend-reason">دلیل (اجباری)</label>
+                <input type="text" id="pf-extend-reason" name="reason" required maxlength="300" class="input w-full">
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت تمدید</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
+
+{% if finance.held.can_resume %}
+<dialog id="invoice-held" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base">برگشت به چرخه و ارسال برای مشتری</h3>
+        <form method="post" action="{{ editor_url }}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="resume_held">
+            <div class="fb-field">
+                <label class="fb-label" for="resume-reason">دلیل برگشت به چرخه (اجباری)</label>
+                <input type="text" id="resume-reason" name="reason" required maxlength="300" class="input w-full">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="resume-days">مهلت تایید (روز)</label>
+                <input type="text" id="resume-days" name="days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">برگشت به چرخه</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
 {% endif %}
 
 {% if finance.can_restore %}
-<section class="fb-card fb-pad flex flex-col gap-3" id="invoice-restore">
-    <h2 class="fb-section-title">برگرداندن فاکتور لغوشده</h2>
-    <p class="fb-hint">پرداخت‌های منتظر که هنگام لغو رد شدند برنمی‌گردند؛ مشتری باید دوباره ثبت کند. اگر ماهِ صدور فاکتور بسته باشد، اول باید ماه باز شود.</p>
-    <form method="post" data-fb-once class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="restore_invoice">
-        <div class="fb-field sm:col-span-2">
-            <label class="fb-label" for="restore-reason">دلیل (اجباری)</label>
-            <input type="text" id="restore-reason" name="reason" required maxlength="300" class="input input-sm w-full">
-        </div>
-        <div class="fb-field">
-            <label class="fb-label" for="restore-days">مهلت تایید (روز)</label>
-            <input type="text" id="restore-days" name="days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input input-sm w-full font-technical">
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">برگرداندن فاکتور</button>
-    </form>
-</section>
-{% endif %}
-
-{% if finance.held %}
-<section class="fb-card fb-pad flex flex-col gap-3" id="invoice-held">
-    <h2 class="fb-section-title">مشتری پیش‌فاکتور را رد کرده است</h2>
-    {% if finance.held.comment %}<p class="fb-inset text-sm">دلیل مشتری: {{ finance.held.comment }}</p>
-    {% else %}<p class="fb-hint">دلیلی ثبت نشده است.</p>{% endif %}
-    <p class="fb-hint">ردیف‌ها را همین‌جا اصلاح کنید. بعد از اصلاح، مدیر مرحله را به چرخه برمی‌گرداند و مشتری دوباره درخواست تایید می‌گیرد.</p>
-    {% if finance.held.can_resume %}
-    <form method="post" data-fb-once class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="resume_held">
-        <div class="fb-field sm:col-span-2">
-            <label class="fb-label" for="resume-reason">دلیل برگشت به چرخه (اجباری)</label>
-            <input type="text" id="resume-reason" name="reason" required maxlength="300" class="input input-sm w-full">
-        </div>
-        <div class="fb-field">
-            <label class="fb-label" for="resume-days">مهلت تایید (روز)</label>
-            <input type="text" id="resume-days" name="days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input input-sm w-full font-technical">
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm">برگشت به چرخه و ارسال برای مشتری</button>
-    </form>
-    {% else %}
-    <p class="fb-hint">برگرداندن به چرخه فقط با مدیر است.</p>
-    {% endif %}
-</section>
-{% endif %}
-
-<section class="fb-card fb-pad flex flex-col gap-3" id="invoice-payments">
-    <div class="flex items-center justify-between gap-2 flex-wrap">
-        <h2 class="fb-section-title">پرداخت‌ها و وضعیت فاکتور</h2>
-        <span class="fb-badge {% if finance.cancelled %}fb-badge-error{% elif invoice.status == 'paid' %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{{ invoice.get_status_display }}</span>
+<dialog id="invoice-restore" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base">برگرداندن فاکتور لغوشده</h3>
+        <p class="fb-hint">پرداخت‌های منتظر که هنگام لغو رد شدند برنمی‌گردند؛ مشتری باید دوباره ثبت کند. اگر ماهِ صدور فاکتور بسته باشد، اول باید ماه باز شود.</p>
+        <form method="post" action="{{ editor_url }}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="restore_invoice">
+            <div class="fb-field">
+                <label class="fb-label" for="restore-reason">دلیل (اجباری)</label>
+                <input type="text" id="restore-reason" name="reason" required maxlength="300" class="input w-full">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="restore-days">مهلت تایید (روز)</label>
+                <input type="text" id="restore-days" name="days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">برگرداندن فاکتور</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
     </div>
-    {% for p in finance.payments %}
-    <a href="{% nav_url 'finance:payment_detail' p.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs hover:bg-base-300">
-        <span>{{ p.get_method_display }} — <span class="font-technical">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</span></span>
-        <span class="flex items-center gap-2">
-            <span class="font-technical font-bold">{{ p.amount|intcomma_fa }}</span>
-            <span class="fb-badge fb-badge-{{ p.status_variant }}">{{ p.status_label }}</span>
-        </span>
-    </a>
-    {% empty %}<p class="fb-hint">پرداختی ثبت نشده است.</p>{% endfor %}
-</section>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
 
 {% if finance.can_pay %}
-<section class="fb-card fb-pad flex flex-col gap-3" id="invoice-pay">
-    <h2 class="fb-section-title">ثبت پرداخت</h2>
-    <p class="fb-hint">برای پولی که مشتری حضوری یا خارج از پرتال داده. چون خودتان تایید می‌کنید، مستقیم «تاییدشده» ثبت می‌شود. مانده‌ی فاکتور: <span class="font-technical">{{ invoice.remaining_amount|intcomma_fa }}</span> تومان. بعد از ثبت پرداخت، قیمت‌ها قفل می‌شوند.</p>
-    <form method="post" action="{% url 'finance:accounting_add_payment' project.id %}" enctype="multipart/form-data" id="acc-payment-form" data-fb-once data-upload-progress class="flex flex-col gap-3">
-        {% csrf_token %}
-        {% next_field %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="fb-field">
-                <label class="fb-label" for="acc-method">روش پرداخت</label>
-                <select id="acc-method" name="method" required class="select w-full">
-                    <option value="card_to_card">کارت به کارت</option>
-                    <option value="receipt">رسید واریز</option>
-                    <option value="cheque">چک</option>
-                    <option value="cash">نقدی</option>
-                </select>
-            </div>
-            <div class="fb-field">
-                <label class="fb-label" for="acc-amount">مبلغ (تومان)</label>
-                <input type="text" id="acc-amount" name="amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
-            </div>
-            <div class="fb-field">
-                <label class="fb-label" for="acc-paid-date">تاریخ پرداخت</label>
-                <input type="text" id="acc-paid-date" name="paid_date" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" placeholder="۱۴۰۵/۰۷/۲۰" class="input w-full font-technical">
-                <span class="fb-hint">خالی یعنی امروز؛ تاریخ آینده مجاز نیست.</span>
-            </div>
-            <div class="fb-field" id="acc-ref-wrap">
-                <label class="fb-label" for="acc-ref">شماره پیگیری / تراکنش</label>
-                <input type="text" id="acc-ref" name="reference_number" dir="ltr" autocomplete="off" class="input w-full font-technical">
-            </div>
-        </div>
-        <div class="fb-field" id="acc-file-wrap">
-            <label class="fb-label" for="acc-file" id="acc-file-label">تصویر رسید</label>
-            <input type="file" id="acc-file" name="receipt_file" accept="image/*,.pdf" class="file-input w-full">
-            <span class="fb-hint">برای کارت به کارت، حداقل یکی از «تصویر» یا «شماره پیگیری» لازم است.</span>
-        </div>
-        <div class="hidden" id="acc-cheque-box">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+<dialog id="invoice-pay" class="modal">
+    <div class="modal-box max-w-lg flex flex-col gap-3">
+        <h3 class="font-bold text-base">ثبت پرداخت</h3>
+        <p class="fb-hint">برای پولی که مشتری حضوری یا خارج از پرتال داده. چون خودتان تایید می‌کنید، مستقیم «تاییدشده» ثبت می‌شود. مانده‌ی فاکتور: <span class="font-technical">{{ invoice.remaining_amount|intcomma_fa }}</span> تومان. بعد از ثبت پرداخت، قیمت‌ها قفل می‌شوند.</p>
+        <form method="post" action="{% url 'finance:accounting_add_payment' project.id %}" enctype="multipart/form-data" id="acc-payment-form" data-fb-once data-fb-dialog-form data-upload-progress class="flex flex-col gap-3">
+            {% csrf_token %}
+            {% next_field %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="fb-field">
-                    <label class="fb-label" for="acc-cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
-                    <input type="text" id="acc-cheque-number" name="cheque_number" data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                    <label class="fb-label" for="acc-method">روش پرداخت</label>
+                    <select id="acc-method" name="method" required class="select w-full">
+                        <option value="card_to_card">کارت به کارت</option>
+                        <option value="receipt">رسید واریز</option>
+                        <option value="cheque">چک</option>
+                        <option value="cash">نقدی</option>
+                    </select>
                 </div>
                 <div class="fb-field">
-                    <label class="fb-label" for="acc-cheque-bank">بانک</label>
-                    <input type="text" id="acc-cheque-bank" name="cheque_bank" maxlength="100" class="input w-full">
+                    <label class="fb-label" for="acc-amount">مبلغ (تومان)</label>
+                    <input type="text" id="acc-amount" name="amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
                 </div>
                 <div class="fb-field">
-                    <label class="fb-label" for="acc-cheque-due">تاریخ سررسید چک</label>
-                    <input type="text" id="acc-cheque-due" name="cheque_due_date" data-jalali-date dir="ltr" inputmode="none" autocomplete="off" class="input w-full font-technical">
+                    <label class="fb-label" for="acc-paid-date">تاریخ پرداخت</label>
+                    <input type="text" id="acc-paid-date" name="paid_date" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" placeholder="۱۴۰۵/۰۷/۲۰" class="input w-full font-technical">
+                    <span class="fb-hint">خالی یعنی امروز؛ تاریخ آینده مجاز نیست.</span>
+                </div>
+                <div class="fb-field" id="acc-ref-wrap">
+                    <label class="fb-label" for="acc-ref">شماره پیگیری / تراکنش</label>
+                    <input type="text" id="acc-ref" name="reference_number" dir="ltr" autocomplete="off" class="input w-full font-technical">
                 </div>
             </div>
-        </div>
-        <div class="fb-field">
-            <label class="fb-label" for="acc-note" id="acc-note-label">توضیح</label>
-            <textarea id="acc-note" name="note" rows="2" class="textarea w-full"></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm self-start">ثبت پرداخت</button>
-    </form>
-</section>
+            <div class="fb-field" id="acc-file-wrap">
+                <label class="fb-label" for="acc-file" id="acc-file-label">تصویر رسید</label>
+                <input type="file" id="acc-file" name="receipt_file" accept="image/*,.pdf" class="file-input w-full">
+                <span class="fb-hint">برای کارت به کارت، حداقل یکی از «تصویر» یا «شماره پیگیری» لازم است.</span>
+            </div>
+            <div class="hidden" id="acc-cheque-box">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="fb-field">
+                        <label class="fb-label" for="acc-cheque-number">شناسه‌ی صیادی (۱۶ رقم)</label>
+                        <input type="text" id="acc-cheque-number" name="cheque_number" data-digits maxlength="16" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                    </div>
+                    <div class="fb-field">
+                        <label class="fb-label" for="acc-cheque-bank">بانک</label>
+                        <input type="text" id="acc-cheque-bank" name="cheque_bank" maxlength="100" class="input w-full">
+                    </div>
+                    <div class="fb-field">
+                        <label class="fb-label" for="acc-cheque-due">تاریخ سررسید چک</label>
+                        <input type="text" id="acc-cheque-due" name="cheque_due_date" data-jalali-date dir="ltr" inputmode="none" autocomplete="off" class="input w-full font-technical">
+                    </div>
+                </div>
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="acc-note" id="acc-note-label">توضیح</label>
+                <textarea id="acc-note" name="note" rows="2" class="textarea w-full"></textarea>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت پرداخت</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
 {% endif %}
 
-{% if finance.can_due or finance.can_cancel %}
-<section class="fb-card fb-pad flex flex-col gap-3" id="invoice-due">
-    {% if finance.can_due %}
-    <h2 class="fb-section-title">سررسید پرداخت</h2>
-    <form method="post" action="{% url 'finance:accounting_set_due' project.id %}" data-fb-once class="flex flex-wrap items-end gap-2">
-        {% csrf_token %}
-        {% next_field %}
-        <div class="fb-field">
-            <label class="fb-label" for="due-date-input">تاریخ سررسید</label>
-            <input type="text" id="due-date-input" name="due_date" value="{{ finance.due_value }}" dir="ltr" inputmode="none" autocomplete="off"
-                   data-jalali-date data-clearable placeholder="۱۴۰۵/۰۷/۲۰" class="input input-sm w-40 font-technical">
-        </div>
-        <button type="submit" class="btn btn-soft btn-sm">ثبت سررسید</button>
-    </form>
-    <p class="fb-hint">بدون سررسید، سن بدهی از تاریخ صدور فاکتور حساب می‌شود. این با «مهلت تایید» بالای صفحه فرق دارد: مهلت تایید می‌گوید مشتری تا کی باید تایید کند، سررسید می‌گوید پول تا کی باید برسد.</p>
-    {% endif %}
-    {% if finance.can_cancel %}
-    <form method="post" action="{% url 'finance:accounting_cancel_invoice' project.id %}" data-fb-once class="flex flex-col gap-2 {% if finance.can_due %}pt-3 border-t border-base-300{% endif %}">
-        {% csrf_token %}
-        {% next_field %}
-        <span class="fb-label">لغو فاکتور</span>
-        <p class="fb-hint">فقط وقتی پرداخت تاییدشده ندارد. پرداخت‌های منتظر تایید خودکار رد می‌شوند. ماه بسته مانع است.</p>
-        <input type="text" name="reason" required placeholder="دلیل لغو (اجباری)" class="input input-sm w-full">
-        <button type="submit" class="btn btn-soft btn-error btn-sm self-start">لغو فاکتور</button>
-    </form>
-    {% endif %}
-</section>
+{% if finance.can_due %}
+<dialog id="invoice-due" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3" tabindex="-1" autofocus>
+        <h3 class="font-bold text-base">سررسید پرداخت</h3>
+        <p class="fb-hint">بدون سررسید، سن بدهی از تاریخ صدور فاکتور حساب می‌شود. این با «مهلت تایید» فرق دارد: مهلت تایید می‌گوید مشتری تا کی باید تایید کند، سررسید می‌گوید پول تا کی باید برسد.</p>
+        <form method="post" action="{% url 'finance:accounting_set_due' project.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            {% next_field %}
+            <div class="fb-field">
+                <label class="fb-label" for="due-date-input">تاریخ سررسید</label>
+                <input type="text" id="due-date-input" name="due_date" value="{{ finance.due_value }}" dir="ltr" inputmode="none" autocomplete="off"
+                       data-jalali-date data-clearable placeholder="۱۴۰۵/۰۷/۲۰" class="input w-full font-technical">
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت سررسید</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
 {% endif %}
 
 {% if finance.can_adjust %}
-<section class="fb-card fb-pad flex flex-col gap-3" id="invoice-adjust">
-    <h2 class="fb-section-title">ردیف دستی فاکتور</h2>
-    <p class="fb-hint">قیمت‌ها قفل شده‌اند (تایید مشتری یا پرداخت)؛ تغییر بعدی فقط با ردیف دستی است. عنوان روی فاکتور مشتری دیده می‌شود؛ دلیل فقط داخلی است. برای لغو یک ردیف، ردیف مخالف آن را ثبت کنید.</p>
-    <form method="post" action="{% url 'finance:accounting_adjust_invoice' project.id %}" data-fb-once class="flex flex-col gap-2">
-        {% csrf_token %}
-        {% next_field %}
-        <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
-            <select name="kind" aria-label="نوع" class="select select-sm w-full"><option value="increase">افزایش</option><option value="decrease">کاهش (تخفیف)</option></select>
-            <input type="text" name="title" required placeholder="عنوان روی فاکتور" class="input input-sm w-full">
-            <input type="text" name="amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" placeholder="مبلغ (تومان)" class="input input-sm w-full font-technical">
-            <input type="text" name="reason" required placeholder="دلیل داخلی (اجباری)" class="input input-sm w-full">
-            <button type="submit" class="btn btn-soft btn-sm">ثبت ردیف</button>
-        </div>
-    </form>
-</section>
+<dialog id="invoice-adjust" class="modal">
+    <div class="modal-box max-w-md flex flex-col gap-3">
+        <h3 class="font-bold text-base">ردیف دستی فاکتور</h3>
+        <p class="fb-hint">قیمت‌ها قفل شده‌اند (تایید مشتری یا پرداخت)؛ تغییر بعدی فقط با ردیف دستی است. عنوان روی فاکتور مشتری دیده می‌شود؛ دلیل فقط داخلی است. برای لغو یک ردیف، ردیف مخالف آن را ثبت کنید.</p>
+        <form method="post" action="{% url 'finance:accounting_adjust_invoice' project.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            {% next_field %}
+            <select name="kind" aria-label="نوع" class="select w-full"><option value="increase">افزایش</option><option value="decrease">کاهش (تخفیف)</option></select>
+            <input type="text" name="title" required placeholder="عنوان روی فاکتور" aria-label="عنوان روی فاکتور" class="input w-full">
+            <input type="text" name="amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" placeholder="مبلغ (تومان)" aria-label="مبلغ (تومان)" class="input w-full font-technical">
+            <input type="text" name="reason" required placeholder="دلیل داخلی (اجباری)" aria-label="دلیل داخلی" class="input w-full">
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت ردیف</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
 {% endif %}
+
+{% if finance.can_cancel %}
+<dialog id="invoice-cancel" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base text-error">لغو فاکتور</h3>
+        <p class="text-sm">فقط وقتی پرداخت تاییدشده ندارد. پرداخت‌های منتظر تایید خودکار رد می‌شوند. ماه بسته مانع است.</p>
+        <form method="post" action="{% url 'finance:accounting_cancel_invoice' project.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            {% next_field %}
+            <input type="text" name="reason" required placeholder="دلیل لغو (اجباری)" aria-label="دلیل لغو" class="input w-full">
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-soft btn-error btn-sm flex-1">لغو فاکتور</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
 {% endif %}

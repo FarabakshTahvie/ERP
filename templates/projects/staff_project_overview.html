@@ -11,24 +11,19 @@
                 {{ project.get_status_display }}
             </span>
         </div>
-        <div class="flex flex-wrap gap-2 mt-2">
-            {% if can_edit %}
-            <a href="{% chain_url 'projects:project_edit' project.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش پروژه</a>
-            {% endif %}
-            {% if can_invoice %}
-            <a href="{% nav_url 'projects:proforma_editor' project.id %}" class="btn btn-soft btn-sm">{% icon "receipt" "w-4 h-4" %} پیش‌فاکتور و پرداخت</a>
-            {% endif %}
-            {% if caps.accounting_access %}
-            <a href="{% nav_url 'finance:accounting_project' project.id %}" class="btn btn-soft btn-sm">{% icon "bar-chart-3" "w-4 h-4" %} پرونده‌ی مالی</a>
-            {% endif %}
-            {% if can_final_review %}
-            <a href="{% nav_url 'projects:final_review' project.id %}" class="btn btn-soft btn-sm">بازبینی نهایی</a>
-            {% endif %}
-            {% if can_move %}
-            <button type="button" class="btn btn-soft btn-sm" {% if not move_current %}disabled{% endif %} onclick="document.getElementById('move-dialog').showModal()">انتقال مرحله</button>
-            {% endif %}
-        </div>
     </div>
+
+    {% include "projects/partials/project_tabs.html" with active="stages" %}
+    {% include "projects/partials/project_hold_banner.html" %}
+
+    {% if can_edit or can_move or caps.stages_assign and suspend_target or caps.projects_cancel and cancel_target %}
+    <div class="flex flex-wrap gap-2">
+        {% if can_edit %}<a href="{% chain_url 'projects:project_edit' project.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش پروژه</a>{% endif %}
+        {% if can_move %}<button type="button" class="btn btn-soft btn-sm" {% if not move_current %}disabled{% endif %} onclick="document.getElementById('move-dialog').showModal()">انتقال مرحله</button>{% endif %}
+        {% if caps.stages_assign and suspend_target %}<button type="button" class="btn btn-soft btn-sm" data-fb-open="suspend-dialog">{% icon "pause-circle" "w-4 h-4" %} تعلیق پروژه</button>{% endif %}
+        {% if caps.projects_cancel and cancel_target %}<button type="button" class="btn btn-soft btn-error btn-sm" data-fb-open="cancel-dialog">{% icon "x-circle" "w-4 h-4" %} لغو پروژه</button>{% endif %}
+    </div>
+    {% endif %}
 
     {% with contact_party=project.owner|default:project.partner %}
     <div class="collapse collapse-arrow bg-base-100 border border-base-300">
@@ -106,13 +101,20 @@
                     {% if s.return_title %}<div class="text-xs text-info mt-0.5">بعد از تکمیل به «{{ s.return_title }}» برمی‌گردد.</div>{% endif %}
                     {% if s.parked %}<div class="text-xs fb-muted mt-0.5">متوقف تا برگشت</div>{% endif %}
                     {% if s.early_note %}<div class="text-xs text-info mt-0.5">{{ s.early_note }}</div>{% endif %}
-                    <div class="text-xs fb-muted mt-0.5">
+                    <div class="flex items-center gap-2 flex-wrap text-xs fb-muted mt-0.5">
+                        <span>
                         {% if s.assigned_to %}
                             مسئول: {{ s.assigned_to|person_name:"—" }}
                         {% elif s.candidate_count %}
                             در استخر ({{ s.candidate_count|fa_digits }} کاندیدا)
                         {% else %}
                             بدون مسئول مشخص
+                        {% endif %}
+                        </span>
+                        {% if caps.stages_assign and s.status == 'in_progress' and project.status == 'in_progress' %}
+                        <button type="button" class="btn btn-ghost btn-xs" data-fb-open="assign-dialog"
+                                hx-get="{% url 'dashboard:assign_stage' s.id %}?next={{ request.get_full_path|urlencode }}%23stage-{{ s.id }}"
+                                hx-target="#assign-dialog-body">{% icon "user-check" "w-3.5 h-3.5" %} تغییر مسئول</button>
                         {% endif %}
                     </div>
                     {% for ev in s.events.all %}
@@ -273,6 +275,7 @@ document.addEventListener('DOMContentLoaded', function() {
         <div class="flex gap-2"><button type="submit" class="btn btn-primary flex-1">انتقال</button><button type="button" class="btn btn-ghost flex-1" onclick="this.closest('dialog').close()">انصراف</button></div>
     </form></div><form method="dialog" class="modal-backdrop"><button>close</button></form></dialog>
 {% endif %}
+{% include "projects/partials/project_manage_dialogs.html" %}
 {% endblock %}
 
 {% block extra_js %}
@@ -350,4 +353,5 @@ document.addEventListener('DOMContentLoaded', function() {
 })();
 </script>
 <script src="{% static_v 'js/stage_confirm.js' %}"></script>
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
 {% endblock %}

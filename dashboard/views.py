@@ -1,4 +1,5 @@
 from decimal import Decimal
+from urllib.parse import quote, urlsplit
 from django.contrib import messages
 from django.db.models import Count
 from django.http import Http404
@@ -14,12 +15,13 @@ from notifications.models import Notification, NotificationType
 from notifications.services import resend_notification
 from projects.models import Project, ProjectStage, StageEvent, StageKind
 from projects.services import (
-    ACCOUNTANT_SPECIALTY_NAME, CANCEL_EVENT_PREFIX, assign_stage, cancel_project_from_stage,
-    restore_cancelled_project, resume_suspended_stage, suspend_stage,
+    ACCOUNTANT_SPECIALTY_NAME, assign_stage, cancel_project_from_stage, cancellation_event,
+    restore_cancelled_project, resume_suspended_stage, suspend_stage, suspended_stage_reasons,
 )
+from utils.form_response import done, fail, is_dialog
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
-from utils.navigation import safe_internal_path, set_crumb
+from utils.navigation import redirect_next, safe_internal_path, set_crumb
 from utils.utils import separate_digits
 from utils.tabs import build_tabs_context
 
@@ -35,8 +37,17 @@ def overview(request):
     return overview_view(request)
 
 
+def _stages_url(request):
+    """صف ارجاع با همان فیلترهای فعلی؛ از پارامترهای خود جدول ساخته می‌شود تا در درخواست htmx عقب نماند."""
+    query = request.GET.copy()
+    query.pop("next", None)
+    url = reverse("dashboard:stages")
+    return f"{url}?{query.urlencode()}" if query else url
+
+
 def stages_table_context(request):
     now = timezone.now()
+    suffix = "?next=" + quote(_stages_url(request), safe="")
 
     def row_builder(s):
         if s.assigned_to_id:
@@ -45,11 +56,13 @@ def stages_table_context(request):
             who = to_fa_digits(f"در استخر ({len(s.candidate_users.all())} نفر)")
         else:
             who = "بدون مسئول"
-        return {"url": reverse("dashboard:assign_stage", args=[s.id]), "cells": [
+        return {"url": reverse("dashboard:assign_stage", args=[s.id]) + suffix, "cells": [
             {"type": "text", "value": s.project.name},
             {"type": "text", "value": s.title},
             {"type": "badge", "value": who, "variant": "warning" if s.no_owner else "neutral"},
             {"type": "muted", "value": to_fa_digits(f"{services._since(s.last_move, now)} روز پیش")},
+            {"type": "link", "value": "باز کردن پروژه",
+             "url": reverse("projects:staff_project_overview", args=[s.project_id]) + suffix},
         ]}
 
     return build_table_context(
@@ -60,6 +73,7 @@ def stages_table_context(request):
             {"label": "مسئول", "sort_field": "no_owner", "filter_key": "no_owner", "filter_type": "boolean",
              "filter_field": "no_owner", "true_label": "بدون مسئول", "false_label": "دارای مسئول یا استخر"},
             {"label": "آخرین حرکت", "sort_field": "last_move"},
+            {"label": "نمای پروژه"},
         ],
         row_builder=row_builder, container_id="table-manager-stages", param_prefix="ds_",
         empty_icon="check-circle", empty_text="مرحله‌ی در حال انجامی نیست.",
@@ -112,34 +126,41 @@ def assign_stage_page(request, stage_id):
         try:
             assign_stage(stage, target_user=target, actor=request.user, comment=request.POST.get("comment"))
         except ValueError as e:
+            if is_dialog(request):
+                return fail(request, "dashboard:stages", e)
             messages.error(request, str(e))
             # رندر دوباره با همان ورودی‌ها تا انتخاب کاربر و دلیلش پاک نشود
-            return render(request, "dashboard/assign_stage.html",
-                          _assign_stage_context(request, stage, selected_target=raw,
-                                                comment=request.POST.get("comment") or ""))
-        messages.success(request, f"مرحله «{stage.title}» به {target.get_full_name() or target.username} ارجاع شد.")
-        return redirect("dashboard:stages")
+            context = _assign_stage_context(request, stage, selected_target=raw,
+                                            comment=request.POST.get("comment") or "")
+            return render(request, "dashboard/assign_stage.html", context)
+        message = f"مرحله «{stage.title}» به {target.get_full_name() or target.username} ارجاع شد."
+        if is_dialog(request):
+            return done(request, _target(request, reverse("dashboard:stages")), message)
+        messages.success(request, message)
+        return redirect_next(request, reverse("dashboard:stages"))
 
-    return render(request, "dashboard/assign_stage.html", _assign_stage_context(request, stage))
+    in_dialog = bool(request.headers.get("HX-Request"))
+    context = _assign_stage_context(request, stage)
+    context.update(in_dialog=in_dialog, next_url=_target(request, ""))
+    template = "dashboard/partials/assign_stage_form.html" if in_dialog else "dashboard/assign_stage.html"
+    return render(request, template, context)
 
 
-def _return(request, default):
-    next_url = safe_internal_path(request, request.POST.get("next") or request.GET.get("next"))
-    return redirect(next_url or default)
+def _target(request, default):
+    """next امنِ فرم، وگرنه default."""
+    return safe_internal_path(request, request.POST.get("next") or request.GET.get("next")) or default
 
 
 @cap_required("stages.assign")
 @require_POST
 def stage_suspend(request, stage_id):
     stage = get_object_or_404(ProjectStage.objects.select_related("project"), pk=stage_id)
-    comment = request.POST.get("comment")
     try:
-        suspend_stage(stage, actor=request.user, comment=comment)
+        suspend_stage(stage, actor=request.user, comment=request.POST.get("comment"))
     except ValueError as e:
-        messages.error(request, str(e))
-        return _return(request, reverse("dashboard:suspended"))
-    messages.success(request, f"پروژه «{stage.project.name}» معلق شد.")
-    return _return(request, reverse("dashboard:suspended") + "?tab=suspended")
+        return fail(request, _target(request, reverse("dashboard:suspended")), e)
+    return done(request, _target(request, reverse("dashboard:suspended") + "?tab=suspended"),
+                f"پروژه «{stage.project.name}» معلق شد.")
 
 
 def suspended_table_context(request):
@@ -273,19 +294,8 @@ def held_detail(request, project_id):
         "recorded_costs": getattr(fin, "rec_costs", zero) if fin else zero,
     }
 
-    suspended_stages = list(project.stages.filter(status=ProjectStage.Status.SUSPENDED))
-    sus_reasons = []
-    for s in suspended_stages:
-        last_evt = s.events.order_by("-created_at").first()
-        last_appr = s.approvals.order_by("-sent_at").first()
-        cust_comm = last_appr.comment if last_appr and last_appr.decision == "rejected" else ""
-        sus_reasons.append({
-            "stage": s,
-            "reason": last_evt.comment if last_evt else "",
-            "customer_comment": cust_comm,
-        })
-
-    cancel_evt = StageEvent.objects.filter(stage__project=project, comment__startswith=CANCEL_EVENT_PREFIX).order_by("-created_at").first()
+    sus_reasons = suspended_stage_reasons(project)
+    cancel_evt = cancellation_event(project)
     recent_events = StageEvent.objects.filter(stage__project=project).select_related("stage", "actor").order_by("-created_at")[:10]
 
     return render(request, "dashboard/held_detail.html", {
@@ -304,44 +314,42 @@ def held_detail(request, project_id):
 @require_POST
 def suspended_resume(request, stage_id):
     stage = get_object_or_404(ProjectStage.objects.select_related("project"), pk=stage_id)
-    comment = request.POST.get("comment")
+    back = _target(request, reverse("dashboard:held_detail", args=[stage.project_id]))
     try:
-        resume_suspended_stage(stage, actor=request.user, comment=comment)
+        resume_suspended_stage(stage, actor=request.user, comment=request.POST.get("comment"))
     except ValueError as e:
-        messages.error(request, str(e))
-        return _return(request, reverse("dashboard:held_detail", args=[stage.project_id]))
-    messages.success(request, f"مرحله «{stage.title}» به چرخه برگشت.")
-    return _return(request, reverse("dashboard:held_detail", args=[stage.project_id]))
+        return fail(request, back, e)
+    return done(request, back, f"مرحله «{stage.title}» به چرخه برگشت.")
 
 
 @cap_required("projects.cancel")
 @require_POST
 def suspended_cancel(request, stage_id):
     stage = get_object_or_404(ProjectStage.objects.select_related("project"), pk=stage_id)
-    comment = request.POST.get("comment")
-    cancel_inv = request.POST.get("cancel_invoice") == "on"
     try:
-        cancel_project_from_stage(stage, actor=request.user, comment=comment, cancel_invoice=cancel_inv)
+        cancel_project_from_stage(stage, actor=request.user, comment=request.POST.get("comment"),
+                                  cancel_invoice=request.POST.get("cancel_invoice") == "on")
     except ValueError as e:
-        messages.error(request, str(e))
-        return _return(request, reverse("dashboard:suspended"))
-    messages.success(request, f"پروژه «{stage.project.name}» لغو شد.")
-    return _return(request, reverse("dashboard:suspended") + "?tab=cancelled")
+        return fail(request, _target(request, reverse("dashboard:suspended")), e)
+    return done(request, _target(request, reverse("dashboard:suspended") + "?tab=cancelled"),
+                f"پروژه «{stage.project.name}» لغو شد.")
 
 
 @cap_required("projects.restore")
 @require_POST
 def project_restore(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
-    comment = request.POST.get("comment")
-    restore_inv = request.POST.get("restore_invoice") == "on"
     try:
-        restore_cancelled_project(project, actor=request.user, comment=comment, restore_invoice=restore_inv)
+        restore_cancelled_project(project, actor=request.user, comment=request.POST.get("comment"),
+                                  restore_invoice=request.POST.get("restore_invoice") == "on")
     except ValueError as e:
-        messages.error(request, str(e))
-        return _return(request, reverse("dashboard:held_detail", args=[project.id]))
-    messages.success(request, f"پروژه «{project.name}» از لغو برگشت.")
-    return redirect("projects:staff_project_overview", project_id=project.id)
+        return fail(request, _target(request, reverse("dashboard:held_detail", args=[project.id])), e)
+    # مقصد مثل قبل صفحه‌ی مراحل است؛ اگر فرم از همان صفحه آمده، next اولیه‌اش حفظ می‌شود
+    overview = reverse("projects:staff_project_overview", args=[project.id])
+    target = _target(request, overview)
+    if urlsplit(target).path != overview:
+        target = overview
+    return done(request, target, f"پروژه «{project.name}» از لغو برگشت.")
 
 
 def notifications_context(request):

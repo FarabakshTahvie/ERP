@@ -1,3 +1,31 @@
+// فرم پرداخت حسابدار داخل #pf-body است و بعد از htmx دوباره ساخته می‌شود؛ پس شنونده‌ها تفویضی‌اند.
+(function () {
+  function sync(form) {
+    function el(id) { return form.querySelector('#' + id); }
+    var method = el('acc-method');
+    if (!method) return;
+    var m = method.value, cheque = m === 'cheque', cash = m === 'cash';
+    el('acc-ref-wrap').classList.toggle('hidden', cash);
+    el('acc-file-wrap').classList.toggle('hidden', cash);
+    el('acc-cheque-box').classList.toggle('hidden', !cheque);
+    el('acc-file').required = m === 'receipt' || cheque;
+    el('acc-note').required = cash;
+    el('acc-cheque-number').required = cheque;
+    el('acc-cheque-due').required = cheque;
+    el('acc-file-label').textContent = cheque ? 'تصویر چک (اجباری)' : (m === 'receipt' ? 'تصویر رسید (اجباری)' : 'تصویر رسید');
+    el('acc-note-label').textContent = cash ? 'توضیح (اجباری) — مثلاً چه کسی پول را داد' : 'توضیح';
+  }
+  function syncNow() {
+    var form = document.getElementById('acc-payment-form');
+    if (form) sync(form);
+  }
+  document.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'acc-method' && e.target.form) sync(e.target.form);
+  });
+  document.addEventListener('htmx:afterSwap', syncNow);
+  syncNow();
+})();
+
 (function () {
   var dlg = document.getElementById('pf-confirm');
   if (!dlg) return;

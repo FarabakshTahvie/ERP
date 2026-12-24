@@ -70,4 +70,5 @@
     document.querySelectorAll('input[data-money]').forEach(formatMoney);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  document.addEventListener('htmx:afterSwap', init);
 })();
