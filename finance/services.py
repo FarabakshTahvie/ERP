@@ -365,7 +365,7 @@ def notify_staff_proforma_expired(invoice):
                                    real_target_url=url, extra_data__valid_until=day).exists():
         return False
     notify_staff("accounting.access", notification_type=NotificationType.PROFORMA_SUSPENDED,
-                 title="پیش‌فاکتور معلق شد",
+                 title="پیش‌فاکتور مهلت‌گذشته شد",
                  body=(f"مهلت تایید پیش‌فاکتور {invoice.number} پروژه «{invoice.project.name}» تمام شد. "
                        "قیمت‌ها را اصلاح و مهلت را تمدید کنید."),
                  real_target_url=url, extra_data={"invoice_number": invoice.number, "valid_until": day})

@@ -24,7 +24,8 @@ from utils.form_response import done, fail, is_dialog
 from utils.jalali import jalali_str, to_fa_digits
 from utils.navigation import keep_next, redirect_next, safe_internal_path, set_crumb
 from utils.utils import separate_digits
-from urllib.parse import quote
+from datetime import timedelta
+from urllib.parse import quote, urlencode
 from utils.tabs import build_tabs_context
 from utils.templatetags.custom_tags import person_name
 
@@ -702,36 +703,72 @@ def period_toggle(request):
 
 
 
+FLOW_ROWS = (
+    ("sales", "فروش پروژه", "فاکتور صادرشده."),
+    ("collected", "دریافت پروژه", "پرداخت تاییدشده."),
+    ("goods_sales", "فروش کالا", "در «فروش پروژه» حساب نشده."),
+    ("goods_collected", "دریافت فروش کالا", "طبق تاریخ پرداخت؛ در «دریافت پروژه» حساب نشده."),
+)
+
+
+def _range_label(start, end):
+    """متن بازه‌ی [start, end) برای نمایش."""
+    if not (start and end):
+        return ""
+    last = end - timedelta(days=1)
+    return f"از {jalali_str(start)} تا {jalali_str(last)}"
+
+
 @login_required
 @user_passes_test(_can)
 def financial_report_page(request):
     from finance.reports import get_jalali_date_range, generate_periodic_financial_report
     from utils.exporters import export_report_to_csv
-    
-    start_date = request.GET.get("start_date", "")
-    end_date = request.GET.get("end_date", "")
-    export_format = request.GET.get("export", "")
 
-    report = None
-    error_msg = None
-    
-    if start_date and end_date:
-        try:
-            start_g, end_g = get_jalali_date_range(start_date, end_date)
-            report = generate_periodic_financial_report(start_g, end_g)
-            
-            if export_format == "csv":
-                return export_report_to_csv(report)
-        except ValueError as e:
-            error_msg = str(e)
-            
-    return render(request, "finance/accounting_report.html", {
-        "nav_active": "reports",
-        "report": report,
-        "error_msg": error_msg,
-        "start_date": start_date,
-        "end_date": end_date,
-    })
+    start_date = request.GET.get("start_date", "").strip()
+    end_date = request.GET.get("end_date", "").strip()
+    period = request.GET.get("period", "") or ("custom" if (start_date or end_date) else "all")
+    if period != "custom" and period not in dict(accounting.PERIODS):
+        period = "all"
+
+    start = end = None
+    error_msg = ""
+    try:
+        if period == "custom":
+            if not (start_date and end_date):
+                raise ValueError("هر دو تاریخ شروع و پایان را وارد کنید.")
+            start, last = get_jalali_date_range(start_date, end_date)
+            accounting.check_report_bounds(start, last)
+            end = last + timedelta(days=1)
+        else:
+            start, end = accounting.period_range(period)
+    except ValueError as e:
+        error_msg = str(e)
+
+    context = {
+        "nav_active": "reports", "periods": accounting.PERIODS, "period": period,
+        "start_date": start_date, "end_date": end_date, "error_msg": error_msg,
+        "integrity": accounting.stock_integrity(),
+    }
+    if not error_msg:
+        report = generate_periodic_financial_report(start, end - timedelta(days=1) if end else None)
+        if request.GET.get("export") == "csv":
+            return export_report_to_csv(report)
+        stats = accounting.overview_for_range(start, end)
+        prev_start, prev_end = accounting.previous_range(period, start, end)
+        previous = accounting.period_flows(prev_start, prev_end) if prev_start else None
+        query = {"period": period, "export": "csv"}
+        if period == "custom":
+            query.update(start_date=start_date, end_date=end_date)
+        context.update(
+            report=report, stats=stats, previous=previous,
+            range_label=_range_label(start, end), previous_label=_range_label(prev_start, prev_end),
+            flows=[{"label": label, "hint": hint, "current": stats[key],
+                    "previous": previous[key] if previous else None}
+                   for key, label, hint in FLOW_ROWS],
+            export_query=urlencode(query),
+        )
+    return render(request, "finance/accounting_report.html", context)
 
 
 def _party_roles_text(party):
