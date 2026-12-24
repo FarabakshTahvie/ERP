@@ -963,7 +963,7 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 
 ## ۵. وضعیت اجرا (ثبت پیشرفت برای ادامه در سشن بعد — بعد از هر فاز این بخش را به‌روز کن)
 
-**شاخه‌ی جاری:** `ux/p2-shell` (از `main` — HEAD: `8a568f7`)
+**شاخه‌ی جاری:** `ux/p3-table` (از `main` — HEAD: `2d36dff`)
 
 **گام صفر (انجام‌شده):**
 
@@ -1022,7 +1022,13 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - [x] مرتب‌کردن `technician_home`
 - موقت: «همه‌ی پروژه‌ها» ← `finance:accounting_projects` (فاز ۴)، تب‌های مشتریان (فاز ۷)، «وظیفه» ← `tasks:list` (فاز ۹)
 - گزارش: ۵۱۰ → ۵۲۸ تست (۱۸ تست تازه در `utils/tests_ux_p2.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `utils/tests_ux_p0.py::ManagerInventoryLinksTests.test_manager_cannot_open_transfer_and_never_sees_its_link` (سنجش لینک «انبارها» روی `finance:accounting_inventory` به‌جای داشبورد/نمای کلی)؛ build ۶۰۴ms، makemigrations بدون تغییر، `grep` نقش و `innerHTML` تمیز؛ هر ۶ mutation با شکستن تست متناظر تأیید شد. انحراف: ندارد (همه‌ی آیکون‌ها از قبل در sprite بودند).
-**فاز ۳: جدول مشترک** — وضعیت: شروع‌نشده
+**فاز ۳: جدول مشترک** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
+
+- [x] لینک واقعی ردیف و `table_rows.js`
+- [x] چیپ فیلترها، «پاک‌کردن همه» و پاک‌کردن جستجو
+- [x] آیکون جهت و `aria-sort`؛ مرتب‌سازیِ مودال فقط زیر `lg`
+- [x] صفحه‌بندی پایین جدول
+- گزارش: ۵۲۸ → ۵۴۵ تست (۱۷ تست تازه در `utils/tests_ux_p3.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `finance/tests_customers_center.py::CustomersCenterAccessAndViewsTests.test_payments_table_paginates_over_50_records` (سنجش `paginator.count == 55`، `len(page_obj.object_list) == 5` و `<tr data-href=` به‌جای `<tr class=`)؛ build ۶۰۱ms، makemigrations بدون تغییر، بررسی‌های خط قرمز هر سه خالی، `grep -c 'fb-row-link|fb-chip' static/dist/output.css` = 1؛ هر ۷ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: توقف اجباری گام ۰ پس از نبود تعارض و درخواست صریح اجرای کامل `phase-3.md` ادامه داده شد.
 **فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: شروع‌نشده
 **فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی** — وضعیت: شروع‌نشده
 **فاز ۶: بازبینی نهایی و پرداخت‌ها** — وضعیت: شروع‌نشده
