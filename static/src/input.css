@@ -113,6 +113,7 @@
 @source "../js/checklist.js";
 @source "../js/confirm.js";
 @source "../js/dialog_form.js";
+@source "../js/table_rows.js";
 
 @font-face {
   font-family: 'Vazirmatn';
@@ -448,6 +449,30 @@
   }
   .fb-drawer .fb-nav-link { min-height: 2.75rem; }
   html:has(.fb-drawer[open]) { overflow: hidden; }
+}
+
+/* ------------------------------------------------------------
+   جدول مشترک (generic_table): لنگر اسکرول، لینک ردیف و چیپ فیلتر
+   ------------------------------------------------------------ */
+@layer components {
+  /* بعد از صفحه‌بندی (show:top) بالای جدول زیر هدر چسبان نرود */
+  .fb-table-region { scroll-margin-top: calc(3.5rem + 1px + .75rem); }
+
+  .fb-row-link { display: block; margin-block: -.25rem; padding-block: .25rem; border-radius: var(--radius-field); }
+  .fb-row-link:hover { color: var(--color-primary); text-decoration: underline; text-underline-offset: .25em; }
+  .fb-row-link:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 0; }
+
+  .fb-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+  .fb-chip {
+    display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100%;
+    min-height: 1.75rem; padding: .125rem .625rem;
+    border: 1px solid var(--fb-line); border-radius: var(--radius-field);
+    background: var(--color-base-200); font-size: .75rem; cursor: pointer;
+    transition: border-color .15s;
+  }
+  .fb-chip:hover { border-color: color-mix(in oklab, var(--color-primary) 35%, transparent); }
+  .fb-chip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .fb-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* ------------------------------------------------------------

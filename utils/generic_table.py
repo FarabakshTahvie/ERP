@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
 from django.shortcuts import render
-from utils.jalali import jalali_str
+from utils.jalali import jalali_str, to_fa_digits
 from utils.jalali_forms import JalaliDateField
 from utils.table_export import export_context, export_response
 
@@ -116,6 +116,40 @@ def _date_summary(from_d, to_d, today=None):
     return ""
 
 
+def _url_without(request, base_url, names):
+    """base_url + پارامترهای فعلی بدون names. پارامتر جدول‌های دیگر و tab می‌ماند."""
+    params = request.GET.copy()
+    for name in names:
+        params.pop(name, None)
+    query = params.urlencode()
+    return f"{base_url}?{query}" if query else base_url
+
+
+def _number_text(value):
+    """عدد خوانا برای چیپ؛ مقدار غیرعادی (NaN، نمای خیلی بزرگ) همان‌طور که هست می‌آید."""
+    if value.is_finite() and -30 < value.adjusted() < 30:
+        return to_fa_digits(format(value, ",f"))
+    return to_fa_digits(str(value))
+
+
+def _range_text(low, high):
+    if low is not None and high is not None:
+        return f"از {_number_text(low)} تا {_number_text(high)}"
+    if low is not None:
+        return f"از {_number_text(low)}"
+    return f"تا {_number_text(high)}"
+
+
+def _row_link_index(row):
+    """اندیس سلولی که لینک واقعی ردیف را می‌گیرد؛ None یعنی ردیف لینک ندارد."""
+    if not row.get("url"):
+        return None
+    cells = row.get("cells") or []
+    if cells and cells[0].get("type", "text") in ("text", "muted"):
+        return 0
+    return next((i for i, cell in enumerate(cells) if cell.get("type", "text") == "text"), None)
+
+
 def build_table_context(request, queryset, *, columns, row_builder, container_id,
                           param_prefix="", page_size_default=10, page_size_choices=(10, 20, 50),
                           empty_icon="folder-kanban", empty_text="موردی برای نمایش نیست.",
@@ -125,25 +159,28 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
     columns: [{"label": "..."}, ...].
       کلید اختیاری "sort_field": فیلد/annotation واقعی ORM برای سورت (whitelist سمت سرور؛
         پارامتر GET هرگز مستقیم به order_by() داده نمی‌شود).
-      کلیدهای اختیاری برای فیلتر پیشرفته‌ی مودال (T2) — همه‌ی این‌ها با هم می‌آیند و فقط وقتی
-      "filter_key" و "filter_type" هر دو حاضر باشند آن ستون واقعاً فیلترپذیر می‌شود:
+      کلیدهای اختیاری فیلتر — ستون فقط وقتی فیلترپذیر است که "filter_key" و "filter_type" هر دو باشند:
         "filter_key": اسلاگ کوتاه یکتا برای همین ستون در URL.
-        "filter_type": یکی از "text" | "number_range" | "select" | "boolean".
-        "filter_field": فیلد/lookup واقعی ORM برای فیلتر (پیش‌فرض = filter_key).
-        "choices": فقط برای filter_type="select"؛ [(value, label), ...] — همان whitelist مقادیر مجاز.
-        "true_label"/"false_label": فقط برای filter_type="boolean"، برچسب گزینه‌ها (پیش‌فرض «بله»/«خیر»).
-    search_fields: لیست فیلدهای ORM (lookup چندمرحله‌ای هم مجاز) برای جستجوی icontains با OR.
+        "filter_type": "text" | "number_range" | "select" | "boolean" | "date_range".
+        "filter_field": فیلد/lookup واقعی ORM (پیش‌فرض = filter_key).
+        "choices": فقط select؛ [(value, label), ...] — همان whitelist مقادیر مجاز.
+        "true_label"/"false_label": فقط boolean.
+    search_fields: فیلدهای ORM برای جستجوی icontains با OR.
 
-    row_builder از فیلتر/سورت/جستجو کاملاً بی‌خبر می‌ماند؛ همه روی خودِ queryset، قبل از صفحه‌بندی
-    اعمال می‌شوند. خروجی، علاوه بر کلیدهای T1، شامل: columns (نسخه‌ی augmented با مقدار فعلی هر
-    فیلتر روی خودش)، has_modal، active_filter_count، reset_url، param_prefix — یعنی هر چیزی که
-    تمپلیت برای رندر مودال لازم دارد، بدون این‌که ویو کاری با جزئیات پارامترها داشته باشد.
+    row_builder از فیلتر/سورت/جستجو بی‌خبر است. علاوه بر داده‌ی جدول، خروجی این‌ها را دارد:
+      active_filters: [{"key", "label", "value", "remove_url"}] فقط برای فیلترهای واقعاً اعمال‌شده.
+      clear_all_url، search_clear_url، reset_url، date_reset_url: همه با list_url شروع می‌شوند
+        و پارامتر صفحه را ندارند.
+      has_sort، has_filters (غیرتاریخی)، has_modal.
+      هر ردیف کلید "link_index" می‌گیرد (سلولی که لینک واقعی است).
     """
     search_param = f"{param_prefix}q"
     sort_param = f"{param_prefix}sort"
     dir_param = f"{param_prefix}dir"
     page_param = f"{param_prefix}page"
     size_param = f"{param_prefix}page_size"
+
+    chips = []   # (key, label, value, params)
 
     search_query = request.GET.get(search_param, "").strip()
     if search_query and search_fields:
@@ -154,6 +191,7 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
             if normalized != search_query:
                 q_filter |= Q(**{f"{field}__icontains": normalized})
         queryset = queryset.filter(q_filter).distinct()
+        chips.append(("search", "جستجو", search_query, (search_param,)))
 
     sortable_fields = {col["sort_field"] for col in columns if col.get("sort_field")}
     sort_field = request.GET.get(sort_param, "").strip()
@@ -165,8 +203,8 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
     else:
         sort_field = ""   # چیزی صریحاً انتخاب نشده؛ ترتیب queryset ورودی دست‌نخورده می‌ماند
 
-    # --- فیلتر پیشرفته (مودال، T2) ---
-    modal_reset_params = {sort_param, dir_param, page_param}
+    # --- فیلتر پیشرفته ---
+    filter_params = set()
     active_filter_count = 0
     date_params, date_active = set(), False
     augmented_columns = []
@@ -179,7 +217,7 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
 
             if f_type == FILTER_DATE_RANGE:
                 from_param, to_param = f"{param_prefix}ffrom_{f_key}", f"{param_prefix}fto_{f_key}"
-                modal_reset_params |= {from_param, to_param}
+                filter_params |= {from_param, to_param}
                 date_params |= {from_param, to_param}
                 from_d = _parse_jalali_safe(request.GET.get(from_param, ""))
                 to_d = _parse_jalali_safe(request.GET.get(to_param, ""))
@@ -190,16 +228,16 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
                 today = timezone.localdate()
                 auto_today = bool(from_d and not to_d and not col.get("allow_future"))   # فقط شروع ← تا امروز
                 col["date_summary"] = _date_summary(from_d, to_d, today if auto_today else None)
-                # placeholder به‌جای جمله‌ی راهنما: فقط شروع ← «تا» خودکار «امروز» است؛ فقط پایان ← «از» «از ابتدا» است
                 col["date_from_hint"] = "از ابتدا" if (to_d and not from_d) else "از تاریخ"
                 col["date_to_hint"] = "امروز" if auto_today else "تا تاریخ"
                 if from_d or to_d:
                     date_active = True
                     queryset = queryset.filter(_date_q(
                         f_field, from_d, today if auto_today else to_d, date_only=bool(col.get("date_only"))))
+                    chips.append((f_key, col["label"], col["date_summary"], (from_param, to_param)))
             elif f_type == FILTER_NUMBER_RANGE:
                 min_param, max_param = f"{param_prefix}fmin_{f_key}", f"{param_prefix}fmax_{f_key}"
-                modal_reset_params |= {min_param, max_param}
+                filter_params |= {min_param, max_param}
                 min_raw = request.GET.get(min_param, "").strip()
                 max_raw = request.GET.get(max_param, "").strip()
                 col["filter_value_min"], col["filter_value_max"] = min_raw, max_raw
@@ -210,46 +248,58 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
                 if max_val is not None:
                     queryset = queryset.filter(**{f"{f_field}__lte": max_val})
                     active_filter_count += 1
+                if min_val is not None or max_val is not None:
+                    chips.append((f_key, col["label"], _range_text(min_val, max_val), (min_param, max_param)))
             else:
                 f_param = f"{param_prefix}f_{f_key}"
-                modal_reset_params.add(f_param)
+                filter_params.add(f_param)
                 raw_val = request.GET.get(f_param, "").strip()
                 col["filter_value"] = raw_val
+                shown = None   # متن خوانای فیلتر؛ None یعنی اعمال نشده
                 if raw_val:
                     if f_type == FILTER_BOOLEAN and raw_val in ("1", "0"):
                         queryset = queryset.filter(**{f_field: raw_val == "1"})
-                        active_filter_count += 1
+                        shown = col.get("true_label", "بله") if raw_val == "1" else col.get("false_label", "خیر")
                     elif f_type == FILTER_SELECT:
-                        valid_values = {str(choice_val) for choice_val, _label in col.get("choices", [])}
-                        if raw_val in valid_values:
+                        labels = {str(value): label for value, label in col.get("choices", [])}
+                        if raw_val in labels:
                             queryset = queryset.filter(**{f_field: raw_val})
-                            active_filter_count += 1
+                            shown = str(labels[raw_val])
                     elif f_type == FILTER_TEXT:
                         normalized = _normalize_digits(raw_val)
                         q = Q(**{f"{f_field}__icontains": raw_val})
                         if normalized != raw_val:
                             q |= Q(**{f"{f_field}__icontains": normalized})
                         queryset = queryset.filter(q)
-                        active_filter_count += 1
+                        shown = raw_val
+                if shown is not None:
+                    active_filter_count += 1
+                    chips.append((f_key, col["label"], shown, (f_param,)))
         augmented_columns.append(col)
 
-    reset_params = request.GET.copy()
-    for name in modal_reset_params:
-        reset_params.pop(name, None)
+    # --- آدرس‌ها ---
     base_url = list_url or request.path
-    reset_qs = reset_params.urlencode()
-    reset_url = f"{base_url}?{reset_qs}" if reset_qs else base_url
-
-    has_modal = any(c.get("sort_field") or (c.get("filter_key") and c.get("filter_type")
-                                            and c.get("filter_type") != FILTER_DATE_RANGE) for c in augmented_columns)
-    has_date_filter = any(c.get("filter_key") and c.get("filter_type") == FILTER_DATE_RANGE for c in augmented_columns)
+    modal_reset_params = filter_params | {sort_param, dir_param, page_param}
+    reset_url = _url_without(request, base_url, modal_reset_params)
+    clear_all_url = _url_without(request, base_url, filter_params | {search_param, page_param})
+    search_clear_url = _url_without(request, base_url, {search_param, page_param})
     skip_in_date_form = date_params | {page_param}
+    date_reset_url = _url_without(request, base_url, skip_in_date_form)
+    active_filters = [
+        {"key": key, "label": label, "value": value,
+         "remove_url": _url_without(request, base_url, {*params, page_param})}
+        for key, label, value, params in chips
+    ]
+
+    has_sort = any(c.get("sort_field") for c in augmented_columns)
+    has_filters = any(c.get("filter_key") and c.get("filter_type")
+                      and c.get("filter_type") != FILTER_DATE_RANGE for c in augmented_columns)
+    has_date_filter = any(c.get("filter_key") and c.get("filter_type") == FILTER_DATE_RANGE for c in augmented_columns)
+
     date_preserved_params = [(k, v) for k in request.GET if k not in skip_in_date_form for v in request.GET.getlist(k)]
-    date_clear = request.GET.copy()
-    for name in skip_in_date_form:
-        date_clear.pop(name, None)
-    date_clear_qs = date_clear.urlencode()
-    date_reset_url = f"{base_url}?{date_clear_qs}" if date_clear_qs else base_url
+    # فرم فیلتر خودش جستجو، اندازه‌ی صفحه و فیلترها را می‌فرستد؛ بقیه (جدول‌های دیگر، tab) اینجا حفظ می‌شوند
+    filter_skip = modal_reset_params | {search_param, size_param}
+    filter_preserved_params = [(k, v) for k in request.GET if k not in filter_skip for v in request.GET.getlist(k)]
 
     pg = paginate(request, queryset, param_prefix=param_prefix,
                   page_size_default=page_size_default, page_size_choices=page_size_choices)
@@ -263,6 +313,8 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
     show_pagination = pg["paginator"].num_pages > 1 or pg["paginator"].count > page_size_choices[0]
 
     rows = [row_builder(obj) for obj in pg["page_obj"].object_list]
+    for row in rows:
+        row["link_index"] = _row_link_index(row)
 
     context = dict(pg)
     context.update({
@@ -276,15 +328,21 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
         "search_query": search_query,
         "search_param": search_param,
         "search_placeholder": search_placeholder,
+        "search_clear_url": search_clear_url,
         "sort_field": sort_field,
         "sort_dir": sort_dir,
         "sort_param": sort_param,
         "dir_param": dir_param,
-        "has_modal": has_modal,
+        "has_sort": has_sort,
+        "has_filters": has_filters,
+        "has_modal": has_sort or has_filters,
         "active_filter_count": active_filter_count,
+        "active_filters": active_filters,
+        "clear_all_url": clear_all_url,
         "reset_url": reset_url,
         "param_prefix": param_prefix,
         "preserved_params": preserved_params,
+        "filter_preserved_params": filter_preserved_params,
         "show_pagination": show_pagination,
         "has_date_filter": has_date_filter,
         "date_active": date_active,
