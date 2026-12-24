@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load custom_tags %}
+{% load static custom_tags %}
 {% block title %}پرونده‌ی مالی {{ project.name }} | فرابخش{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
@@ -10,13 +10,9 @@
             <span class="fb-badge {% if project.status == 'completed' %}fb-badge-success{% elif project.status == 'cancelled' %}fb-badge-error{% elif project.status == 'in_progress' %}fb-badge-info{% else %}fb-badge-neutral{% endif %}">{{ project.get_status_display }}</span>
             <span class="fb-badge fb-badge-neutral">{{ pnl.state_label }}</span>
         </div>
-        <div class="flex flex-wrap gap-2 mt-3">
-            <a href="{% nav_url 'projects:staff_project_overview' project.id %}" class="btn btn-soft btn-sm">نمای پروژه</a>
-            {% if has_final_review %}<a href="{% nav_url 'projects:final_review' project.id %}" class="btn btn-soft btn-sm">بازبینی نهایی</a>{% endif %}
-            {% if invoice %}<a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="btn btn-soft btn-sm">فاکتور</a>{% endif %}
-            <a href="{% nav_url 'projects:proforma_editor' project.id %}" class="btn btn-soft btn-sm">پیش‌فاکتور و پرداخت</a>
-        </div>
     </div>
+
+    {% include "projects/partials/project_tabs.html" with active="file" %}
 
     <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {% include "finance/partials/stat_card.html" with label="فروش (فاکتور)" value=pnl.revenue tone="" hint="" %}
@@ -29,7 +25,7 @@
 
     <div role="alert" class="alert alert-soft alert-info">
         {% icon "info" "w-4 h-4 shrink-0" %}
-        <span class="text-xs">«فروش منهای هزینه‌های ثبت‌شده» فقط هزینه‌ی انبار و هزینه‌هایی را دارد که در سیستم ثبت شده. دستمزد، ایاب‌ذهاب و هر هزینه‌ی ثبت‌نشده در آن نیست؛ قضاوت درباره‌ی سود با حسابدار است.{% if pnl.state == 'provisional' %} تا تایید نهایی این عدد موقت است.{% endif %}</span>
+        <span class="text-xs">«فروش منهای هزینه‌های ثبت‌شده» فقط هزینه‌ی انبار و هزینه‌هایی را دارد که در سیستم ثبت شده. دستمزد، ایاب‌ذهاب و هر هزینه‌ی ثبت‌نشده در آن نیست؛ قضاوت درباره‌ی نتیجه‌ی مالی با حسابدار است.{% if pnl.state == 'provisional' %} تا تایید نهایی این عدد موقت است.{% endif %}</span>
     </div>
 
     {% if unsettled_count and pnl.state != 'final' %}
@@ -39,101 +35,159 @@
     </div>
     {% endif %}
 
-    {% include "projects/partials/usage_by_stage.html" %}
-
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">مغایرت مواد</h2>
-        <div class="overflow-x-auto">
-            <table class="table table-sm text-xs">
-                <thead><tr class="fb-muted">
-                    <th>کالا</th><th>مصرف ثبت‌شده‌ی مرحله‌ها</th>
-                    <th>کسر از انبار (خالص)</th><th>مصرف نهایی پیشنهادی</th><th>تسویه‌نشده</th><th>وضعیت</th>
-                </tr></thead>
-                <tbody>
-                    {% for r in recon %}
-                    <tr>
-                        <td class="font-semibold">{{ r.item.name }}</td>
-                        <td class="font-technical">{% if r.basis == 'usage' %}{{ r.used|floatformat:"-4"|fa_digits }}{% else %}—{% endif %}</td>
-                        <td class="font-technical">{{ r.net_out|floatformat:"-4"|fa_digits }}</td>
-                        <td class="font-technical">{{ r.expected|floatformat:"-4"|fa_digits }}</td>
-                        <td class="font-technical">{{ r.unsettled|floatformat:"-4"|fa_digits }}</td>
-                        <td>
-                            {% if r.status == 'ok' %}<span class="fb-badge fb-badge-success">هم‌خوان</span>
-                            {% elif r.status == 'short' %}<span class="fb-badge fb-badge-warning">از انبار کم نشده</span>
-                            {% else %}<span class="fb-badge fb-badge-error">بیش از پیشنهاد</span>{% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr><td colspan="6" class="fb-empty">مصرفی ثبت نشده است.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <div class="tabs tabs-border">
+        <input type="radio" name="acc-project-tabs" class="tab" aria-label="خلاصه" data-fb-anchor="summary" checked>
+        <div class="tab-content pt-3">
+            <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
+                <div class="flex justify-between gap-2"><span class="fb-muted">وضعیت پروژه</span><span>{{ project.get_status_display }}</span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted">وضعیت حساب</span><span>{{ pnl.state_label }}</span></div>
+                {% if invoice %}
+                <div class="flex justify-between gap-2"><span class="fb-muted">فاکتور</span><span>{{ invoice.get_document_type_display }} <span class="font-technical">{{ invoice.number|fa_digits }}</span></span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted">وضعیت فاکتور</span><span>{{ invoice.get_status_display }}</span></div>
+                <a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="btn btn-soft btn-sm self-start">{% icon "eye" "w-4 h-4" %} فاکتور (صفحه‌ی مشتری)</a>
+                <p class="fb-hint">پرداخت، سررسید، لغو فاکتور و ردیف دستی در تب «فاکتور و پرداخت» انجام می‌شود.</p>
+                {% else %}
+                <p class="fb-hint">هنوز فاکتوری صادر نشده است.</p>
+                {% endif %}
+            </section>
         </div>
-    </section>
 
-    {% if invoice %}
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
-            <h2 class="fb-section-title">فاکتور و پرداخت‌ها</h2>
-            <span class="fb-badge fb-badge-neutral font-technical">{{ invoice.number|fa_digits }}</span>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="table table-sm text-xs">
-                <thead><tr class="fb-muted"><th>شرح</th><th>مقدار</th><th>قیمت واحد</th><th>جمع (تومان)</th></tr></thead>
-                <tbody>
-                    {% for l in invoice.lines.all %}
-                    <tr><td>{{ l.title }}{% if l.is_manual %} <span class="fb-badge fb-badge-info">دستی</span>{% endif %}</td>
-                        <td><span class="font-technical">{{ l.qty|floatformat:"-2"|fa_digits }}</span>{% if l.unit %} {{ l.get_unit_display }}{% endif %}</td>
-                        <td class="font-technical">{{ l.unit_price|intcomma_fa }}</td>
-                        <td class="font-technical font-semibold">{{ l.total|intcomma_fa }}</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% for p in payments %}
-        <a href="{% nav_url 'finance:payment_detail' p.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs hover:bg-base-300">
-            <span>{{ p.get_method_display }} — <span class="font-technical">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</span></span>
-            <span class="flex items-center gap-2">
-                <span class="font-technical font-bold">{{ p.amount|intcomma_fa }}</span>
-                <span class="fb-badge fb-badge-{{ p.status_variant }}">{{ p.status_label }}</span>
-            </span>
-        </a>
-        {% empty %}<p class="fb-hint">پرداختی ثبت نشده است.</p>{% endfor %}
-    </section>
-    {% endif %}
-
-    <section class="fb-card fb-pad flex flex-col gap-2 text-xs">
-        <h2 class="fb-section-title">هزینه‌ها</h2>
-        {% for c in data.costs %}
-        <form method="post" action="{% url 'finance:accounting_delete_cost' c.id %}" data-fb-once class="flex items-center justify-between gap-2 flex-wrap">
-            {% csrf_token %}
-            {% next_field %}
-            <span>{{ c.get_kind_display }} — {{ c.title }} <span class="font-technical font-semibold">{{ c.amount|intcomma_fa }}</span></span>
-            <span class="flex items-center gap-1">
-                <input type="text" name="reason" required placeholder="دلیل حذف" class="input input-xs w-40">
-                <button type="submit" class="btn btn-soft btn-error btn-xs">حذف</button>
-            </span>
-        </form>
-        {% endfor %}
-        {% if not data.costs %}<p class="fb-hint">موردی ثبت نشده است.</p>{% endif %}
-    </section>
-
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">ثبت هزینه</h2>
-        <form method="post" action="{% url 'finance:accounting_add_cost' project.id %}" data-fb-once class="flex flex-col gap-2">
-            {% csrf_token %}
-            {% next_field %}
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                <select name="kind" aria-label="نوع هزینه" class="select select-sm w-full"><option value="part_shipping">ارسال قطعات جدید</option><option value="other">سایر</option></select>
-                <input type="text" name="title" required placeholder="شرح" class="input input-sm w-full">
-                <input type="text" name="amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" placeholder="مبلغ (تومان)" class="input input-sm w-full font-technical">
-                <button type="submit" class="btn btn-soft btn-sm">ثبت هزینه</button>
+        <input type="radio" name="acc-project-tabs" class="tab" aria-label="مواد" data-fb-anchor="materials">
+        <div class="tab-content pt-3">
+            <div class="flex flex-col gap-4">
+                {% include "projects/partials/usage_by_stage.html" %}
+                <section class="fb-card fb-pad flex flex-col gap-3">
+                    <h2 class="fb-section-title">مغایرت مواد</h2>
+                    <div class="overflow-x-auto">
+                        <table class="table table-sm text-xs">
+                            <thead><tr class="fb-muted">
+                                <th>کالا</th><th>مصرف ثبت‌شده‌ی مرحله‌ها</th>
+                                <th>کسر از انبار (خالص)</th><th>مصرف نهایی پیشنهادی</th><th>تسویه‌نشده</th><th>وضعیت</th>
+                            </tr></thead>
+                            <tbody>
+                                {% for r in recon %}
+                                <tr>
+                                    <td class="font-semibold">{{ r.item.name }}</td>
+                                    <td class="font-technical">{% if r.basis == 'usage' %}{{ r.used|floatformat:"-4"|fa_digits }}{% else %}—{% endif %}</td>
+                                    <td class="font-technical">{{ r.net_out|floatformat:"-4"|fa_digits }}</td>
+                                    <td class="font-technical">{{ r.expected|floatformat:"-4"|fa_digits }}</td>
+                                    <td class="font-technical">{{ r.unsettled|floatformat:"-4"|fa_digits }}</td>
+                                    <td>
+                                        {% if r.status == 'ok' %}<span class="fb-badge fb-badge-success">هم‌خوان</span>
+                                        {% elif r.status == 'short' %}<span class="fb-badge fb-badge-warning">از انبار کم نشده</span>
+                                        {% else %}<span class="fb-badge fb-badge-error">بیش از پیشنهاد</span>{% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="fb-empty">مصرفی ثبت نشده است.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="fb-hint">اصلاح موجودی و برگشت قطعه از فرم «ثبت مصرف یا تعدیل» در صفحه‌ی بازبینی نهایی انجام می‌شود.</p>
+                </section>
             </div>
-        </form>
-        {% if invoice %}<p class="fb-hint">پرداخت، سررسید، لغو فاکتور و ردیف دستی در صفحه‌ی «پیش‌فاکتور و پرداخت» انجام می‌شود؛ دکمه‌اش بالای همین صفحه است.</p>{% endif %}
-        <p class="fb-hint">اصلاح موجودی و برگشت قطعه از فرم «ثبت مصرف یا تعدیل» در صفحه‌ی بازبینی نهایی انجام می‌شود.</p>
-    </section>
+        </div>
 
-    {% include "projects/partials/project_stock_log.html" %}
+        <input type="radio" name="acc-project-tabs" class="tab" aria-label="فاکتور" data-fb-anchor="invoice">
+        <div class="tab-content pt-3">
+            {% if invoice %}
+            <section class="fb-card fb-pad flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="fb-section-title">فاکتور و پرداخت‌ها</h2>
+                    <span class="fb-badge fb-badge-neutral font-technical">{{ invoice.number|fa_digits }}</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="table table-sm text-xs">
+                        <thead><tr class="fb-muted"><th>شرح</th><th>مقدار</th><th>قیمت واحد</th><th>جمع (تومان)</th></tr></thead>
+                        <tbody>
+                            {% for l in invoice.lines.all %}
+                            <tr><td>{{ l.title }}{% if l.is_manual %} <span class="fb-badge fb-badge-info">دستی</span>{% endif %}</td>
+                                <td><span class="font-technical">{{ l.qty|floatformat:"-2"|fa_digits }}</span>{% if l.unit %} {{ l.get_unit_display }}{% endif %}</td>
+                                <td class="font-technical">{{ l.unit_price|intcomma_fa }}</td>
+                                <td class="font-technical font-semibold">{{ l.total|intcomma_fa }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% for p in payments %}
+                <a href="{% nav_url 'finance:payment_detail' p.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs hover:bg-base-300">
+                    <span>{{ p.get_method_display }} — <span class="font-technical">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</span></span>
+                    <span class="flex items-center gap-2">
+                        <span class="font-technical font-bold">{{ p.amount|intcomma_fa }}</span>
+                        <span class="fb-badge fb-badge-{{ p.status_variant }}">{{ p.status_label }}</span>
+                    </span>
+                </a>
+                {% empty %}<p class="fb-hint">پرداختی ثبت نشده است.</p>{% endfor %}
+            </section>
+            {% else %}
+            <div class="fb-card"><div class="fb-empty">هنوز فاکتوری صادر نشده است.</div></div>
+            {% endif %}
+        </div>
+
+        <input type="radio" name="acc-project-tabs" class="tab" aria-label="هزینه‌ها" data-fb-anchor="costs">
+        <div class="tab-content pt-3">
+            <section class="fb-card fb-pad flex flex-col gap-2 text-xs">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="fb-section-title">هزینه‌ها</h2>
+                    <button type="button" class="btn btn-primary btn-sm" data-fb-open="cost-add">{% icon "plus" "w-4 h-4" %} ثبت هزینه</button>
+                </div>
+                {% for c in data.costs %}
+                <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
+                    <span>{{ c.get_kind_display }} — {{ c.title }} <span class="font-technical font-semibold">{{ c.amount|intcomma_fa }}</span></span>
+                    <button type="button" class="btn btn-soft btn-error btn-xs" data-fb-open="cost-del-{{ c.id }}">حذف</button>
+                </div>
+                {% empty %}<p class="fb-hint">موردی ثبت نشده است.</p>{% endfor %}
+            </section>
+        </div>
+
+        <input type="radio" name="acc-project-tabs" class="tab" aria-label="سابقه" data-fb-anchor="history">
+        <div class="tab-content pt-3">
+            <div class="flex flex-col gap-4">
+                {% include "projects/partials/project_stock_log.html" %}
+            </div>
+        </div>
+    </div>
+
+    <dialog id="cost-add" class="modal">
+        <div class="modal-box max-w-sm flex flex-col gap-3">
+            <h3 class="font-bold text-base">ثبت هزینه</h3>
+            <form method="post" action="{% url 'finance:accounting_add_cost' project.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+                {% csrf_token %}
+                {% next_field %}
+                <select name="kind" aria-label="نوع هزینه" class="select w-full"><option value="part_shipping">ارسال قطعات جدید</option><option value="other">سایر</option></select>
+                <input type="text" name="title" required placeholder="شرح" aria-label="شرح" class="input w-full">
+                <input type="text" name="amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" placeholder="مبلغ (تومان)" aria-label="مبلغ (تومان)" class="input w-full font-technical">
+                <div class="flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت هزینه</button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
+
+    {% for c in data.costs %}
+    <dialog id="cost-del-{{ c.id }}" class="modal">
+        <div class="modal-box max-w-sm flex flex-col gap-3">
+            <h3 class="font-bold text-base text-error">حذف هزینه</h3>
+            <p class="text-sm">{{ c.title }} — <span class="font-technical">{{ c.amount|intcomma_fa }}</span> تومان</p>
+            <form method="post" action="{% url 'finance:accounting_delete_cost' c.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+                {% csrf_token %}
+                {% next_field %}
+                <input type="text" name="reason" required placeholder="دلیل حذف (اجباری)" aria-label="دلیل حذف" class="input w-full">
+                <div class="flex gap-2">
+                    <button type="submit" class="btn btn-soft btn-error btn-sm flex-1">حذف هزینه</button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
+    {% endfor %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
 {% endblock %}

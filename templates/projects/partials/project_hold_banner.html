@@ -1,0 +1,25 @@
+{% load custom_tags %}
+{% if project.status == 'cancelled' %}
+<div role="alert" class="alert alert-soft alert-error flex flex-col items-start gap-2">
+    <span class="text-sm font-semibold">این پروژه لغو شده است.</span>
+    {% if cancel_event %}<span class="text-xs">{{ cancel_event.comment }} — {{ cancel_event.actor|person_name:"سیستم" }}</span>{% endif %}
+    {% if caps.projects_restore %}
+    <button type="button" class="btn btn-soft btn-sm" data-fb-open="restore-dialog">برگرداندن از لغو</button>
+    {% else %}
+    <span class="fb-hint">برگرداندن از لغو فقط با مدیر است.</span>
+    {% endif %}
+</div>
+{% endif %}
+
+{% for it in held_reasons %}
+<div role="alert" class="alert alert-soft alert-warning flex flex-col items-start gap-2">
+    <span class="text-sm font-semibold">پروژه معلق است: {{ it.stage.title }}</span>
+    {% if it.customer_comment %}<span class="text-xs">دلیل رد مشتری: {{ it.customer_comment }}</span>
+    {% elif it.reason %}<span class="text-xs">دلیل تعلیق: {{ it.reason }}</span>{% endif %}
+    {% if caps.stages_assign %}
+    <button type="button" class="btn btn-soft btn-sm" data-fb-open="resume-dialog-{{ it.stage.id }}">بازگشت به چرخه</button>
+    {% else %}
+    <span class="fb-hint">بازگشت به چرخه فقط با مدیر است.</span>
+    {% endif %}
+</div>
+{% endfor %}

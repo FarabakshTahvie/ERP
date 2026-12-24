@@ -1,0 +1,21 @@
+{% if key == "restore" %}
+<button type="button" class="{{ cls }}" data-fb-open="invoice-restore">برگرداندن فاکتور</button>
+{% elif key == "restore_blocked" %}
+<p class="fb-hint">برگرداندن فاکتور فقط با مدیر است.</p>
+{% elif key == "resume" %}
+<button type="button" class="{{ cls }}" data-fb-open="invoice-held">برگشت به چرخه</button>
+{% elif key == "resume_blocked" %}
+<p class="fb-hint">برگرداندن به چرخه فقط با مدیر است.</p>
+{% elif key == "extend" %}
+<button type="button" class="{{ cls }}" data-fb-open="invoice-extend">تمدید مهلت</button>
+{% elif key == "issue" %}
+<button type="button" class="{{ cls }}" data-fb-open="invoice-issue">پیش‌نمایش و صدور</button>
+{% elif key == "pay" %}
+<button type="button" class="{{ cls }}" data-fb-open="invoice-pay">ثبت پرداخت</button>
+{% elif key == "sms" %}
+<form method="post" action="{{ editor_url }}" data-fb-once class="w-full">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="resend_sms">
+    <button type="submit" class="{{ cls }}">ارسال پیامک</button>
+</form>
+{% endif %}

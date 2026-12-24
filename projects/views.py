@@ -45,7 +45,9 @@ from .services import (
     stage_approval_action, can_search_parties_for_purchase, NOT_SENT,
     update_visit_date, user_is_accountant, user_can_access_accounting,
     client_preview_files, resolve_billing_party,
+    suspended_stage_reasons, cancellation_event,
 )
+from utils import form_response
 from .proforma import (
     issue_proforma, proforma_stage, can_issue_proforma, issue_mode, issue_proforma_early,
 )
@@ -361,6 +363,24 @@ def technician_home_view(request, user):
     })
 
 
+def _management_context(project, stages):
+    """هدف دکمه‌های مدیریتی و دلیل تعلیق یا لغو. دیده‌شدن دکمه‌ها در تمپلیت با caps است."""
+    status = ProjectStage.Status
+    running = project.status == Project.Status.IN_PROGRESS
+    live = (status.IN_PROGRESS, status.WAITING_APPROVAL, status.SUSPENDED)
+    current = next((s for s in stages if s.status in live), stages[-1] if stages else None)
+    closed = project.status in (Project.Status.CANCELLED, Project.Status.COMPLETED)
+    invoice = getattr(project, "invoice", None)
+    return {
+        "suspend_target": next((s for s in stages if s.status == status.IN_PROGRESS), None) if running else None,
+        "cancel_target": None if closed else current,
+        "held_reasons": suspended_stage_reasons(project) if running else [],
+        "cancel_event": cancellation_event(project) if project.status == Project.Status.CANCELLED else None,
+        "invoice_live": bool(invoice and invoice.status != "cancelled"),
+        "invoice_cancelled": bool(invoice and invoice.status == "cancelled"),
+    }
+
+
 def _render_staff_project_view(request, project, highlight_stage_id=None):
     """
     یک صفحه‌ی واحد برای «مشاهده‌ی پروژه»: هم تکنسینِ ثبت‌کننده/مسئولان پروژه، هم تکنسین‌هایی
@@ -451,6 +471,7 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         "can_move": can_move,
         "move_current": move_current,
         "move_options": move_options,
+        **_management_context(project, stages),
     })
 
 
@@ -964,6 +985,32 @@ def _proforma_context(request, project):
     }
 
 
+def _primary_action(ctx):
+    """کلید دکمه‌ی اصلی؛ ترتیب شاخه‌ها همان جدول اولویت است. فقط نمایش؛ هیچ مجوزی نمی‌دهد."""
+    finance, deadline = ctx.get("finance"), ctx.get("deadline")
+    if ctx["cancelled"]:
+        if finance["project_cancelled"]:
+            return ""
+        return "restore" if finance["can_restore"] else "restore_blocked"
+    if finance and finance["held"]:
+        return "resume" if finance["held"]["can_resume"] else "resume_blocked"
+    if deadline and deadline["state"] == "expired" and ctx["can_extend"]:
+        return "extend"
+    if ctx["invoice"] is None:
+        return "issue" if ctx["can_issue"] or ctx["can_issue_early"] else ""
+    if not ctx["prices_open"]:
+        return "pay" if finance["can_pay"] else ""
+    return "sms" if ctx["can_sms"] else ""
+
+
+def _page_context(request, project):
+    """context کامل صفحه‌ی فاکتور؛ صفحه و تکه‌ی htmx هر دو از همین."""
+    ctx = _proforma_context(request, project)
+    ctx.update(_finance_context(request, project, ctx["invoice"]))
+    ctx["primary_action"] = _primary_action(ctx)
+    return ctx
+
+
 def _lines_total(project):
     return int(sum((l.total for l in build_invoice_lines(project)), Decimal("0")))
 
@@ -975,8 +1022,11 @@ def proforma_editor(request, project_id):
         raise Http404
     preview = None
 
-    def here():   # همان صفحه با حفظ next
-        return redirect(keep_next(request, reverse("projects:proforma_editor", args=[project.id])))
+    def here_url():   # همان صفحه با حفظ next
+        return keep_next(request, reverse("projects:proforma_editor", args=[project.id]))
+
+    def here():
+        return redirect(here_url())
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -1016,15 +1066,13 @@ def proforma_editor(request, project_id):
                     raise ValueError("پیش‌فاکتور هنوز صادر نشده است.")
                 extend_deadline(invoice=invoice, days_raw=request.POST.get("days"),
                                 reason=request.POST.get("reason"), actor=request.user)
-                messages.success(request, "مهلت تمدید شد؛ پیش‌فاکتور دوباره برای مشتری فعال است.")
-                return here()
+                return form_response.done(request, here_url(), "مهلت تمدید شد؛ پیش‌فاکتور دوباره برای مشتری فعال است.")
             elif action == "resend_sms":
                 invoice = getattr(project, "invoice", None)
                 if invoice is None:
                     raise ValueError("پیش‌فاکتور هنوز صادر نشده است.")
                 resend_invoice_sms(invoice=invoice, actor=request.user)
-                messages.success(request, "درخواست ارسال ثبت شد؛ نتیجه را در بخش «پیامک پیش‌فاکتور» ببینید.")
-                return here()
+                return form_response.done(request, here_url(), "درخواست ارسال ثبت شد؛ نتیجه را در بخش «پیامک پیش‌فاکتور» ببینید.")
             elif action == "restore_invoice":
                 invoice = getattr(project, "invoice", None)
                 if invoice is None:
@@ -1032,8 +1080,7 @@ def proforma_editor(request, project_id):
                 from finance.services import restore_invoice as restore_invoice_service
                 restore_invoice_service(invoice=invoice, reason=request.POST.get("reason"), actor=request.user,
                                         deadline_days=request.POST.get("days"))
-                messages.success(request, "فاکتور برگشت. پرداخت‌های ردشده‌ی قبلی برنمی‌گردند؛ مشتری باید پرداخت تازه ثبت کند.")
-                return here()
+                return form_response.done(request, here_url(), "فاکتور برگشت. پرداخت‌های ردشده‌ی قبلی برنمی‌گردند؛ مشتری باید پرداخت تازه ثبت کند.")
             elif action == "resume_held":
                 from .services import resume_suspended_stage
                 with transaction.atomic():
@@ -1045,15 +1092,12 @@ def proforma_editor(request, project_id):
                     if invoice is not None and deadline_open(invoice):
                         extend_deadline(invoice=invoice, days_raw=request.POST.get("days"),
                                         reason=request.POST.get("reason"), actor=request.user)
-                messages.success(request, "مرحله به چرخه برگشت و دوباره برای تایید مشتری فرستاده شد.")
-                return here()
+                return form_response.done(request, here_url(), "مرحله به چرخه برگشت و دوباره برای تایید مشتری فرستاده شد.")
         except ValueError as e:
-            messages.error(request, str(e))
-            return here()
+            return form_response.fail(request, here_url(), e)
         if preview is None:
             return here()
-    ctx = _proforma_context(request, project)
-    ctx.update(_finance_context(request, project, ctx["invoice"]))
+    ctx = _page_context(request, project)
     ctx["preview"] = preview
     set_crumb(request, "projects:staff_project_overview", project.name)
     return render(request, "projects/proforma_editor.html", ctx)
@@ -1061,11 +1105,11 @@ def proforma_editor(request, project_id):
 
 @login_required
 def proforma_body(request, project_id):
-    """فقط بخش جدول؛ بعد از هر ذخیره‌ی ردیف با htmx جایگزین می‌شود (صفحه رفرش نمی‌شود)."""
+    """بدنه‌ی صفحه (ستون‌ها و پنجره‌ها)؛ بعد از هر ذخیره‌ی ردیف با htmx جایگزین می‌شود."""
     project = get_object_or_404(Project, pk=project_id)
     if not can_edit_pricing(request.user, project):
         raise Http404
-    return render(request, "projects/partials/proforma_body.html", _proforma_context(request, project))
+    return render(request, "projects/partials/proforma_body.html", _page_context(request, project))
 
 
 @login_required

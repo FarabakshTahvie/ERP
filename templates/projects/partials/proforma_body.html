@@ -1,6 +1,7 @@
 {% load static custom_tags %}
+{% keep_next_url 'projects:proforma_editor' project.id as editor_url %}
 <div id="pf-body" class="flex flex-col gap-5"
-     data-fragment-url="{% url 'projects:proforma_body' project.id %}"
+     data-fragment-url="{% keep_next_url 'projects:proforma_body' project.id %}"
      data-preview-url="{% url 'projects:proforma_row_preview' project.id %}"
      data-save-url="{% url 'projects:proforma_row_save' project.id %}"
      data-delete-url="{% url 'projects:proforma_row_delete' project.id %}"
@@ -15,26 +16,8 @@
     {% elif deadline.state == 'expired' %}
     <div role="alert" class="alert alert-soft alert-error">
         {% icon "alert-circle" "w-4 h-4 shrink-0" %}
-        <span class="text-sm">مهلت تایید تمام شده و پیش‌فاکتور برای مشتری معلق است؛ مشتری نمی‌تواند تایید یا پرداخت کند و باید با دفتر تماس بگیرد. قیمت‌ها را اصلاح کنید و بعد مهلت را تمدید کنید.</span>
+        <span class="text-sm">مهلت تایید تمام شده و پیش‌فاکتور مهلت‌گذشته است؛ مشتری نمی‌تواند تایید یا پرداخت کند و باید با دفتر تماس بگیرد. قیمت‌ها را اصلاح کنید و بعد مهلت را تمدید کنید.</span>
     </div>
-    {% endif %}
-    {% if can_extend %}
-    <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="extend">
-        <h2 class="fb-section-title">{% if deadline.state == 'expired' %}تمدید مهلت و خروج از تعلیق{% else %}تمدید مهلت{% endif %}</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="fb-field">
-                <label class="fb-label" for="pf-extend-days">چند روز از امروز</label>
-                <input type="text" id="pf-extend-days" name="days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
-            </div>
-            <div class="fb-field sm:col-span-2">
-                <label class="fb-label" for="pf-extend-reason">دلیل (اجباری)</label>
-                <input type="text" id="pf-extend-reason" name="reason" required maxlength="300" class="input w-full">
-            </div>
-        </div>
-        <button type="submit" class="btn btn-primary btn-sm self-start">ثبت تمدید</button>
-    </form>
     {% endif %}
     {% endif %}
 
@@ -50,6 +33,13 @@
     </div>
     {% endif %}
 
+    {% if finance.cancelled and finance.project_cancelled %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-xs">پروژه هم لغو شده است. فاکتور فقط همراه پروژه برمی‌گردد؛ از «پروژه‌های معلق ← لغوشده» گزینه‌ی «بازگرداندن پروژه از لغو» را بزنید.</span>
+    </div>
+    {% endif %}
+
     {% if issued_early %}
     <div role="alert" class="alert alert-soft alert-info">
         {% icon "info" "w-4 h-4 shrink-0" %}
@@ -57,206 +47,268 @@
     </div>
     {% endif %}
 
-    <section class="fb-card fb-pad flex flex-col gap-5">
-        <div class="flex items-start justify-between gap-4 flex-wrap pb-5 border-b border-base-300">
-            <div class="flex items-center gap-2">
-                <img src="{% static 'icons/logo-invoice.svg' %}" alt=""
-                     class="h-12 bg-white rounded-field p-1.5 border border-base-300">
-                <span class="text-base font-bold text-primary">فرابخش تهویه</span>
-            </div>
-            <div class="text-xs flex flex-col gap-1">
-                <div><span class="fb-muted">طرف‌حساب:</span> <span class="font-semibold">{{ billing_party.name }}</span></div>
-                <div><span class="fb-muted">پروژه:</span> <span class="font-semibold">{{ project.name }}</span></div>
-                <div class="flex items-center gap-1">
-                    <span class="fb-muted">وضعیت:</span>
-                    {% if invoice %}
-                    <span class="fb-badge fb-badge-neutral">{{ invoice.get_status_display }}</span>
-                    <span class="font-technical">{{ invoice.number|fa_digits }}</span>
+    {% if finance.held %}
+    <section class="fb-card fb-pad flex flex-col gap-2">
+        <h2 class="fb-section-title">مشتری پیش‌فاکتور را رد کرده است</h2>
+        {% if finance.held.comment %}<p class="fb-inset text-sm">دلیل مشتری: {{ finance.held.comment }}</p>
+        {% else %}<p class="fb-hint">دلیلی ثبت نشده است.</p>{% endif %}
+        <p class="fb-hint">ردیف‌ها را همین‌جا اصلاح کنید. بعد از اصلاح، مدیر مرحله را به چرخه برمی‌گرداند و مشتری دوباره درخواست تایید می‌گیرد.</p>
+    </section>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_17rem] gap-5 items-start">
+        <div class="flex flex-col gap-5 min-w-0">
+            <section class="fb-card fb-pad flex flex-col gap-4">
+                <div class="flex items-start justify-between gap-4 flex-wrap pb-4 border-b border-base-300">
+                    <div class="flex items-center gap-2">
+                        <img src="{% static 'icons/logo-invoice.svg' %}" alt=""
+                             class="h-12 bg-white rounded-field p-1.5 border border-base-300">
+                        <span class="text-base font-bold text-primary">فرابخش تهویه</span>
+                    </div>
+                    <div class="text-xs flex flex-col gap-1">
+                        <div><span class="fb-muted">طرف‌حساب:</span> <span class="font-semibold">{{ billing_party.name }}</span></div>
+                        <div><span class="fb-muted">پروژه:</span> <span class="font-semibold">{{ project.name }}</span></div>
+                        <div class="flex items-center gap-1">
+                            <span class="fb-muted">وضعیت:</span>
+                            {% if invoice %}
+                            <span class="fb-badge fb-badge-neutral">{{ invoice.get_status_display }}</span>
+                            <span class="font-technical">{{ invoice.number|fa_digits }}</span>
+                            {% else %}
+                            <span class="fb-badge fb-badge-warning">هنوز صادر نشده</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <p class="fb-hint">قیمت خدمت = مقدار × قیمت واحد. کالاهای زیر هر خدمت قیمت ندارند و مشتری نمی‌بیندشان؛ تکنسین مصرف را روی همین کالاها ثبت می‌کند.</p>
+
+                {% if editable %}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" class="btn btn-dash btn-primary btn-sm w-full" data-add="service">{% icon "plus" "w-4 h-4" %} افزودن خدمت</button>
+                    <button type="button" class="btn btn-dash btn-sm w-full" data-add="extra">{% icon "plus" "w-4 h-4" %} ردیف اضافه یا تخفیف</button>
+                </div>
+                <div class="hidden fb-inset" data-add-mount></div>
+                {% endif %}
+
+                <div class="overflow-x-auto">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr class="text-xs fb-muted">
+                                <th class="w-12 text-center font-medium">ردیف</th>
+                                <th class="font-medium">شرح</th>
+                                <th class="text-center font-medium">مقدار</th>
+                                <th class="text-center font-medium">مبلغ واحد (تومان)</th>
+                                <th class="text-center font-medium">جمع (تومان)</th>
+                                {% if editable %}<th class="w-24"><span class="sr-only">عملیات</span></th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for s in summary.services %}
+                            <tr data-row data-kind="service" data-pk="{{ s.line.pk }}" data-json="{{ s.json }}">
+                                <td class="text-center font-technical">{{ forloop.counter|fa_digits }}</td>
+                                <td>
+                                    <div class="font-medium">{{ s.line.service.name }}</div>
+                                    {% if s.materials %}<div class="text-xs fb-muted">کالاهای فرم مصرف: {% for m in s.materials %}{{ m.item.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</div>{% endif %}
+                                </td>
+                                <td class="text-center"><span class="font-technical">{{ s.line.qty|floatformat:"-2"|fa_digits }}</span>{% if s.line.unit_label %} {{ s.line.unit_label }}{% endif %}</td>
+                                <td class="text-center font-technical">{{ s.line.unit_price|intcomma_fa }}</td>
+                                <td class="text-center font-technical font-semibold">{{ s.total|intcomma_fa }}</td>
+                                {% if editable %}
+                                <td>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" class="btn btn-ghost btn-xs btn-square" data-edit aria-label="ویرایش ردیف">{% icon "pencil" "w-4 h-4" %}</button>
+                                        <button type="button" class="btn btn-soft btn-error btn-xs btn-square" data-delete aria-label="حذف ردیف">{% icon "trash-2" "w-4 h-4" %}</button>
+                                    </div>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% if editable %}<tr class="hidden"><td colspan="6"><div data-editor-mount class="fb-inset"></div></td></tr>{% endif %}
+                            {% endfor %}
+
+                            {% with base=summary.services|length %}
+                            {% for x in summary.extras %}
+                            <tr data-row data-kind="extra" data-pk="{{ x.line.pk }}" data-json="{{ x.json }}">
+                                <td class="text-center font-technical">{{ forloop.counter|add:base|fa_digits }}</td>
+                                <td>
+                                    <span class="font-medium">{{ x.line.title }}</span>
+                                    <span class="fb-badge {% if x.line.kind == 'discount' %}fb-badge-success{% else %}fb-badge-warning{% endif %}">{{ x.line.get_kind_display }}</span>
+                                </td>
+                                <td class="text-center"><span class="font-technical">{{ x.line.qty|floatformat:"-2"|fa_digits }}</span>{% if x.line.unit_label %} {{ x.line.unit_label }}{% endif %}</td>
+                                <td class="text-center font-technical">{{ x.line.unit_price|intcomma_fa }}</td>
+                                <td class="text-center font-technical font-semibold">{{ x.total|intcomma_fa }}</td>
+                                {% if editable %}
+                                <td>
+                                    <div class="flex items-center justify-end gap-1">
+                                        <button type="button" class="btn btn-ghost btn-xs btn-square" data-edit aria-label="ویرایش ردیف">{% icon "pencil" "w-4 h-4" %}</button>
+                                        <button type="button" class="btn btn-soft btn-error btn-xs btn-square" data-delete aria-label="حذف ردیف">{% icon "trash-2" "w-4 h-4" %}</button>
+                                    </div>
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% if editable %}<tr class="hidden"><td colspan="6"><div data-editor-mount class="fb-inset"></div></td></tr>{% endif %}
+                            {% endfor %}
+                            {% endwith %}
+
+                            {% for l in summary.manual_lines %}
+                            <tr>
+                                <td class="text-center font-technical">—</td>
+                                <td><span class="font-medium">{{ l.title }}</span> <span class="fb-badge fb-badge-info">ردیف دستی</span></td>
+                                <td class="text-center font-technical">{{ l.qty|floatformat:"-2"|fa_digits }}</td>
+                                <td class="text-center font-technical">{{ l.unit_price|intcomma_fa }}</td>
+                                <td class="text-center font-technical font-semibold">{{ l.total|intcomma_fa }}</td>
+                                {% if editable %}<td></td>{% endif %}
+                            </tr>
+                            {% endfor %}
+
+                            {% if not summary.services and not summary.extras and not summary.manual_lines %}
+                            <tr><td colspan="6" class="fb-empty">هنوز ردیفی ثبت نشده است.</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <p class="fb-error hidden" role="alert" data-pf-delete-error></p>
+
+                <div class="flex flex-col">
+                    {% for f in summary.fees %}
+                    <div class="flex items-center justify-between gap-2 flex-wrap py-2 border-t border-base-300" data-fee-row data-field="{{ f.field }}" data-raw="{{ f.raw }}">
+                        <span class="text-sm">{{ f.label }}</span>
+                        <div class="flex items-center gap-2">
+                            <div data-fee-value class="flex items-center gap-2 flex-wrap">
+                                <span data-fee-text class="font-technical text-sm">{% if f.value %}{{ f.value|intcomma_fa }} تومان{% else %}—{% endif %}</span>
+                            </div>
+                            {% if editable %}<button type="button" class="btn btn-ghost btn-xs btn-square" data-fee-edit aria-label="ویرایش {{ f.label }}">{% icon "pencil" "w-4 h-4" %}</button>{% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    <div class="flex items-center justify-between gap-2 flex-wrap py-2 border-t border-base-300" data-fee-row data-field="contract_date" data-raw="{{ summary.contract_raw }}">
+                        <span class="text-sm">تاریخ قرارداد</span>
+                        <div class="flex items-center gap-2">
+                            <div data-fee-value class="flex items-center gap-2 flex-wrap">
+                                <span data-fee-text class="font-technical text-sm">{% if summary.contract_date %}{{ summary.contract_date|to_jalali:"%Y/%m/%d" }}{% else %}—{% endif %}</span>
+                            </div>
+                            {% if editable %}<button type="button" class="btn btn-ghost btn-xs btn-square" data-fee-edit aria-label="ویرایش تاریخ قرارداد">{% icon "pencil" "w-4 h-4" %}</button>{% endif %}
+                        </div>
+                    </div>
+                    {% if summary.participants_cost %}
+                    <div class="flex items-center justify-between gap-2 flex-wrap py-2 border-t border-base-300">
+                        <span class="text-sm">هزینه‌ی عوامل اجرایی بیرونی</span>
+                        <span class="font-technical text-sm">{{ summary.participants_cost|intcomma_fa }} تومان</span>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+
+            {% if invoice %}
+            <section class="fb-card fb-pad flex flex-col gap-3" id="invoice-payments">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="fb-section-title">پرداخت‌ها و وضعیت فاکتور</h2>
+                    <span class="fb-badge {% if finance.cancelled %}fb-badge-error{% elif invoice.status == 'paid' %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{{ invoice.get_status_display }}</span>
+                </div>
+                {% for p in finance.payments %}
+                <a href="{% nav_url 'finance:payment_detail' p.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs hover:bg-base-300">
+                    <span>{{ p.get_method_display }} — <span class="font-technical">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</span></span>
+                    <span class="flex items-center gap-2">
+                        <span class="font-technical font-bold">{{ p.amount|intcomma_fa }}</span>
+                        <span class="fb-badge fb-badge-{{ p.status_variant }}">{{ p.status_label }}</span>
+                    </span>
+                </a>
+                {% empty %}<p class="fb-hint">پرداختی ثبت نشده است.</p>{% endfor %}
+            </section>
+            {% endif %}
+
+            {% if invoice and can_sms %}
+            <form method="post" action="{{ editor_url }}" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="resend_sms">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="fb-section-title">پیامک پیش‌فاکتور</h2>
+                    {% if last_sms %}
+                    <span class="fb-badge {% if last_sms.status == 'failed' %}fb-badge-error{% elif last_sms.status == 'sms_sent' or last_sms.status == 'seen' %}fb-badge-success{% else %}fb-badge-warning{% endif %}">
+                        {{ last_sms.get_status_display }} — <span class="font-technical">{{ last_sms.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
+                    </span>
                     {% else %}
-                    <span class="fb-badge fb-badge-warning">هنوز صادر نشده</span>
+                    <span class="fb-badge fb-badge-warning">هنوز پیامکی نرفته</span>
                     {% endif %}
                 </div>
-            </div>
-        </div>
-
-        <p class="fb-hint">قیمت خدمت = مقدار × قیمت واحد. کالاهای زیر هر خدمت قیمت ندارند و مشتری نمی‌بیندشان؛ تکنسین مصرف را روی همین کالاها ثبت می‌کند.</p>
-
-        <div class="overflow-x-auto">
-            <table class="table table-sm">
-                <thead>
-                    <tr class="text-xs fb-muted">
-                        <th class="w-12 text-center font-medium">ردیف</th>
-                        <th class="font-medium">شرح</th>
-                        <th class="text-center font-medium">مقدار</th>
-                        <th class="text-center font-medium">مبلغ واحد (تومان)</th>
-                        <th class="text-center font-medium">جمع (تومان)</th>
-                        {% if editable %}<th class="w-24"><span class="sr-only">عملیات</span></th>{% endif %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for s in summary.services %}
-                    <tr data-row data-kind="service" data-pk="{{ s.line.pk }}" data-json="{{ s.json }}">
-                        <td class="text-center font-technical">{{ forloop.counter|fa_digits }}</td>
-                        <td>
-                            <div class="font-medium">{{ s.line.service.name }}</div>
-                            {% if s.materials %}<div class="text-xs fb-muted">کالاهای فرم مصرف: {% for m in s.materials %}{{ m.item.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</div>{% endif %}
-                        </td>
-                        <td class="text-center"><span class="font-technical">{{ s.line.qty|floatformat:"-2"|fa_digits }}</span>{% if s.line.unit_label %} {{ s.line.unit_label }}{% endif %}</td>
-                        <td class="text-center font-technical">{{ s.line.unit_price|intcomma_fa }}</td>
-                        <td class="text-center font-technical font-semibold">{{ s.total|intcomma_fa }}</td>
-                        {% if editable %}
-                        <td>
-                            <div class="flex items-center justify-end gap-1">
-                                <button type="button" class="btn btn-ghost btn-xs btn-square" data-edit aria-label="ویرایش ردیف">{% icon "pencil" "w-4 h-4" %}</button>
-                                <button type="button" class="btn btn-soft btn-error btn-xs btn-square" data-delete aria-label="حذف ردیف">{% icon "trash-2" "w-4 h-4" %}</button>
-                            </div>
-                        </td>
-                        {% endif %}
-                    </tr>
-                    {% if editable %}<tr class="hidden"><td colspan="6"><div data-editor-mount class="fb-inset"></div></td></tr>{% endif %}
-                    {% endfor %}
-
-                    {% with base=summary.services|length %}
-                    {% for x in summary.extras %}
-                    <tr data-row data-kind="extra" data-pk="{{ x.line.pk }}" data-json="{{ x.json }}">
-                        <td class="text-center font-technical">{{ forloop.counter|add:base|fa_digits }}</td>
-                        <td>
-                            <span class="font-medium">{{ x.line.title }}</span>
-                            <span class="fb-badge {% if x.line.kind == 'discount' %}fb-badge-success{% else %}fb-badge-warning{% endif %}">{{ x.line.get_kind_display }}</span>
-                        </td>
-                        <td class="text-center"><span class="font-technical">{{ x.line.qty|floatformat:"-2"|fa_digits }}</span>{% if x.line.unit_label %} {{ x.line.unit_label }}{% endif %}</td>
-                        <td class="text-center font-technical">{{ x.line.unit_price|intcomma_fa }}</td>
-                        <td class="text-center font-technical font-semibold">{{ x.total|intcomma_fa }}</td>
-                        {% if editable %}
-                        <td>
-                            <div class="flex items-center justify-end gap-1">
-                                <button type="button" class="btn btn-ghost btn-xs btn-square" data-edit aria-label="ویرایش ردیف">{% icon "pencil" "w-4 h-4" %}</button>
-                                <button type="button" class="btn btn-soft btn-error btn-xs btn-square" data-delete aria-label="حذف ردیف">{% icon "trash-2" "w-4 h-4" %}</button>
-                            </div>
-                        </td>
-                        {% endif %}
-                    </tr>
-                    {% if editable %}<tr class="hidden"><td colspan="6"><div data-editor-mount class="fb-inset"></div></td></tr>{% endif %}
-                    {% endfor %}
-                    {% endwith %}
-
-                    {% for l in summary.manual_lines %}
-                    <tr>
-                        <td class="text-center font-technical">—</td>
-                        <td><span class="font-medium">{{ l.title }}</span> <span class="fb-badge fb-badge-info">ردیف دستی</span></td>
-                        <td class="text-center font-technical">{{ l.qty|floatformat:"-2"|fa_digits }}</td>
-                        <td class="text-center font-technical">{{ l.unit_price|intcomma_fa }}</td>
-                        <td class="text-center font-technical font-semibold">{{ l.total|intcomma_fa }}</td>
-                        {% if editable %}<td></td>{% endif %}
-                    </tr>
-                    {% endfor %}
-
-                    {% if not summary.services and not summary.extras and not summary.manual_lines %}
-                    <tr><td colspan="6" class="fb-empty">هنوز ردیفی ثبت نشده است.</td></tr>
-                    {% endif %}
-                </tbody>
-            </table>
-        </div>
-
-        <p class="fb-error hidden" role="alert" data-pf-delete-error></p>
-
-        {% if editable %}
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button type="button" class="btn btn-dash btn-primary btn-sm w-full" data-add="service">{% icon "plus" "w-4 h-4" %} افزودن خدمت</button>
-            <button type="button" class="btn btn-dash btn-sm w-full" data-add="extra">{% icon "plus" "w-4 h-4" %} ردیف اضافه یا تخفیف</button>
-        </div>
-        <div class="hidden fb-inset" data-add-mount></div>
-        {% endif %}
-
-        <div class="flex flex-col">
-            {% for f in summary.fees %}
-            <div class="flex items-center justify-between gap-2 flex-wrap py-2 border-t border-base-300" data-fee-row data-field="{{ f.field }}" data-raw="{{ f.raw }}">
-                <span class="text-sm">{{ f.label }}</span>
-                <div class="flex items-center gap-2">
-                    <div data-fee-value class="flex items-center gap-2 flex-wrap">
-                        <span data-fee-text class="font-technical text-sm">{% if f.value %}{{ f.value|intcomma_fa }} تومان{% else %}—{% endif %}</span>
-                    </div>
-                    {% if editable %}<button type="button" class="btn btn-ghost btn-xs btn-square" data-fee-edit aria-label="ویرایش {{ f.label }}">{% icon "pencil" "w-4 h-4" %}</button>{% endif %}
-                </div>
-            </div>
-            {% endfor %}
-            <div class="flex items-center justify-between gap-2 flex-wrap py-2 border-t border-base-300" data-fee-row data-field="contract_date" data-raw="{{ summary.contract_raw }}">
-                <span class="text-sm">تاریخ قرارداد</span>
-                <div class="flex items-center gap-2">
-                    <div data-fee-value class="flex items-center gap-2 flex-wrap">
-                        <span data-fee-text class="font-technical text-sm">{% if summary.contract_date %}{{ summary.contract_date|to_jalali:"%Y/%m/%d" }}{% else %}—{% endif %}</span>
-                    </div>
-                    {% if editable %}<button type="button" class="btn btn-ghost btn-xs btn-square" data-fee-edit aria-label="ویرایش تاریخ قرارداد">{% icon "pencil" "w-4 h-4" %}</button>{% endif %}
-                </div>
-            </div>
-            {% if summary.participants_cost %}
-            <div class="flex items-center justify-between gap-2 flex-wrap py-2 border-t border-base-300">
-                <span class="text-sm">هزینه‌ی عوامل اجرایی بیرونی</span>
-                <span class="font-technical text-sm">{{ summary.participants_cost|intcomma_fa }} تومان</span>
-            </div>
+                <p class="fb-hint">بعد از ویرایش، پیامک خودکار نمی‌رود؛ هر وقت لازم بود خودتان بفرستید. متن همان «پیش‌فاکتور شما ثبت شد» است با نام کاربری (شماره‌ی موبایل) و لینک صفحه‌ی فاکتور. رمز در پیامک نیست؛ مشتری با «ورود با کد پیامکی» وارد می‌شود. اگر طرف‌حساب حساب ورود نداشته باشد، همین دکمه حسابش را می‌سازد و رمزش را در پیامک می‌فرستد.</p>
+                <button type="submit" class="btn btn-soft btn-sm self-start">{% icon "send" "w-4 h-4" %} ارسال پیامک به طرف‌حساب</button>
+            </form>
             {% endif %}
         </div>
 
-        <div class="flex justify-end">
-            <div class="w-full md:w-80 flex flex-col gap-2 text-sm">
-                <div class="flex justify-between gap-2 font-bold">
-                    <span>جمع پیش‌فاکتور</span>
+        <aside class="order-first lg:order-none lg:sticky lg:top-20 flex flex-col gap-3 min-w-0">
+            <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
+                <div class="flex justify-between gap-2 flex-wrap font-bold">
+                    <span>{% if invoice and invoice.document_type == 'final' %}جمع فاکتور{% else %}جمع پیش‌فاکتور{% endif %}</span>
                     <span><span class="font-technical" data-grand>{{ summary.grand_total|intcomma_fa }}</span> تومان</span>
                 </div>
                 {% if invoice %}
-                <div class="flex justify-between gap-2 text-success">
+                <div class="flex justify-between gap-2 flex-wrap text-success">
                     <span>پرداخت‌شده</span><span><span class="font-technical">{{ invoice.paid_amount|intcomma_fa }}</span> تومان</span>
                 </div>
-                <div class="flex justify-between gap-2 border-t border-base-300 pt-2">
+                <div class="flex justify-between gap-2 flex-wrap border-t border-base-300 pt-2">
                     <span>مانده</span><span><span class="font-technical">{{ invoice.remaining_amount|intcomma_fa }}</span> تومان</span>
                 </div>
+                <div class="flex justify-between gap-2 text-xs">
+                    <span class="fb-muted">مهلت تایید</span>
+                    <span>{% if deadline.state == 'active' %}<span class="font-technical">{{ deadline.last_day|to_jalali:"%Y/%m/%d" }}</span>{% elif deadline.state == 'expired' %}<span class="text-error">گذشته</span>{% else %}—{% endif %}</span>
+                </div>
+                <div class="flex justify-between gap-2 text-xs">
+                    <span class="fb-muted">سررسید</span>
+                    <span class="font-technical">{{ invoice.due_date|to_jalali:"%Y/%m/%d"|default:"—" }}</span>
+                </div>
                 {% endif %}
-            </div>
-        </div>
-    </section>
+            </section>
 
-    {% if invoice and can_sms %}
-    <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="resend_sms">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h2 class="fb-section-title">پیامک پیش‌فاکتور</h2>
-            {% if last_sms %}
-            <span class="fb-badge {% if last_sms.status == 'failed' %}fb-badge-error{% elif last_sms.status == 'sms_sent' or last_sms.status == 'seen' %}fb-badge-success{% else %}fb-badge-warning{% endif %}">
-                {{ last_sms.get_status_display }} — <span class="font-technical">{{ last_sms.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
-            </span>
-            {% else %}
-            <span class="fb-badge fb-badge-warning">هنوز پیامکی نرفته</span>
-            {% endif %}
+            <section class="fb-card fb-pad flex flex-col gap-2">
+                {% if primary_action %}
+                <div class="hidden lg:block">
+                    {% include "projects/partials/proforma_action.html" with key=primary_action cls="btn btn-primary btn-sm w-full" %}
+                </div>
+                {% endif %}
+                <h2 class="fb-section-title">سایر اقدام‌ها</h2>
+                <div class="grid grid-cols-2 lg:grid-cols-1 gap-2">
+                    {% if finance.can_pay and primary_action != "pay" %}
+                    <button type="button" class="btn btn-soft btn-sm" data-fb-open="invoice-pay">ثبت پرداخت</button>
+                    {% endif %}
+                    {% if finance.can_due %}
+                    <button type="button" class="btn btn-soft btn-sm" data-fb-open="invoice-due">سررسید</button>
+                    {% endif %}
+                    {% if can_extend and primary_action != "extend" %}
+                    <button type="button" class="btn btn-soft btn-sm" data-fb-open="invoice-extend">تمدید مهلت</button>
+                    {% endif %}
+                    {% if finance.can_adjust %}
+                    <button type="button" class="btn btn-soft btn-sm" data-fb-open="invoice-adjust">ردیف دستی</button>
+                    {% endif %}
+                    {% if invoice %}
+                    <a href="{% url 'finance:portal_invoice_pdf' invoice.uuid %}" class="btn btn-soft btn-sm">{% icon "download" "w-4 h-4" %} PDF</a>
+                    <a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="btn btn-soft btn-sm">{% icon "eye" "w-4 h-4" %} صفحه‌ی مشتری</a>
+                    {% elif summary.services %}
+                    <a href="{% url 'projects:proforma_preview_pdf' project.id %}" class="btn btn-soft btn-sm">{% icon "download" "w-4 h-4" %} PDF پیش‌نمایش</a>
+                    {% endif %}
+                </div>
+                {% if finance.can_cancel %}
+                <div class="border-t border-base-300 pt-2">
+                    <button type="button" class="btn btn-soft btn-error btn-sm w-full" data-fb-open="invoice-cancel">لغو فاکتور…</button>
+                </div>
+                {% endif %}
+            </section>
+        </aside>
+    </div>
+
+    {% if primary_action %}
+    <div class="fb-sticky-bar lg:hidden">
+        <span class="text-xs min-w-0">
+            {% if invoice %}مانده: <span class="font-technical">{{ invoice.remaining_amount|intcomma_fa }}</span>{% else %}جمع: <span class="font-technical">{{ summary.grand_total|intcomma_fa }}</span>{% endif %}
+        </span>
+        <div class="shrink-0">
+            {% include "projects/partials/proforma_action.html" with key=primary_action cls="btn btn-primary btn-sm" %}
         </div>
-        <p class="fb-hint">بعد از ویرایش، پیامک خودکار نمی‌رود؛ هر وقت لازم بود خودتان بفرستید. متن همان «پیش‌فاکتور شما ثبت شد» است با نام کاربری (شماره‌ی موبایل) و لینک صفحه‌ی فاکتور. رمز در پیامک نیست؛ مشتری با «ورود با کد پیامکی» وارد می‌شود. اگر طرف‌حساب حساب ورود نداشته باشد، همین دکمه حسابش را می‌سازد و رمزش را در پیامک می‌فرستد.</p>
-        <button type="submit" class="btn btn-soft btn-sm self-start">{% icon "send" "w-4 h-4" %} ارسال پیامک به طرف‌حساب</button>
-    </form>
+    </div>
     {% endif %}
 
-    {% if can_issue or can_issue_early %}
-    <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
-        {% csrf_token %}
-        <input type="hidden" name="action" value="preview">
-        <h2 class="fb-section-title">{% if can_issue_early %}صدور زودهنگام پیش‌فاکتور{% else %}صدور پیش‌فاکتور{% endif %}</h2>
-        {% if can_issue_early %}
-        <div role="alert" class="alert alert-soft alert-info">
-            {% icon "info" "w-4 h-4 shrink-0" %}
-            <span class="text-xs">مرحله‌ی بازدید هنوز تمام نشده. با صدور، مشتری همین حالا پیش‌فاکتور را در پرتال می‌بیند و می‌تواند تایید و پرداخت کند. مرحله‌ی صدور پیش‌فاکتور وقتی نوبتش برسد خودکار تمام می‌شود.</span>
-        </div>
-        {% endif %}
-        <div class="fb-field max-w-xs">
-            <label class="fb-label" for="pf-deadline">مهلت تایید مشتری (روز)</label>
-            <input type="text" id="pf-deadline" name="deadline_days" value="1" data-digits maxlength="2" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
-            <span class="fb-hint">مشتری تا ساعت ۲۴ روز آخر مهلت دارد؛ مثلاً امروز با مهلت ۱ روز یعنی تا ساعت ۲۴ فردا.</span>
-        </div>
-        <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="send_sms" class="checkbox checkbox-sm" {% if can_issue %}checked{% endif %}>
-            <span class="text-sm">پیامک پیش‌فاکتور همراه با نام کاربری و رمز عبور برای طرف‌حساب ارسال شود</span>
-        </label>
-        <button type="submit" class="btn btn-primary btn-sm self-start">پیش‌نمایش پیش‌فاکتور مشتری</button>
-    </form>
-    {% endif %}
+    {% include "projects/partials/proforma_finance.html" %}
 
     {% if editable %}
     {{ services_data|json_script:"services-data" }}

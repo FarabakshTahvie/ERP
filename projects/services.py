@@ -700,6 +700,26 @@ def _current_stage(project):
     return next((s for s in stages if s.status in live), stages[-1] if stages else None)
 
 
+def suspended_stage_reasons(project):
+    """مرحله‌های معلق با آخرین دلیل ثبت‌شده و دلیل رد مشتری؛ منبع مشترک صفحه‌ی مراحل و held_detail."""
+    rows = []
+    for stage in project.stages.filter(status=ProjectStage.Status.SUSPENDED).order_by("order"):
+        event = stage.events.order_by("-created_at").first()
+        approval = stage.approvals.order_by("-sent_at").first()
+        rows.append({
+            "stage": stage,
+            "reason": event.comment if event else "",
+            "customer_comment": approval.comment if approval and approval.decision == "rejected" else "",
+        })
+    return rows
+
+
+def cancellation_event(project):
+    """آخرین رویداد لغو پروژه یا None."""
+    return (StageEvent.objects.filter(stage__project=project, comment__startswith=CANCEL_EVENT_PREFIX)
+            .select_related("actor").order_by("-created_at").first())
+
+
 @transaction.atomic
 def suspend_stage(stage, actor, comment):
     """تعلیق دستی توسط مدیر: فقط مرحله‌ی «در حال انجام» از پروژه‌ی در حال اجرا. مسئول و استخر دست نمی‌خورند."""

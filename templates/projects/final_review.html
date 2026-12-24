@@ -3,6 +3,7 @@
 {% block title %}بازبینی نهایی: {{ project.name }} | فرابخش{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
+    {% include "projects/partials/project_tabs.html" with active="review" %}
     <!-- ۱. سرصفحه -->
     <div class="fb-card fb-pad flex flex-col gap-3">
         <div class="flex items-center justify-between flex-wrap gap-2">

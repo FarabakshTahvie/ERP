@@ -20,6 +20,7 @@ from projects.usage import project_usage_by_stage
 from projects.models import Project, ProjectCost, StageKind
 from utils.jalali_forms import JalaliDateField
 from utils.generic_table import build_table_context, render_table
+from utils.form_response import done, fail, is_dialog
 from utils.jalali import jalali_str, to_fa_digits
 from utils.navigation import keep_next, redirect_next, safe_internal_path, set_crumb
 from utils.utils import separate_digits
@@ -50,12 +51,14 @@ def _q(value):
     return to_fa_digits(format(value.normalize(), "f"))
 
 
-def _to_proforma(request, project):
-    return redirect(keep_next(request, reverse("projects:proforma_editor", args=[project.id])))
+def _proforma_url(request, project):
+    return keep_next(request, reverse("projects:proforma_editor", args=[project.id]))
 
 
-def _to_project_file(request, project_id):
-    return redirect(keep_next(request, reverse("finance:accounting_project", args=[project_id])))
+def _project_file_url(request, project_id, anchor=""):
+    """anchor فقط برای فرم پنجره‌ای اضافه می‌شود تا ریدایرکت ارسال عادی همان قبلی بماند."""
+    url = keep_next(request, reverse("finance:accounting_project", args=[project_id]))
+    return url + anchor if anchor and is_dialog(request) else url
 
 
 # ---------- نمای کلی ----------
@@ -526,16 +529,15 @@ def purchase_edit(request, purchase_id):
 @require_POST
 def project_add_cost(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
+    back = _project_file_url(request, project.id, "#costs")
     try:
         cost = ops.add_project_cost(project=project, kind=request.POST.get("kind"), title=request.POST.get("title"),
                                     amount_raw=request.POST.get("amount"), actor=request.user)
         accounting.log_event(kind="cost", project=project, actor=request.user, amount=cost.amount,
                              text=f"هزینه ثبت شد: {cost.title}")
     except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, "هزینه ثبت شد.")
-    return _to_project_file(request, project.id)
+        return fail(request, back, e)
+    return done(request, back, "هزینه ثبت شد.")
 
 
 @login_required
@@ -544,6 +546,7 @@ def project_add_cost(request, project_id):
 def project_delete_cost(request, cost_id):
     from projects.models import ProjectCost
     cost = get_object_or_404(ProjectCost.objects.select_related("project"), pk=cost_id)
+    back = _project_file_url(request, cost.project_id, "#costs")
     reason = (request.POST.get("reason") or "").strip()
     try:
         if not reason:
@@ -553,10 +556,8 @@ def project_delete_cost(request, cost_id):
         accounting.log_event(kind="cost", project=project, actor=request.user, amount=-amount,
                              text=f"هزینه حذف شد: {title} — {reason}")
     except ValueError as e:
-        messages.error(request, str(e))
-        return _to_project_file(request, cost.project_id)
-    messages.success(request, "هزینه حذف شد.")
-    return _to_project_file(request, project.id)
+        return fail(request, back, e)
+    return done(request, back, "هزینه حذف شد.")
 
 
 @login_required
@@ -565,6 +566,7 @@ def project_delete_cost(request, cost_id):
 def project_adjust_invoice(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
     invoice = getattr(project, "invoice", None)
+    back = _proforma_url(request, project)
     try:
         if invoice is None:
             raise ValueError("این پروژه فاکتور ندارد.")
@@ -572,10 +574,8 @@ def project_adjust_invoice(request, project_id):
             invoice=invoice, title=request.POST.get("title"), amount_raw=request.POST.get("amount"),
             kind=request.POST.get("kind"), reason=request.POST.get("reason"), actor=request.user)
     except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, "ردیف به فاکتور اضافه شد.")
-    return _to_proforma(request, project)
+        return fail(request, back, e)
+    return done(request, back, "ردیف به فاکتور اضافه شد.")
 
 
 @login_required
@@ -584,6 +584,7 @@ def project_adjust_invoice(request, project_id):
 def project_add_payment(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
     invoice = getattr(project, "invoice", None)
+    back = _proforma_url(request, project)
     try:
         if invoice is None:
             raise ValueError("این پروژه فاکتور ندارد.")
@@ -605,13 +606,12 @@ def project_add_payment(request, project_id):
             cheque_due_date=cheque_due,
             actor=request.user)
     except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, "پرداخت ثبت شد.")
-        warning = cheque_due_warning(cheque_due) if request.POST.get("method") == "cheque" else ""
-        if warning:
-            messages.warning(request, warning)
-    return _to_proforma(request, project)
+        return fail(request, back, e)
+    messages.success(request, "پرداخت ثبت شد.")
+    warning = cheque_due_warning(cheque_due) if request.POST.get("method") == "cheque" else ""
+    if warning:
+        messages.warning(request, warning)
+    return done(request, back)
 
 
 @login_required
@@ -620,6 +620,7 @@ def project_add_payment(request, project_id):
 def project_set_due(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
     invoice = getattr(project, "invoice", None)
+    back = _proforma_url(request, project)
     try:
         if invoice is None:
             raise ValueError("این پروژه فاکتور ندارد.")
@@ -630,10 +631,8 @@ def project_set_due(request, project_id):
             raise ValueError(" ".join(e.messages))
         set_invoice_due_date(invoice=invoice, due_date=due, actor=request.user)
     except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, "سررسید ثبت شد." if due else "سررسید پاک شد.")
-    return _to_proforma(request, project)
+        return fail(request, back, e)
+    return done(request, back, "سررسید ثبت شد." if due else "سررسید پاک شد.")
 
 
 @login_required
@@ -642,15 +641,14 @@ def project_set_due(request, project_id):
 def project_cancel_invoice(request, project_id):
     project = get_object_or_404(Project, pk=project_id)
     invoice = getattr(project, "invoice", None)
+    back = _proforma_url(request, project)
     try:
         if invoice is None:
             raise ValueError("این پروژه فاکتور ندارد.")
         cancel_invoice(invoice=invoice, reason=request.POST.get("reason"), actor=request.user)
     except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, "فاکتور لغو شد.")
-    return _to_proforma(request, project)
+        return fail(request, back, e)
+    return done(request, back, "فاکتور لغو شد.")
 
 
 

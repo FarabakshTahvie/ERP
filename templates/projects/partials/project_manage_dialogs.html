@@ -1,0 +1,111 @@
+{% load custom_tags %}
+{% if caps.stages_assign and project.status == 'in_progress' %}
+<dialog id="assign-dialog" class="modal">
+    <div class="modal-box max-w-md flex flex-col gap-3">
+        <h3 class="font-bold text-base">تغییر مسئول</h3>
+        <div id="assign-dialog-body" data-fb-slot class="text-sm">در حال بارگذاری…</div>
+        <button type="button" class="btn btn-ghost btn-sm self-start" data-fb-close>بستن</button>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
+
+{% if caps.stages_assign and suspend_target %}
+<dialog id="suspend-dialog" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base">تعلیق پروژه</h3>
+        <p class="text-xs fb-muted">مرحله‌ی «{{ suspend_target.title }}» معلق می‌شود و پروژه از اعداد مالی داشبورد بیرون می‌رود.</p>
+        <form method="post" action="{% url 'dashboard:stage_suspend' suspend_target.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="fb-field">
+                <label class="fb-label" for="suspend-comment">دلیل تعلیق (اجباری)</label>
+                <textarea id="suspend-comment" name="comment" required rows="2" class="textarea w-full"></textarea>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-soft btn-error btn-sm flex-1">تعلیق پروژه</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
+
+{% if caps.stages_assign %}
+{% for it in held_reasons %}
+<dialog id="resume-dialog-{{ it.stage.id }}" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base">بازگشت به چرخه</h3>
+        <p class="text-xs fb-muted">مرحله‌ی «{{ it.stage.title }}» دوباره فعال می‌شود.</p>
+        <form method="post" action="{% url 'dashboard:suspended_resume' it.stage.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="fb-field">
+                <label class="fb-label" for="resume-comment-{{ it.stage.id }}">دلیل بازگشت (اجباری)</label>
+                <textarea id="resume-comment-{{ it.stage.id }}" name="comment" required rows="2" class="textarea w-full"></textarea>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">بازگشت به چرخه</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endfor %}
+{% endif %}
+
+{% if caps.projects_cancel and cancel_target %}
+<dialog id="cancel-dialog" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base text-error">لغو پروژه</h3>
+        <p class="text-xs fb-muted">همه‌ی مراحل متوقف و درخواست‌های تایید باز لغو می‌شوند.</p>
+        <form method="post" action="{% url 'dashboard:suspended_cancel' cancel_target.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="fb-field">
+                <label class="fb-label" for="cancel-comment">دلیل لغو (اجباری)</label>
+                <textarea id="cancel-comment" name="comment" required rows="2" class="textarea w-full"></textarea>
+            </div>
+            {% if invoice_live %}
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" name="cancel_invoice" class="checkbox checkbox-sm"> فاکتور هم لغو شود
+            </label>
+            <p class="fb-hint">با لغو فاکتور، پرداخت‌های منتظر تایید رد می‌شوند. اگر پرداخت تایید‌شده داشته باشد یا ماه صدور بسته باشد، هیچ‌چیز لغو نمی‌شود.</p>
+            {% endif %}
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-soft btn-error btn-sm flex-1">لغو پروژه</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
+
+{% if caps.projects_restore and project.status == 'cancelled' %}
+<dialog id="restore-dialog" class="modal">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 class="font-bold text-base">برگرداندن از لغو</h3>
+        <form method="post" action="{% url 'dashboard:project_restore' project.id %}" data-fb-once data-fb-dialog-form class="flex flex-col gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="fb-field">
+                <label class="fb-label" for="restore-comment">دلیل برگرداندن (اجباری)</label>
+                <textarea id="restore-comment" name="comment" required rows="2" class="textarea w-full"></textarea>
+            </div>
+            {% if invoice_cancelled %}
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input type="checkbox" name="restore_invoice" class="checkbox checkbox-sm"> فاکتور هم از لغو برگردد
+            </label>
+            {% endif %}
+            <div class="flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-1">برگرداندن پروژه</button>
+                <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close>انصراف</button>
+            </div>
+        </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+{% endif %}
