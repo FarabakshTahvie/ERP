@@ -62,7 +62,10 @@ class ManagerInventoryLinksTests(TestCase):
         for url in (reverse("home"), reverse("dashboard:overview"), reverse("finance:accounting_overview")):
             body = c.get(url).content.decode("utf-8")
             self.assertNotIn(self.transfer_url, body, url)
-            self.assertIn(self.warehouse_url, body, url)   # لینک انبارها مجاز است و می‌ماند
+        # فاز ۲: لینک «انبارها» از داشبورد و نمای کلی حسابداری به تب‌های بخش انبار منتقل شد
+        inv_body = c.get(reverse("finance:accounting_inventory")).content.decode("utf-8")
+        self.assertNotIn(self.transfer_url, inv_body)
+        self.assertIn(self.warehouse_url, inv_body)   # لینک انبارها مجاز است و در بخش انبار می‌ماند
 
     def test_warehouse_keeper_keeps_both_links_and_can_open_transfer(self):
         c = Client()

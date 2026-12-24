@@ -1,0 +1,10 @@
+{% load static custom_tags %}
+<aside class="fb-sidebar" data-fb-sidebar aria-label="منوی کناری">
+    <a href="{% url 'home' %}" class="fb-sidebar-brand">
+        <img src="{% static 'icons/logo.svg' %}" alt="" class="w-9 h-9 object-contain bg-white rounded-field p-1 border border-base-300">
+        <span class="text-sm font-semibold">فرابخش تهویه</span>
+    </a>
+    <div class="fb-sidebar-scroll">
+        {% include "utils/partials/nav_items.html" %}
+    </div>
+</aside>

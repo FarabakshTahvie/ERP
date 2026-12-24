@@ -12,7 +12,6 @@
         <a href="{% chain_url 'finance:accounting_purchase_edit' purchase.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش خرید</a>
         {% endif %}
     </div>
-    {% include "finance/partials/accounting_nav.html" %}
 
     <div class="grid grid-cols-2 gap-3">
         {% include "finance/partials/stat_card.html" with label="تعداد ردیف" value=lines|length tone="" hint="" hook="purchase-count" %}

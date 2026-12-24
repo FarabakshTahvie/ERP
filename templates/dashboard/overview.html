@@ -3,42 +3,9 @@
 {% block title %}داشبورد مدیر | فرابخش{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
-    <div class="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-            <h1 class="fb-page-title">سلام، {{ request.user.get_full_name|default:request.user.username }}</h1>
-            <p class="fb-page-sub">وضعیت کل شرکت در یک نگاه</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            {% if caps.projects_create %}
-            <a href="{% url 'projects:new_project_form' %}" class="btn btn-primary btn-sm">{% icon "plus" "w-4 h-4" %} پروژه جدید</a>
-            {% endif %}
-            {% if caps.purchases_create %}
-            <a href="{% nav_url 'inventory:purchase_new' %}" class="btn btn-soft btn-sm">{% icon "receipt" "w-4 h-4" %} ثبت خرید</a>
-            {% endif %}
-            {% if caps.inventory_manage or caps.admin_panel %}
-            <a href="{% url 'inventory:warehouse_list' %}" class="btn btn-soft btn-sm">{% icon "package" "w-4 h-4" %} انبارها</a>
-            {% endif %}
-            {% if caps.inventory_manage %}
-            <a href="{% url 'inventory:stock_transfer_new' %}" class="btn btn-soft btn-sm">{% icon "arrow-left-right" "w-4 h-4" %} انتقال بین انبارها</a>
-            {% endif %}
-            {% if caps.items_create %}
-            <a href="{% url 'inventory:item_new' %}" class="btn btn-soft btn-sm">{% icon "package" "w-4 h-4" %} کالای جدید</a>
-            {% endif %}
-            <a href="{% url 'finance:accounting_overview' %}" class="btn btn-soft btn-sm">{% icon "bar-chart-3" "w-4 h-4" %} مرکز حسابداری</a>
-            <a href="{% url 'finance:payments_review' %}" class="btn btn-soft btn-sm">
-                {% icon "credit-card" "w-4 h-4" %} پرداخت‌ها
-                {% if pending_payments_nav_count %}<span class="fb-badge fb-badge-warning">{{ pending_payments_nav_count|fa_digits }}</span>{% endif %}
-            </a>
-            <a href="{% url 'finance:accounting_periods' %}" class="btn btn-soft btn-sm">{% icon "lock" "w-4 h-4" %} قفل ماه‌ها</a>
-            <a href="{% url 'accounts:register_staff' %}" class="btn btn-soft btn-sm">{% icon "users" "w-4 h-4" %} کاربر جدید</a>
-            <a href="{% url 'people:staff' %}" class="btn btn-soft btn-sm">{% icon "users" "w-4 h-4" %} افراد</a>
-            <a href="{% url 'notifications:broadcast_form' %}" class="btn btn-soft btn-sm">{% icon "send" "w-4 h-4" %} ارسال پیام</a>
-            <a href="{% url 'tasks:list' %}" class="btn btn-soft btn-sm">{% icon "check-square" "w-4 h-4" %} وظایف</a>
-            <a href="{% url 'dashboard:notifications' %}" class="btn btn-soft btn-sm">{% icon "bell" "w-4 h-4" %} اطلاع‌رسانی‌ها</a>
-            <a href="{% url 'dashboard:stages' %}" class="btn btn-soft btn-sm">{% icon "users" "w-4 h-4" %} ارجاع و مراحل</a>
-            <a href="{% url 'dashboard:suspended' %}" class="btn btn-soft btn-sm">{% icon "alert-triangle" "w-4 h-4" %} پروژه‌های معلق</a>
-            <a href="/admin/" class="btn btn-soft btn-sm">{% icon "settings" "w-4 h-4" %} پنل مدیریت</a>
-        </div>
+    <div>
+        <h1 class="fb-page-title">سلام، {{ request.user.get_full_name|default:request.user.username }}</h1>
+        <p class="fb-page-sub">وضعیت کل شرکت در یک نگاه</p>
     </div>
 
     <section class="flex flex-col gap-3">

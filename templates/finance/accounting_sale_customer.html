@@ -7,7 +7,6 @@
         <h1 class="fb-page-title">{{ base.customer_name|default:"بدون نام" }}</h1>
         <p class="fb-page-sub"><span class="font-technical" dir="ltr">{% if base.customer_phone %}{{ base.customer_phone|fa_digits }}{% else %}بدون شماره{% endif %}</span></p>
     </div>
-    {% include "finance/partials/accounting_nav.html" %}
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {% include "finance/partials/stat_card.html" with label="تعداد فروش" value=stats.count tone="" hint="لغوشده نیست." %}

@@ -1,0 +1,26 @@
+{% load custom_tags %}
+{% if section_tabs %}
+<div class="flex items-center justify-between gap-2 flex-wrap">
+    {% if section_tabs.tabs %}
+    <nav aria-label="{{ section_tabs.label }}" class="min-w-0">
+        <div class="tabs tabs-border">
+            {% for t in section_tabs.tabs %}
+            <a href="{{ t.url }}" class="tab{% if t.active %} tab-active{% endif %}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>
+            {% endfor %}
+        </div>
+    </nav>
+    {% endif %}
+    {% if section_tabs.ops %}
+    <div class="dropdown dropdown-end ms-auto">
+        <div tabindex="0" role="button" class="btn btn-soft btn-sm gap-1" aria-haspopup="menu">
+            {{ section_tabs.ops_label }} {% icon "chevron-down" "w-4 h-4" %}
+        </div>
+        <ul tabindex="0" class="dropdown-content menu z-50 mt-2 w-56 p-2 bg-base-100 border border-base-300 rounded-box shadow-lg">
+            {% for op in section_tabs.ops %}
+            <li><a href="{{ op.url }}">{% icon op.icon "w-4 h-4" %} {{ op.label }}</a></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endif %}

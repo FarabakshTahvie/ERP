@@ -86,12 +86,21 @@
 })();
 </script>
 
+    {% if show_sidebar %}{% include "utils/partials/sidebar.html" %}{% endif %}
+
+    <div class="{% if show_sidebar %}fb-shell{% else %}contents{% endif %}">
     {% block header %}
     {% if request.user.is_authenticated %}
     <header class="sticky top-0 z-40 w-full bg-base-100 border-b border-base-300">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="navbar min-h-14 px-0 gap-2">
                 <div class="flex-1 flex items-center">
+                    {% if shell_staff %}
+                    <button type="button" class="btn btn-ghost btn-sm btn-square me-1{% if show_sidebar %} lg:hidden{% endif %}"
+                            data-fb-drawer-open aria-controls="fb-drawer" aria-expanded="false" aria-label="منو">
+                        {% icon "menu" "w-4 h-4" %}
+                    </button>
+                    {% endif %}
                     {% if back_url %}
                         {% if staff_nav %}
                         <span class="fb-back-staff"{% if back_from_next %} data-fb-has-next{% endif %}>
@@ -105,43 +114,22 @@
                         </a>
                         {% endif %}
                     {% endif %}
-                    <a href="{% url 'home' %}" class="inline-flex items-center" aria-label="صفحه اصلی">
+                    <a href="{% url 'home' %}" class="inline-flex items-center{% if show_sidebar %} lg:hidden{% endif %}" aria-label="صفحه اصلی">
                         <img src="{% static 'icons/logo.svg' %}" alt="فرابخش"
                              class="w-9 h-9 object-contain bg-white rounded-field p-1 border border-base-300">
                     </a>
                 </div>
 
+                {% if not shell_staff %}
                 <nav class="hidden md:flex items-center gap-1">
                     <a href="{% url 'home' %}" class="btn btn-ghost btn-sm">
                         {% icon "layout-dashboard" "w-4 h-4" %} صفحه اصلی
                     </a>
-                    {% if can_access_accounting %}
-                    <a href="{% url 'finance:payments_review' %}" class="btn btn-ghost btn-sm">
-                        {% icon "credit-card" "w-4 h-4" %} پرداخت‌ها
-                        {% if pending_payments_nav_count %}<span class="fb-badge fb-badge-warning">{{ pending_payments_nav_count|fa_digits }}</span>{% endif %}
-                    </a>
-                    <a href="{% url 'finance:accounting_overview' %}" class="btn btn-ghost btn-sm">
-                        {% icon "bar-chart-3" "w-4 h-4" %} حسابداری
-                    </a>
-                    {% endif %}
-                    {% if caps.people_view %}
-                    <a href="{% url 'people:staff' %}" class="btn btn-ghost btn-sm">
-                        {% icon "users" "w-4 h-4" %} افراد
-                    </a>
-                    {% endif %}
-                    {% if caps.tasks_manage %}
-                    <a href="{% url 'tasks:list' %}" class="btn btn-ghost btn-sm">
-                        {% icon "check-square" "w-4 h-4" %} وظایف
-                    </a>
-                    {% endif %}
-                    {% if caps.admin_panel %}
-                    <a href="/admin/" class="btn btn-ghost btn-sm">
-                        {% icon "settings" "w-4 h-4" %} پنل مدیریت
-                    </a>
-                    {% endif %}
                 </nav>
+                {% endif %}
 
                 <div class="flex-none flex items-center gap-1">
+                    {% if shell_staff %}{% include "utils/partials/create_menu.html" %}{% endif %}
                     {% if caps.messenger_use %}
                     <a href="{% url 'messenger:inbox' %}" class="btn btn-ghost btn-circle btn-sm relative" aria-label="پیام‌رسان">
                         {% icon "message-circle" "w-4 h-4" %}
@@ -152,11 +140,13 @@
                         {% icon "bell" "w-4 h-4" %}
                         {% if unread_notifications_count %}<span class="fb-badge fb-badge-warning absolute -top-1 -left-1">{{ unread_notifications_count|fa_digits }}</span>{% endif %}
                     </a>
+                    {% if not shell_staff %}
                     <label class="swap swap-rotate btn btn-ghost btn-circle btn-sm" title="تغییر تم (روشن / تاریک)">
                         <input type="checkbox" id="theme-toggle" class="theme-controller" value="farabakhsh-dark" />
                         {% icon "sun" "swap-off w-4 h-4" %}
                         {% icon "moon" "swap-on w-4 h-4" %}
                     </label>
+                    {% endif %}
 
                     <div class="dropdown dropdown-end">
                         <div tabindex="0" role="button" class="btn btn-ghost btn-sm gap-2">
@@ -178,35 +168,17 @@
                                     <span class="text-xs fb-muted font-technical" dir="ltr">{{ request.user.phone_number|default:request.user.email }}</span>
                                 </div>
                             </li>
-                            {% if can_access_accounting %}
-                            <li><a href="{% url 'finance:payments_review' %}">{% icon "credit-card" "w-4 h-4" %} پرداخت‌ها {% if pending_payments_nav_count %}<span class="fb-badge fb-badge-warning">{{ pending_payments_nav_count|fa_digits }}</span>{% endif %}</a></li>
-                            <li><a href="{% url 'finance:accounting_overview' %}">{% icon "bar-chart-3" "w-4 h-4" %} حسابداری</a></li>
-                            {% endif %}
-                            {% if caps.people_view %}
-                            <li><a href="{% url 'people:staff' %}">{% icon "users" "w-4 h-4" %} افراد</a></li>
-                            {% endif %}
-                            {% if caps.tasks_manage %}
-                            <li><a href="{% url 'tasks:list' %}">{% icon "check-square" "w-4 h-4" %} وظایف</a></li>
-                            {% endif %}
-                            {% if caps.broadcast_use %}
-                            <li><a href="{% url 'notifications:broadcast_form' %}">{% icon "send" "w-4 h-4" %} ارسال پیام</a></li>
-                            {% endif %}
-                            {% if caps.bank_cards_manage %}
-                            <li><a href="{% url 'finance:bank_cards' %}">{% icon "credit-card" "w-4 h-4" %} کارت‌های بانکی</a></li>
-                            {% endif %}
-                            {% if caps.locations_manage %}
-                            <li><a href="{% url 'locations:list' %}">{% icon "map-pin" "w-4 h-4" %} موقعیت‌ها</a></li>
-                            {% endif %}
-                            {% if caps.files_manage %}
-                            <li><a href="{% url 'filemanager:list' %}">{% icon "folder-kanban" "w-4 h-4" %} فایل منیجر</a></li>
-                            {% endif %}
-                            {% if caps.admin_panel %}
+                            {% if shell_staff %}
                             <li>
-                                <a href="/admin/">{% icon "settings" "w-4 h-4" %} پنل مدیریت</a>
+                                <label class="justify-between">
+                                    <span class="flex items-center gap-2">{% icon "moon" "w-4 h-4" %} تم تاریک</span>
+                                    <input type="checkbox" id="theme-toggle" class="toggle toggle-sm theme-controller" value="farabakhsh-dark" />
+                                </label>
                             </li>
-                            {% endif %}
+                            {% else %}
                             <li><a href="{% url 'catalog:service_list' %}">{% icon "wrench" "w-4 h-4" %} خدمات ما</a></li>
                             <li><a href="{% url 'catalog:item_list' %}">{% icon "package" "w-4 h-4" %} محصولات ما</a></li>
+                            {% endif %}
                             <li><a href="{% url 'accounts:change_password' %}">{% icon "key" "w-4 h-4" %} تغییر رمز عبور</a></li>
                             <li class="border-t border-base-300 mt-1 pt-1">
                                 <form action="{% url 'accounts:logout' %}" method="post" class="p-0 m-0 w-full">
@@ -261,6 +233,46 @@
         </div>
     </footer>
     {% endblock %}
+    </div>
+
+    {% if shell_staff %}
+    <dialog id="fb-drawer" class="fb-drawer" aria-label="منو"{% if show_sidebar %} data-fb-has-sidebar{% endif %}>
+        <div class="fb-drawer-head">
+            <span class="text-sm font-semibold">فرابخش تهویه</span>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" data-fb-drawer-close aria-label="بستن منو">
+                {% icon "x" "w-4 h-4" %}
+            </button>
+        </div>
+        <div class="fb-drawer-body">
+            {% include "utils/partials/nav_items.html" %}
+        </div>
+    </dialog>
+    <script>
+        (function () {
+            var drawer = document.getElementById('fb-drawer');
+            if (!drawer || typeof drawer.showModal !== 'function') return;
+            function setExpanded(open) {
+                document.querySelectorAll('[data-fb-drawer-open]').forEach(function (b) {
+                    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+            }
+            document.addEventListener('click', function (e) {
+                if (e.target.closest('[data-fb-drawer-open]')) {
+                    if (!drawer.open) { drawer.showModal(); setExpanded(true); }
+                    return;
+                }
+                // کلیک روی پس‌زمینه‌ی مودال، target را خود dialog می‌کند
+                if (e.target === drawer || e.target.closest('[data-fb-drawer-close]')) drawer.close();
+            });
+            drawer.addEventListener('close', function () { setExpanded(false); });
+            window.addEventListener('pageshow', function (e) { if (e.persisted && drawer.open) drawer.close(); });
+            var wide = window.matchMedia('(min-width: 64rem)');
+            if (wide.addEventListener) wide.addEventListener('change', function (e) {
+                if (e.matches && drawer.open && drawer.hasAttribute('data-fb-has-sidebar')) drawer.close();
+            });
+        })();
+    </script>
+    {% endif %}
 
     <dialog id="fb-confirm" class="modal" aria-labelledby="fb-confirm-title" aria-describedby="fb-confirm-body">
         <div class="modal-box max-w-sm flex flex-col gap-3">

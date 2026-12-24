@@ -7,7 +7,6 @@
         <h1 class="fb-page-title">{% if sale %}ویرایش فروش <span class="font-technical">{{ sale.number|fa_digits }}</span>{% else %}ثبت فروش{% endif %}</h1>
         <p class="fb-page-sub">{% if sale and not lines_editable %}فروش تحویل شده؛ فقط مشتری و توضیح قابل ویرایش است. پرداخت‌ها را در صفحه‌ی جزئیات ثبت کنید.{% else %}ثبت فروش موجودی را کم نمی‌کند. بعد از ثبت، در صفحه‌ی جزئیات پیش‌فاکتور را دانلود و فروش را «تحویل» می‌کنید.{% endif %}</p>
     </div>
-    {% include "finance/partials/accounting_nav.html" %}
 
     <form method="post" id="sale-form" data-fb-once class="flex flex-col gap-5">
         {% csrf_token %}

@@ -1,0 +1,14 @@
+{% load custom_tags %}
+{% if create_menu %}
+<div class="dropdown dropdown-end">
+    <div tabindex="0" role="button" class="btn btn-soft btn-primary btn-sm gap-1" aria-label="ثبت جدید" aria-haspopup="menu">
+        {% icon "plus" "w-4 h-4" %}
+        <span class="hidden sm:inline">ثبت جدید</span>
+    </div>
+    <ul tabindex="0" class="dropdown-content menu z-50 mt-2 w-52 p-2 bg-base-100 border border-base-300 rounded-box shadow-lg">
+        {% for item in create_menu %}
+        <li><a href="{{ item.url }}">{% icon item.icon "w-4 h-4" %} {{ item.label }}</a></li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
