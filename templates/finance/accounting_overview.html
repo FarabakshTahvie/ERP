@@ -113,7 +113,7 @@
                         </span>
                     </a>
                     {% empty %}<p class="fb-hint">فاکتور سررسیدگذشته‌ای نیست.</p>{% endfor %}
-                    {% if desk.counts.overdue > desk.limit %}<a href="{% url 'finance:accounting_customers' %}?cd_f_has_overdue=1" class="link link-primary text-xs">همه در مرکز مشتریان</a>{% endif %}
+                    {% if desk.counts.overdue > desk.limit %}<a href="{% url 'people:customers' %}?tab=debtors&amp;cd_f_has_overdue=1" class="link link-primary text-xs">همه در فهرست بدهکاران</a>{% endif %}
                 </div>
             </div>
         </div>

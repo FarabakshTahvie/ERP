@@ -6,7 +6,7 @@
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
             <h1 class="fb-page-title">فروش کالا</h1>
-            <p class="fb-page-sub">فروش کالا بیرون از پروژه. برای دیدن جزئیات، تحویل و ثبت پرداخت روی هر فروش بزنید. در تب «مشتریان» برای اصلاح نام و شماره روی مشتری بزنید.</p>
+            <p class="fb-page-sub">فروش کالا بیرون از پروژه. برای دیدن جزئیات، تحویل و ثبت پرداخت روی هر فروش بزنید. برای اصلاح نام و شماره‌ی مشتری به <a href="{% url 'people:customers' %}?tab=leads" class="link link-primary">خریداران کالا</a> بروید.</p>
         </div>
         {% if caps.sales_create %}
         <a href="{% url 'finance:accounting_sale_new' %}" class="btn btn-primary btn-sm">{% icon "plus" "w-4 h-4" %} ثبت فروش</a>
@@ -21,6 +21,6 @@
         {% include "finance/partials/stat_card.html" with label="منتظر تحویل" value=stats.waiting tone="" hint="موجودی‌شان هنوز کم نشده." %}
     </div>
 
-    {% include "utils/partials/tab_panels.html" %}
+    {% include "utils/partials/generic_table.html" %}
 </div>
 {% endblock %}

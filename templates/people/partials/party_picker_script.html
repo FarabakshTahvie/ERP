@@ -1,0 +1,24 @@
+<script>
+(function () {
+    'use strict';
+    document.querySelectorAll('[data-party-picker]').forEach(function (box) {
+        if (!window.fbRemotePicker) return;
+        var picker = window.fbRemotePicker({
+            url: box.dataset.searchUrl,
+            multi: false,
+            initialValue: box.dataset.initial || '',
+            placeholder: 'نام، برند یا شماره‌ی مشتری را جستجو کنید...',
+            ariaLabel: 'جستجوی مشتری',
+            onSelect: function (item) {
+                if (!item || !item.id) return;
+                var url = box.dataset.target.replace('/0/', '/' + encodeURIComponent(item.id) + '/');
+                if (box.dataset.next) url += '?next=' + encodeURIComponent(box.dataset.next);
+                window.location.assign(url);
+            }
+        });
+        var input = picker.querySelector('input[type="text"]');
+        if (input) input.id = 'party-picker-input';
+        box.appendChild(picker);
+    });
+})();
+</script>

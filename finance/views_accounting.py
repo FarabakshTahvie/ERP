@@ -22,11 +22,10 @@ from utils.jalali_forms import JalaliDateField
 from utils.generic_table import build_table_context, render_table
 from utils.form_response import done, fail, is_dialog
 from utils.jalali import jalali_str, to_fa_digits
-from utils.navigation import keep_next, redirect_next, safe_internal_path, set_crumb
+from utils.navigation import keep_next, nav_reverse_in_tab, redirect_next, safe_internal_path, set_crumb
 from utils.utils import separate_digits
 from datetime import timedelta
 from urllib.parse import quote, urlencode
-from utils.tabs import build_tabs_context
 from utils.templatetags.custom_tags import person_name
 
 from . import accounting
@@ -401,20 +400,28 @@ def _leads_ctx(request):
     )
 
 
+def _legacy_redirect(request, path, *, tab=None):
+    """ریدایرکت آدرس قدیمی با حفظ فیلترها و next امن."""
+    params = request.GET.copy()
+    params.pop("client_id", None)
+    params.pop("tab", None)
+    if params.get("next") and not safe_internal_path(request, params["next"]):
+        params.pop("next")
+    if tab:
+        params["tab"] = tab
+    query = params.urlencode()
+    return redirect(f"{path}?{query}" if query else path)
+
+
 @login_required
 @user_passes_test(_can)
 def sales_page(request):
-    sales_ctx, leads_ctx = _sales_ctx(request), _leads_ctx(request)
-    tabs = build_tabs_context(request, tabs=[
-        {"key": "sales", "label": "فروش‌ها", "url": reverse("finance:accounting_sales_table"),
-         "container_id": sales_ctx["container_id"], "count_builder": lambda: Sale.objects.count(),
-         "eager_render": lambda: render_table(request, sales_ctx).content.decode("utf-8")},
-        {"key": "leads", "label": "مشتریان", "url": reverse("finance:accounting_leads_table"),
-         "container_id": leads_ctx["container_id"], "count_builder": lambda: _leads_qs().count(),
-         "eager_render": lambda: render_table(request, leads_ctx).content.decode("utf-8")},
-    ])
-    return render(request, "finance/accounting_sales.html", {
-        "nav_active": "sales", "tabs": tabs, "stats": sales_svc.sales_stats()})
+    tab = request.GET.get("tab", "")
+    if tab == "leads" or (not tab and any(k.startswith("ld_") for k in request.GET)):
+        return _legacy_redirect(request, reverse("people:customers"), tab="leads")
+    ctx = _sales_ctx(request)
+    ctx.update(nav_active="sales", stats=sales_svc.sales_stats())
+    return render(request, "finance/accounting_sales.html", ctx)
 
 
 @login_required
@@ -797,7 +804,6 @@ DEBTOR_EXPORT_EXTRA = [
 def _debtors_ctx(request):
     from django.utils import timezone
     from finance.aging import debtors_queryset, format_timing_label
-    from utils.navigation import nav_reverse
 
     today = timezone.localdate()
     qs = debtors_queryset(today=today)
@@ -814,9 +820,8 @@ def _debtors_ctx(request):
             else {"type": "muted", "value": "—"}
         )
         return {
-            "url": nav_reverse(request, "finance:accounting_customers") + (
-                f"&client_id={p.id}" if "?" in nav_reverse(request, "finance:accounting_customers") else f"?client_id={p.id}"
-            ),
+            "url": nav_reverse_in_tab(request, "people:party_detail", [p.id],
+                                      host="people:customers", tab="debtors"),
             "cells": [
                 {"type": "text", "value": p.name},
                 {"type": "muted", "value": to_fa_digits(p.phone_number) or "—"},
@@ -938,42 +943,17 @@ def customer_payments_table(request, party_id):
 
 @cap_required("accounting.access")
 def customers_center_page(request):
-    from finance.aging import customer_financial_snapshot, customer_goods_sales, debtors_stats
-
+    """آدرس قدیمی «مرکز مشتریان»؛ فقط ریدایرکت (ممکن است در اعلان یا بوکمارک مانده باشد)."""
     client_id = (request.GET.get("client_id") or "").strip()
-    if client_id:
-        if not client_id.isdigit():
-            messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")
-            return redirect("finance:accounting_customers")
-        selected_client = Party.objects.filter(is_internal=False, pk=int(client_id)).first()
-        if selected_client is None:
-            messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")
-            return redirect("finance:accounting_customers")
-
-        set_crumb(request, "finance:accounting_customers", selected_client.name)
-        snapshot = customer_financial_snapshot(selected_client)
-        goods_sales = customer_goods_sales(selected_client)
-        ctx = _customer_payments_ctx(request, selected_client)
-        ctx.update(
-            nav_active="customers",
-            selected_client=selected_client,
-            selected_roles=_party_roles_text(selected_client),
-            aging_summary=snapshot["aging_summary"],
-            aging_rows=snapshot["aging_rows"],
-            snapshot=snapshot,
-            goods_sales=goods_sales,
-            picker_initial_value=selected_client.name,
-        )
-        return render(request, "finance/accounting_customers.html", ctx)
-
-    ctx = _debtors_ctx(request)
-    ctx.update(
-        nav_active="customers",
-        selected_client=None,
-        debtors_summary=debtors_stats(),
-        picker_initial_value="",
-    )
-    return render(request, "finance/accounting_customers.html", ctx)
+    if not client_id:
+        return _legacy_redirect(request, reverse("people:customers"), tab="debtors")
+    party = None
+    if client_id.isdecimal() and len(client_id) <= 18:
+        party = Party.objects.filter(is_internal=False, pk=int(client_id)).first()
+    if party is None:
+        messages.warning(request, "مشتری انتخاب‌شده پیدا نشد.")
+        return _legacy_redirect(request, reverse("people:customers"), tab="debtors")
+    return _legacy_redirect(request, reverse("people:party_detail", args=[party.pk]))
 
 
 @cap_required("accounting.access")

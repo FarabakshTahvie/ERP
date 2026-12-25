@@ -90,7 +90,7 @@ MENU_SECTION_OF = {
     "finance:accounting_projects": "projects:list",
     "finance:accounting_stock": "finance:accounting_inventory",
     "finance:accounting_suppliers": "finance:accounting_purchases",
-    "finance:accounting_customers": "people:customers",
+    "finance:accounting_sale_customer": "people:customers",
     "inventory:purchase_new": "finance:accounting_purchases",
     "inventory:item_new": "finance:accounting_inventory",
     "inventory:item_edit": "finance:accounting_inventory",
@@ -153,18 +153,7 @@ PURCHASE_SECTION = Section(
     ),
 )
 
-# موقت تا فاز ۷ (یک صفحه‌ی مشتریان)
-CUSTOMER_SECTION = Section(
-    label="بخش مشتریان",
-    views=("people:customers", "finance:accounting_customers"),
-    tabs=(
-        Tab("همه", "people:customers", ("people.view",)),
-        Tab("بدهکاران", "finance:accounting_customers", ("accounting.access",)),
-        Tab("خریداران کالا", "finance:accounting_sales", ("accounting.access",), "tab=leads"),
-    ),
-)
-
-SECTIONS = (PROJECTS_SECTION, STOCK_SECTION, PURCHASE_SECTION, CUSTOMER_SECTION)
+SECTIONS = (PROJECTS_SECTION, STOCK_SECTION, PURCHASE_SECTION)
 
 
 def current_view_name(request):
@@ -239,10 +228,7 @@ def build_create_menu(request, granted):
 
 def build_section_tabs(request, granted):
     view = current_view_name(request)
-    if view == "finance:accounting_sales" and request.GET.get("tab") == "leads":
-        section = CUSTOMER_SECTION
-    else:
-        section = next((s for s in SECTIONS if view in s.views), None)
+    section = next((s for s in SECTIONS if view in s.views), None)
     if section is None or not granted.get("staff.nav"):
         return {}
     tabs = [

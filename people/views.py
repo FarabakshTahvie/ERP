@@ -11,12 +11,15 @@ from django.views.decorators.http import require_POST
 from accounts.models import User
 from core.capabilities import can, cap_required
 from core.models import Party, Specialty
-from finance.aging import customer_financial_snapshot, debt_invoices
-from finance.models import Invoice, Payment
+from finance.aging import customer_financial_snapshot, customer_goods_sales, debt_invoices, debtors_stats
+from finance.models import Invoice
+from finance.views_accounting import _customer_payments_ctx, _debtors_ctx, _leads_ctx, _party_roles_text
 from projects.models import Project
 from utils.generic_table import build_table_context, render_table
+from utils.form_response import done, fail
 from utils.jalali import to_fa_digits
-from utils.navigation import keep_next, redirect_next, set_crumb
+from utils.navigation import back_from_next, keep_next, nav_reverse_in_tab, redirect_next, set_crumb
+from utils.tabs import build_tabs_context
 from utils.utils import separate_digits
 
 from . import services
@@ -102,8 +105,8 @@ def customers_ctx(request):
           .order_by("name"))
 
     def row_builder(p):
-        from utils.navigation import nav_reverse
-        return {"url": nav_reverse(request, "people:party_detail", args=[p.id]), "cells": [
+        url = nav_reverse_in_tab(request, "people:party_detail", [p.id], host="people:customers", tab="all")
+        return {"url": url, "cells": [
             {"type": "text", "value": p.name},
             {"type": "muted", "value": to_fa_digits(p.phone_number) or "—"},
             {"type": "muted", "value": _roles_text(p)},
@@ -149,8 +152,34 @@ def staff_table(request):
 
 @cap_required("people.view")
 def customers_page(request):
-    return _table_page(request, customers_ctx, nav="customers", title="مشتریان و شرکا",
-                       sub="مانده، مجموع فاکتورهای صادرشده‌ی لغونشده منهای دریافتی واقعی است؛ همان عددِ «مرکز مشتریان».")
+    def eager(builder):
+        return lambda: render_table(request, builder(request)).content.decode("utf-8")
+
+    can_accounting = can(request.user, "accounting.access")
+    tabs = [{
+        "key": "all", "label": "همه",
+        "url": reverse("people:customers_table"), "container_id": "table-people-customers",
+        "eager_render": eager(customers_ctx),
+        "hint": "مانده، مجموع فاکتورهای صادرشده‌ی لغونشده منهای دریافتی واقعی است؛ همان عددِ تب «بدهکاران».",
+    }]
+    if can_accounting:
+        tabs += [{
+            "key": "debtors", "label": "بدهکاران",
+            "url": reverse("finance:accounting_customers_table"), "container_id": "table-acc-debtors",
+            "eager_render": eager(_debtors_ctx),
+            "pre_template": "people/partials/debtors_pre.html",
+            "hint": "پیگیری مانده بدهی و سن فاکتورهای مشتریان.",
+        }, {
+            "key": "leads", "label": "خریداران کالا",
+            "url": reverse("finance:accounting_leads_table"), "container_id": "table-acc-leads",
+            "eager_render": eager(_leads_ctx),
+            "hint": "برای دیدن فروش‌های هر مشتری و اصلاح نام و شماره، روی ردیف بزنید.",
+        }]
+    ctx = {"tabs": build_tabs_context(request, tabs)}
+    if can_accounting:
+        ctx["debtors_summary"] = debtors_stats()
+        ctx["debtors_return"] = reverse("people:customers") + "?tab=debtors"
+    return render(request, "people/customers_page.html", ctx)
 
 
 @cap_required("people.view")
@@ -164,7 +193,12 @@ def user_detail(request, user_id):
     person = get_object_or_404(User.objects.select_related("party").prefetch_related("specialties"), pk=user_id)
     set_crumb(request, "people:user_detail", person.get_full_name() or person.username)
     show_activity = can(request.user, "activity.view")
-    ctx = {"person": person, "can_edit": can(request.user, "people.edit"), "show_activity": show_activity}
+    allowed = ("work", "activity", "history") if show_activity else ("work",)
+    tab = request.GET.get("tab", "")
+    if tab not in allowed:
+        tab = "activity" if show_activity and "days" in request.GET else "work"
+    ctx = {"person": person, "can_edit": can(request.user, "people.edit"),
+           "show_activity": show_activity, "active_tab": tab}
     ctx.update(services.user_work_summary(person))
     if show_activity:
         try:
@@ -185,23 +219,36 @@ def user_detail(request, user_id):
     return render(request, "people/user_detail.html", ctx)
 
 
+PARTY_TABS = ("debt", "payments", "projects", "goods", "accounts")
+PARTY_OPEN_TABS = ("projects", "accounts")   # بدون accounting.access
+
+
 @cap_required("people.view")
 def party_detail(request, party_id):
     party = get_object_or_404(Party, pk=party_id, is_internal=False)
     set_crumb(request, "people:party_detail", party.name)
-    snapshot = customer_financial_snapshot(party)
-    return render(request, "people/party_detail.html", {
-        "party": party,
-        "summary": snapshot["aging_summary"],
-        "aging_summary": snapshot["aging_summary"],
-        "aging_rows": snapshot["aging_rows"],
-        "snapshot": snapshot,
-        "can_edit": can(request.user, "people.edit"),
-        "accounts": party.users.all(),
-        "projects": Project.objects.filter(Q(owner=party) | Q(partner=party)).order_by("-created_at")[:30],
-        "payments": Payment.objects.filter(invoice__billed_party=party).select_related("invoice").order_by("-created_at")[:30],
-        "roles": _roles_text(party),
-    })
+    can_accounting = can(request.user, "accounting.access")
+    allowed = PARTY_TABS if can_accounting else PARTY_OPEN_TABS
+    tab = request.GET.get("tab", "")
+    if can_accounting and any(key.startswith("cp_") for key in request.GET):
+        tab = "payments"      # بعد از فیلتر یا صفحه‌بندی جدول، همین تب باز بماند
+    elif tab not in allowed:
+        tab = allowed[0]
+
+    ctx = {}
+    if can_accounting:
+        snapshot = customer_financial_snapshot(party)
+        ctx.update(_customer_payments_ctx(request, party))
+        ctx.update(snapshot=snapshot, aging_summary=snapshot["aging_summary"],
+                   aging_rows=snapshot["aging_rows"], goods_sales=customer_goods_sales(party))
+    ctx.update(
+        party=party, roles=_party_roles_text(party), active_tab=tab,
+        can_edit=can(request.user, "people.edit"),
+        quick_next=back_from_next(request) or "",
+        accounts=party.users.all(),
+        projects=Project.objects.filter(Q(owner=party) | Q(partner=party)).order_by("-created_at")[:30],
+    )
+    return render(request, "people/party_detail.html", ctx)
 
 
 # ---------- ویرایش (فقط مدیر) ----------
@@ -249,16 +296,16 @@ def user_reset_password(request, user_id):
 def user_toggle_active(request, user_id):
     person = get_object_or_404(User, pk=user_id)
     target = not person.is_active
+    back = keep_next(request, reverse("people:user_detail", args=[person.id]))
     try:
         open_stages = services.set_user_active(user=person, active=target, actor=request.user,
                                                reason=request.POST.get("reason"))
     except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, "حساب فعال شد." if target else "حساب غیرفعال شد.")
-        if open_stages:
-            messages.warning(request, f"{to_fa_digits(open_stages)} مرحله‌ی او به چرخه برگشت (استخر هم‌تخصص‌ها). مرحله‌ی بی‌مسئول در داشبورد دیده می‌شود.")
-    return redirect(keep_next(request, reverse("people:user_detail", args=[person.id])))
+        return fail(request, back, e)
+    messages.success(request, "حساب فعال شد." if target else "حساب غیرفعال شد.")
+    if open_stages:
+        messages.warning(request, f"{to_fa_digits(open_stages)} مرحله‌ی او به چرخه برگشت (استخر هم‌تخصص‌ها). مرحله‌ی بی‌مسئول در داشبورد دیده می‌شود.")
+    return done(request, back)
 
 
 @cap_required("people.edit")

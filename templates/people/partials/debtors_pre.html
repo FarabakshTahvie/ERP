@@ -1,0 +1,20 @@
+<div class="flex flex-col gap-3 mb-3">
+    <section class="fb-card fb-pad">
+        <div class="fb-field">
+            <label class="fb-label" for="party-picker-input">جستجوی سریع مشتری</label>
+            <div data-party-picker
+                 data-search-url="{% url 'people:search' %}?kind=parties"
+                 data-target="{% url 'people:party_detail' 0 %}"
+                 data-next="{{ debtors_return }}"></div>
+        </div>
+    </section>
+
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {% include "finance/partials/stat_card.html" with label="کل مانده بدهی (تومان)" value=debtors_summary.total_outstanding tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="سررسیدگذشته (تومان)" value=debtors_summary.total_overdue tone="text-error" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="مشتری دارای بدهی" value=debtors_summary.debtors_count tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="مشتری سررسیدگذشته" value=debtors_summary.overdue_debtors_count tone="text-warning" hint="" %}
+    </div>
+
+    <h2 class="fb-section-title">فهرست بدهکاران</h2>
+</div>

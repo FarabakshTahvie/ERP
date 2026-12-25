@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}مشتریان | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div>
+        <h1 class="fb-page-title">مشتریان</h1>
+    </div>
+    {% include "utils/partials/tab_panels.html" %}
+</div>
+{% endblock %}
+{% block extra_js %}
+{% if caps.accounting_access %}
+<script src="{% static_v 'js/remote_picker.js' %}"></script>
+{% include "people/partials/party_picker_script.html" %}
+{% endif %}
+{% endblock %}
