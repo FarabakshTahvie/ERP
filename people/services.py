@@ -56,6 +56,7 @@ PAGE_LABELS = {
     "people:customers": "مشتریان",
     "people:party_detail": "پرونده‌ی طرف‌حساب",
     "tasks:list": "وظایف",
+    "tasks:new": "ثبت وظیفه",
     "tasks:detail": "جزئیات وظیفه",
     "tasks:edit": "ویرایش وظیفه",
     "accounts:change_password": "تغییر رمز عبور",

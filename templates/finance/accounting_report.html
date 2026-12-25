@@ -38,7 +38,10 @@
 
     {% include "finance/partials/integrity_alert.html" %}
 
-    <p class="text-xs fb-muted">پروژه‌های معلق و لغو‌شده در این گزارش نیستند؛ با تغییر وضعیت پروژه، گزارش دوره‌های گذشته (حتی ماه بسته) ممکن است جابه‌جا شود. آمارشان در صفحه‌ی <a href="{% url 'dashboard:suspended' %}" class="link link-primary">پروژه‌های معلق</a> است.</p>
+    <details class="fb-more fb-muted">
+        <summary>پروژه‌های معلق و لغو‌شده در این گزارش نیستند.</summary>
+        <p>با تغییر وضعیت پروژه، گزارش دوره‌های گذشته (حتی ماه بسته) ممکن است جابه‌جا شود. آمارشان در صفحه‌ی <a href="{% url 'dashboard:suspended' %}" class="link link-primary">پروژه‌های معلق</a> است.</p>
+    </details>
 
     {% if stats %}
     <section class="fb-card fb-pad flex flex-col gap-3">
@@ -88,7 +91,10 @@
         </div>
         <div class="fb-card fb-pad flex flex-col gap-2">
             <h3 class="fb-section-title">گزارش دوره‌ای (موقت)</h3>
-            <p class="fb-hint">بر پایه‌ی خرید و هزینه‌ی ثبت‌شده در همین بازه است، نه مصرف هر پروژه؛ با عدد پروژه‌های تسویه‌شده فرق دارد. هزینه‌ی ثبت‌نشده در آن نیست.</p>
+            <details class="fb-more fb-muted">
+                <summary>موقت است و هزینه‌ی ثبت‌نشده در آن نیست.</summary>
+                <p>بر پایه‌ی خرید و هزینه‌ی ثبت‌شده در همین بازه است، نه مصرف هر پروژه؛ با عدد پروژه‌های تسویه‌شده فرق دارد.</p>
+            </details>
             <div class="overflow-x-auto">
                 <table class="table table-sm">
                     <tbody>

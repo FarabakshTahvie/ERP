@@ -1,0 +1,11 @@
+<div class="mb-3" data-held-stats="{{ tab.key }}">
+    <h2 class="text-xs font-bold fb-muted mb-2">آمار پروژه‌های {{ tab.label }}</h2>
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        {% include "finance/partials/stat_card.html" with label="تعداد" value=tab.stats.count tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="فروش (تومان)" value=tab.stats.sales tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="دریافتی (تومان)" value=tab.stats.collected tone="text-success" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="مانده (تومان)" value=tab.stats.remaining tone="text-warning" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="هزینه‌ی انبار ثبت‌شده" value=tab.stats.stock_cost tone="" hint="" %}
+        {% include "finance/partials/stat_card.html" with label="هزینه‌های ثبت‌شده" value=tab.stats.recorded_costs tone="" hint="" %}
+    </div>
+</div>

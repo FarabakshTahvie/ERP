@@ -91,11 +91,11 @@ class MenuTests(ShellBase):
         expected = {
             self.manager: {
                 "projects:new_project_form", "inventory:purchase_new", "finance:accounting_sale_new",
-                "tasks:list", "inventory:item_new", "notifications:broadcast_form", "accounts:register_staff",
+                "tasks:new", "inventory:item_new", "notifications:broadcast_form", "accounts:register_staff",
             },
             self.accountant: {
                 "projects:new_project_form", "inventory:purchase_new", "finance:accounting_sale_new",
-                "tasks:list", "inventory:item_new", "inventory:stock_movement_new",
+                "tasks:new", "inventory:item_new", "inventory:stock_movement_new",
                 "inventory:stock_transfer_new", "notifications:broadcast_form",
             },
             self.warehouse: {

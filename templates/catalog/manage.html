@@ -7,83 +7,106 @@
         <div class="min-w-0">
             <h1 class="fb-page-title">ویرایش محتوای ویترین</h1>
             <p class="fb-page-sub">{{ obj.name }} — {% if kind == 'service' %}خدمت؛ قیمت خدمت همیشه «توافقی» نشان داده می‌شود.{% else %}کالا؛ قیمت را خودتان وارد می‌کنید و میانگین خرید فقط برای مقایسه نشان داده می‌شود.{% endif %}</p>
-            <div class="mt-2"><span class="fb-badge {% if obj.show_to_clients %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if obj.show_to_clients %}منتشر شده{% else %}منتشر نشده (مخفی){% endif %}</span></div>
         </div>
         {% if detail_url %}<a href="{{ detail_url }}" class="btn btn-soft btn-sm">{% icon "eye" "w-4 h-4" %} صفحه‌ی مشتری</a>{% endif %}
     </div>
 
-    <form method="post" action="{% url 'catalog:manage_save' kind obj.pk %}" data-fb-once class="fb-card fb-pad flex flex-col gap-4">
-        {% csrf_token %}
-        {% if kind == 'item' %}
-        {% if review %}
-        <div role="alert" class="alert alert-soft alert-warning">
-            {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
-            <span class="text-xs">میانگین قیمت خرید از <span class="font-technical">{{ ref_cost|intcomma_fa }}</span> به <span class="font-technical">{{ obj.moving_average_cost|intcomma_fa }}</span> تومان تغییر کرده؛ قیمت را بررسی و ذخیره کنید.</span>
-        </div>
-        {% endif %}
-        <div class="fb-inset flex items-center justify-between gap-2 text-sm">
-            <span class="fb-muted">میانگین قیمت خرید (فقط برای مقایسه)</span>
-            <span class="font-technical font-semibold">{% if obj.moving_average_cost %}{{ obj.moving_average_cost|intcomma_fa }} تومان{% else %}—{% endif %}</span>
-        </div>
-        <div class="fb-field">
-            <label class="fb-label" for="catalog-price">قیمت نمایشی به مشتری (تومان)</label>
-            <input type="text" id="catalog-price" name="showcase_price" value="{{ price_value }}" data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
-            <span class="fb-hint">خالی بماند یعنی «برای قیمت تماس بگیرید» نشان داده می‌شود. موجودی انبار در ویترین اثری ندارد.</span>
-        </div>
-        {% endif %}
-        <div class="fb-field">
-            <label class="fb-label" for="catalog-description">توضیح کامل (مارک‌داون)</label>
-            <textarea id="catalog-description" name="description" rows="14" maxlength="20000" dir="auto" class="textarea w-full leading-7">{{ obj.description }}</textarea>
-            <span class="fb-hint">عنوان با # ، پررنگ با **متن** ، کج با *متن* ، فهرست با - ، نقل‌قول با &gt; ، لینک با [متن](https://...) و تلفن با [تماس](tel:+985133873734). عکس و ویدیو را پایین بارگذاری کنید و با «درج در متن» بگذارید.</span>
-        </div>
-        <div role="alert" class="hidden alert alert-soft alert-info" data-draft-note>
-            {% icon "info" "w-4 h-4 shrink-0" %}
-            <span class="text-xs">متن ذخیره‌نشده‌ی قبلی بازیابی شد. برای ماندن «ذخیره» را بزنید.</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <button type="submit" name="action" value="save" class="btn btn-soft btn-sm">ذخیره</button>
-            {% if obj.show_to_clients %}
-            <button type="submit" name="action" value="unpublish" class="btn btn-soft btn-error btn-sm">غیرفعال‌سازی</button>
-            {% else %}
-            <button type="submit" name="action" value="publish" class="btn btn-primary btn-sm">ذخیره و انتشار</button>
-            {% endif %}
-        </div>
-    </form>
-
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">عکس شاخص</h2>
-        <p class="fb-hint">در کارت‌ها و بالای صفحه دیده می‌شود. اگر عکس شاخص نگذارید، اولین عکس گالری خودکار شاخص می‌شود. عکس خودکار بهینه می‌شود و یک نسخه‌ی کوچک هم از آن ساخته می‌شود.</p>
-        {% if obj.cover_thumb %}<img src="{{ obj.cover_thumb.url }}" alt="عکس شاخص" class="w-40 rounded-field bg-base-300">{% endif %}
-        <div class="flex flex-wrap items-center gap-2">
-            <input type="file" accept="image/*" class="file-input file-input-sm w-full sm:w-72" data-cover-input data-url="{{ cover_url }}" aria-label="انتخاب عکس شاخص">
-            {% if obj.cover %}<button type="button" class="btn btn-soft btn-error btn-sm" data-cover-remove data-url="{{ cover_url }}">حذف عکس شاخص</button>{% endif %}
-        </div>
-        <p class="fb-error hidden" data-cover-error></p>
-    </section>
-
-    <section id="media" class="fb-card fb-pad flex flex-col gap-3">
-        <h2 class="fb-section-title">عکس و ویدیوها ({{ media|length|fa_digits }})</h2>
-        <p class="fb-hint">فایل را بارگذاری کنید، بعد «درج در متن» را بزنید تا در محل مکان‌نمای کادر متن بیاید. فایلی که در متن نیامده باشد، زیر متن به‌صورت گالری دیده می‌شود. حداکثر ۲۵ مگابایت برای هر فایل؛ ویدیو فقط MP4، WEBM یا MOV.</p>
-        {% for m in media %}
-        <div class="fb-inset flex items-center gap-3 flex-wrap">
-            {% if m.kind == 'image' %}
-            <img src="{{ m.file.url }}" alt="{{ m.original_name }}" loading="lazy" class="w-16 h-16 object-cover rounded-field bg-base-300">
-            {% else %}
-            <div class="w-16 h-16 flex items-center justify-center rounded-field bg-base-300 text-primary">{% icon "play" "w-5 h-5" %}</div>
-            {% endif %}
-            <div class="min-w-0 flex-1 flex flex-col gap-1">
-                <span class="text-xs break-all" dir="auto">{{ m.original_name }}</span>
-                <span class="fb-badge self-start {% if m.in_text %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if m.in_text %}در متن آمده{% else %}در گالری زیر متن{% endif %}</span>
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] gap-4 lg:items-start">
+        <form id="catalog-form" method="post" action="{% url 'catalog:manage_save' kind obj.pk %}" data-fb-once
+              class="fb-card fb-pad flex flex-col gap-4 min-w-0 lg:col-start-1 lg:row-start-1">
+            {% csrf_token %}
+            <div class="fb-field">
+                <label class="fb-label" for="catalog-description">توضیح کامل (مارک‌داون)</label>
+                <textarea id="catalog-description" name="description" rows="14" maxlength="20000" dir="auto" class="textarea w-full leading-7">{{ obj.description }}</textarea>
+                <details class="fb-more fb-muted">
+                    <summary>راهنمای قالب‌بندی متن</summary>
+                    <p>عنوان با # ، پررنگ با **متن** ، کج با *متن* ، فهرست با - ، نقل‌قول با &gt; ، لینک با [متن](https://...) و تلفن با [تماس](tel:+985****3734). عکس و ویدیو را در بخش رسانه بارگذاری کنید و با «درج در متن» بگذارید.</p>
+                </details>
             </div>
-            <button type="button" class="btn btn-soft btn-sm" data-insert="![](media:{{ m.pk }})">درج در متن</button>
-            <button type="button" class="btn btn-soft btn-error btn-sm btn-square" data-media-delete data-url="{% url 'catalog:media_delete' m.pk %}" aria-label="حذف فایل">{% icon "trash-2" "w-4 h-4" %}</button>
-        </div>
-        {% empty %}
-        <p class="fb-hint">فایلی بارگذاری نشده است.</p>
-        {% endfor %}
-        <p class="fb-error hidden" role="alert" data-media-error></p>
-        {% include "utils/partials/file_dropzone.html" with mode="instant" url=upload_url anchor="media" %}
-    </section>
+            <div role="alert" class="hidden alert alert-soft alert-info" data-draft-note>
+                {% icon "info" "w-4 h-4 shrink-0" %}
+                <span class="text-xs">متن ذخیره‌نشده‌ی قبلی بازیابی شد. برای ماندن «ذخیره» را بزنید.</span>
+            </div>
+        </form>
+
+        <aside class="flex flex-col gap-4 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+            <section class="fb-card fb-pad flex flex-col gap-3">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 class="fb-section-title">وضعیت انتشار</h2>
+                    <span class="fb-badge {% if obj.show_to_clients %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if obj.show_to_clients %}منتشر شده{% else %}منتشر نشده (مخفی){% endif %}</span>
+                </div>
+                {% if kind == 'item' %}
+                {% if review %}
+                <div role="alert" class="alert alert-soft alert-warning">
+                    {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+                    <span class="text-xs">میانگین قیمت خرید از <span class="font-technical">{{ ref_cost|intcomma_fa }}</span> به <span class="font-technical">{{ obj.moving_average_cost|intcomma_fa }}</span> تومان تغییر کرده؛ قیمت را بررسی و ذخیره کنید.</span>
+                </div>
+                {% endif %}
+                <div class="fb-inset flex flex-col gap-1 text-sm">
+                    <span class="fb-muted">میانگین قیمت خرید (فقط برای مقایسه)</span>
+                    <span class="font-semibold">{% if obj.moving_average_cost %}<span class="font-technical">{{ obj.moving_average_cost|intcomma_fa }}</span> تومان{% else %}—{% endif %}</span>
+                </div>
+                <div class="fb-field">
+                    <label class="fb-label" for="catalog-price">قیمت نمایشی به مشتری (تومان)</label>
+                    <input type="text" id="catalog-price" name="showcase_price" form="catalog-form" value="{{ price_value }}" data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input w-full font-technical">
+                    <details class="fb-more fb-muted">
+                        <summary>خالی یعنی «برای قیمت تماس بگیرید».</summary>
+                        <p>موجودی انبار در ویترین اثری ندارد.</p>
+                    </details>
+                </div>
+                {% endif %}
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="submit" form="catalog-form" name="action" value="save" class="btn btn-soft btn-sm">ذخیره</button>
+                    {% if obj.show_to_clients %}
+                    <button type="submit" form="catalog-form" name="action" value="unpublish" class="btn btn-soft btn-error btn-sm">غیرفعال‌سازی</button>
+                    {% else %}
+                    <button type="submit" form="catalog-form" name="action" value="publish" class="btn btn-primary btn-sm">ذخیره و انتشار</button>
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="fb-card fb-pad flex flex-col gap-3">
+                <h2 class="fb-section-title">عکس شاخص</h2>
+                <details class="fb-more fb-muted">
+                    <summary>در کارت‌ها و بالای صفحه دیده می‌شود.</summary>
+                    <p>اگر عکس شاخص نگذارید، اولین عکس گالری خودکار شاخص می‌شود. عکس خودکار بهینه می‌شود و یک نسخه‌ی کوچک هم از آن ساخته می‌شود.</p>
+                </details>
+                {% if obj.cover_thumb %}<img src="{{ obj.cover_thumb.url }}" alt="عکس شاخص" class="w-40 rounded-field bg-base-300">{% endif %}
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="file" accept="image/*" class="file-input file-input-sm w-full" data-cover-input data-url="{{ cover_url }}" aria-label="انتخاب عکس شاخص">
+                    {% if obj.cover %}<button type="button" class="btn btn-soft btn-error btn-sm" data-cover-remove data-url="{{ cover_url }}">حذف عکس شاخص</button>{% endif %}
+                </div>
+                <p class="fb-error hidden" data-cover-error></p>
+            </section>
+        </aside>
+
+        <section id="media" class="fb-card fb-pad flex flex-col gap-3 min-w-0 lg:col-start-1 lg:row-start-2">
+            <h2 class="fb-section-title">عکس و ویدیوها ({{ media|length|fa_digits }})</h2>
+            <details class="fb-more fb-muted">
+                <summary>بارگذاری کنید و «درج در متن» را بزنید.</summary>
+                <p>فایل در محل مکان‌نمای کادر متن می‌آید. فایلی که در متن نیامده باشد، زیر متن به‌صورت گالری دیده می‌شود. حداکثر ۲۵ مگابایت برای هر فایل؛ ویدیو فقط MP4، WEBM یا MOV.</p>
+            </details>
+            {% for m in media %}
+            <div class="fb-inset flex items-center gap-3 flex-wrap">
+                {% if m.kind == 'image' %}
+                <img src="{{ m.file.url }}" alt="{{ m.original_name }}" loading="lazy" class="w-16 h-16 object-cover rounded-field bg-base-300">
+                {% else %}
+                <div class="w-16 h-16 flex items-center justify-center rounded-field bg-base-300 text-primary">{% icon "play" "w-5 h-5" %}</div>
+                {% endif %}
+                <div class="min-w-0 flex-1 flex flex-col gap-1">
+                    <span class="text-xs break-all" dir="auto">{{ m.original_name }}</span>
+                    <span class="fb-badge self-start {% if m.in_text %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if m.in_text %}در متن آمده{% else %}در گالری زیر متن{% endif %}</span>
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" data-insert="![](media:{{ m.pk }})">درج در متن</button>
+                <button type="button" class="btn btn-soft btn-error btn-sm btn-square" data-media-delete data-url="{% url 'catalog:media_delete' m.pk %}" aria-label="حذف فایل">{% icon "trash-2" "w-4 h-4" %}</button>
+            </div>
+            {% empty %}
+            <p class="fb-hint">فایلی بارگذاری نشده است.</p>
+            {% endfor %}
+            <p class="fb-error hidden" role="alert" data-media-error></p>
+            {% include "utils/partials/file_dropzone.html" with mode="instant" url=upload_url anchor="media" %}
+        </section>
+    </div>
 </div>
 {% endblock %}
 

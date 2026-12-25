@@ -123,9 +123,9 @@
                     </div>
                     {% endif %}
                     <div class="flex flex-wrap gap-2">
-                        <button type="submit" name="action" value="approve" id="approve-btn" class="btn btn-primary flex-1">تایید و ثبت مبلغ</button>
+                        <button type="submit" name="action" value="approve" id="approve-btn" class="btn btn-primary flex-1">تأیید پرداخت و ثبت مبلغ</button>
                         <button type="submit" name="action" value="approve_next" class="btn btn-soft flex-1">تأیید و رفتن به بعدی</button>
-                        <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد</button>
+                        <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد پرداخت</button>
                     </div>
                 </form>
                 {% else %}
@@ -137,9 +137,9 @@
                         <span class="text-xs">تایید پرداخت اعتباری یعنی کار ادامه پیدا کند، نه اینکه پول رسیده باشد. این مبلغ در «پرداخت‌شده»ی فاکتور حساب نمی‌شود.</span>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="submit" name="action" value="approve" class="btn btn-primary flex-1">تایید</button>
+                        <button type="submit" name="action" value="approve" class="btn btn-primary flex-1">تأیید پرداخت</button>
                         <button type="submit" name="action" value="approve_next" class="btn btn-soft flex-1">تأیید و رفتن به بعدی</button>
-                        <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد</button>
+                        <button type="button" class="btn btn-soft btn-error flex-1" onclick="document.getElementById('reject-modal').showModal()">رد پرداخت</button>
                     </div>
                 </form>
                 {% endif %}

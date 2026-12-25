@@ -2,22 +2,68 @@
 {% load custom_tags finance_tags %}
 {% block title %}کارت‌های بانکی | فرابخش تهویه{% endblock %}
 {% block content %}
-<div class="fb-page fb-page--sm">
+{% if can_manage %}
+<div class="fb-page fb-page--lg">
     <div class="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-            <h1 class="fb-page-title">کارت‌های بانکی</h1>
-            {% if not can_manage %}<p class="fb-page-sub">برای کارت به کارت، شماره را کپی کنید و رسید را در پرتال ثبت کنید.</p>{% endif %}
-        </div>
-        {% if can_manage %}
+        <h1 class="fb-page-title">کارت‌های بانکی</h1>
         <div class="flex items-center gap-2 flex-wrap">
-            <button type="button" class="btn btn-soft btn-sm" data-bankcard-tab-add>
-                {% icon "folder-kanban" "w-4 h-4" %} افزودن تب
+            <button type="button" class="btn btn-soft btn-sm" onclick="document.getElementById('bankcard-tabs-dialog').showModal()">
+                {% icon "folder-kanban" "w-4 h-4" %} مدیریت تب‌ها
             </button>
             <button type="button" class="btn btn-primary btn-sm" data-bankcard-add>
                 {% icon "plus" "w-4 h-4" %} افزودن کارت
             </button>
         </div>
-        {% endif %}
+    </div>
+
+    {% if tabs|length > 1 %}
+    <div role="tablist" class="tabs tabs-border">
+        {% for t in tabs %}
+        <a href="?tab={{ t.key }}" role="tab" class="tab {% if active_tab.key == t.key %}tab-active{% endif %}">{{ t.title }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] gap-4 lg:items-start">
+        <div class="min-w-0 lg:order-2 lg:sticky lg:top-20">
+            {% bank_cards_slider active_tab %}
+        </div>
+
+        <section class="fb-card fb-pad flex flex-col gap-2 min-w-0 lg:order-1">
+            <h2 class="fb-section-title">همه‌ی کارت‌ها</h2>
+            {% if all_cards %}<p class="fb-hint">برای دیدن هر کارت روی اسلایدر، روی ردیف آن بزنید.</p>{% endif %}
+            {% for c in all_cards %}
+            <div class="fb-inset flex items-center justify-between gap-2 flex-wrap cursor-pointer" data-bankcard-show data-card-id="{{ c.id }}">
+                <div class="min-w-0">
+                    <div class="text-sm font-semibold truncate">{{ c.bank_display }} <span dir="ltr" class="font-technical fb-muted">{{ c.card_number|slice:"-4:" }}</span></div>
+                    <div class="text-xs fb-muted truncate">{{ c.holder_name }}</div>
+                </div>
+                <div class="flex items-center gap-1 flex-wrap">
+                    <span class="fb-badge {% if c.is_active %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if c.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
+                    <button type="button" class="btn btn-ghost btn-xs" data-bankcard-edit
+                            data-url="{% url 'finance:bank_card_update' c.id %}" data-category="{{ c.category.key }}" data-bank="{{ c.bank }}" data-other="{{ c.other_bank_name }}"
+                            data-holder="{{ c.holder_name }}" data-number="{{ c.card_number }}" data-sheba="{{ c.sheba }}"
+                            data-cvv2="{{ c.cvv2 }}" data-expiry="{{ c.expiry }}">ویرایش</button>
+                    <button type="button" class="btn btn-ghost btn-xs" data-bankcard-active
+                            data-url="{% url 'finance:bank_card_active' c.id %}" data-next="{% if c.is_active %}0{% else %}1{% endif %}">{% if c.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}</button>
+                    <button type="button" class="btn btn-soft btn-error btn-xs" data-bankcard-delete
+                            data-url="{% url 'finance:bank_card_delete' c.id %}" data-label="{{ c.bank_display }} {{ c.card_number|slice:'-4:' }}">حذف</button>
+                </div>
+            </div>
+            {% empty %}
+            <div class="fb-empty">در این تب کارتی ثبت نشده.</div>
+            {% endfor %}
+            <p class="fb-error hidden" data-bankcard-list-error></p>
+        </section>
+    </div>
+</div>
+{% else %}
+<div class="fb-page fb-page--sm">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+            <h1 class="fb-page-title">کارت‌های بانکی</h1>
+            <p class="fb-page-sub">برای کارت به کارت، شماره را کپی کنید و رسید را در پرتال ثبت کنید.</p>
+        </div>
     </div>
 
     {% if tabs|length > 1 %}
@@ -29,38 +75,17 @@
     {% endif %}
 
     {% bank_cards_slider active_tab %}
+</div>
+{% endif %}
 
-    {% if can_manage and all_cards %}
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">همه‌ی کارت‌ها</h2>
-        <p class="fb-hint">برای دیدن هر کارت روی اسلایدر، روی ردیف آن بزنید.</p>
-        {% for c in all_cards %}
-        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap cursor-pointer" data-bankcard-show data-card-id="{{ c.id }}">
-            <div class="min-w-0">
-                <div class="text-sm font-semibold truncate">{{ c.bank_display }} <span dir="ltr" class="font-technical fb-muted">{{ c.card_number|slice:"-4:" }}</span></div>
-                <div class="text-xs fb-muted truncate">{{ c.holder_name }}</div>
-            </div>
-            <div class="flex items-center gap-1 flex-wrap">
-                <span class="fb-badge {% if c.is_active %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if c.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
-                <button type="button" class="btn btn-ghost btn-xs" data-bankcard-edit
-                        data-url="{% url 'finance:bank_card_update' c.id %}" data-category="{{ c.category.key }}" data-bank="{{ c.bank }}" data-other="{{ c.other_bank_name }}"
-                        data-holder="{{ c.holder_name }}" data-number="{{ c.card_number }}" data-sheba="{{ c.sheba }}"
-                        data-cvv2="{{ c.cvv2 }}" data-expiry="{{ c.expiry }}">ویرایش</button>
-                <button type="button" class="btn btn-ghost btn-xs" data-bankcard-active
-                        data-url="{% url 'finance:bank_card_active' c.id %}" data-next="{% if c.is_active %}0{% else %}1{% endif %}">{% if c.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}</button>
-                <button type="button" class="btn btn-soft btn-error btn-xs" data-bankcard-delete
-                        data-url="{% url 'finance:bank_card_delete' c.id %}" data-label="{{ c.bank_display }} {{ c.card_number|slice:'-4:' }}">حذف</button>
-            </div>
-        </div>
-        {% endfor %}
-        <p class="fb-error hidden" data-bankcard-list-error></p>
-    </section>
-    {% endif %}
-
-    {% if can_manage %}
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">مدیریت تب‌ها</h2>
-        <p class="fb-hint">تب‌های «فرابخش» و «نیروها» ثابت‌اند و تغییر نام، جابه‌جایی و حذف نمی‌گیرند. تب‌های دیگر را فقط شما (مدیر و حسابدار) می‌بینید؛ کارت مشتری همیشه تبِ «فرابخش» است. تبی که کارت دارد حذف نمی‌شود؛ اول کارت‌هایش را جابه‌جا یا حذف کنید.</p>
+{% if can_manage %}
+<dialog id="bankcard-tabs-dialog" class="modal">
+    <div class="modal-box max-w-md flex flex-col gap-2">
+        <h3 class="font-bold text-base">مدیریت تب‌ها</h3>
+        <details class="fb-more fb-muted">
+            <summary>تب‌های «فرابخش» و «نیروها» ثابت‌اند.</summary>
+            <p>آن‌ها تغییر نام، جابه‌جایی و حذف نمی‌گیرند. تب‌های دیگر را فقط مدیر و حسابدار می‌بینند؛ کارت مشتری همیشه تبِ «فرابخش» است. تبی که کارت دارد حذف نمی‌شود؛ اول کارت‌هایش را جابه‌جا یا حذف کنید.</p>
+        </details>
         {% for t in tabs %}
         <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
             <div class="flex items-center gap-2 flex-wrap min-w-0">
@@ -83,11 +108,13 @@
         </div>
         {% endfor %}
         <p class="fb-error hidden" data-bankcard-tab-list-error></p>
-    </section>
-    {% endif %}
-</div>
-
-{% if can_manage %}
+        <div class="flex gap-2 flex-wrap pt-2">
+            <button type="button" class="btn btn-soft btn-sm" data-bankcard-tab-add>{% icon "plus" "w-4 h-4" %} افزودن تب</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="this.closest('dialog').close()">بستن</button>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
 <dialog id="bankcard-dialog" class="modal">
     <div class="modal-box max-w-sm">
         <h3 class="font-bold text-base mb-4">کارت جدید</h3>
@@ -186,4 +213,20 @@
 {% endblock %}
 {% block extra_js %}
 <script src="{% static_v 'js/uploader.js' %}"></script>
+{% if can_manage %}
+<script>
+// ساخت یا جابه‌جایی تب صفحه را تازه می‌کند؛ پنجره‌ی مدیریت تب‌ها دوباره باز شود
+(function () {
+    var dlg = document.getElementById('bankcard-tabs-dialog');
+    if (!dlg) return;
+    var key = 'fb-bankcard-tabs-open';
+    try {
+        if (sessionStorage.getItem(key)) { sessionStorage.removeItem(key); dlg.showModal(); }
+    } catch (e) {}
+    window.addEventListener('pagehide', function () {
+        try { if (dlg.open) sessionStorage.setItem(key, '1'); } catch (e) {}
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

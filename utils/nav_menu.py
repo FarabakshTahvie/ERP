@@ -75,7 +75,7 @@ CREATE_ITEMS = (
     Link("پروژه", "projects:new_project_form", "projects.create", "folder-kanban"),
     Link("خرید", "inventory:purchase_new", "purchases.create", "receipt"),
     Link("فروش کالا", "finance:accounting_sale_new", "sales.create", "tag"),
-    Link("وظیفه", "tasks:list", "tasks.manage", "check-square"),    # موقت تا فاز ۹: tasks:new
+    Link("وظیفه", "tasks:new", "tasks.manage", "check-square"),
     Link("کالا", "inventory:item_new", "items.create", "package"),
     Link("مصرف یا تعدیل انبار", "inventory:stock_movement_new", "inventory.manage", "arrow-left-right"),
     Link("انتقال بین انبارها", "inventory:stock_transfer_new", "inventory.manage", "arrow-left-right"),

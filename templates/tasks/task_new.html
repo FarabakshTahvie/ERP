@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}وظیفه‌ی جدید | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page">
+    <div>
+        <h1 class="fb-page-title">ثبت وظیفه‌ی جدید</h1>
+        <p class="fb-page-sub">عنوان و مسئولان را مشخص کنید؛ ددلاین، زیروظیفه و پیوست در صورت نیاز.</p>
+    </div>
+    <section class="fb-card fb-pad">{% include "tasks/partials/task_form.html" %}</section>
+</div>
+{% include "utils/partials/image_zoom.html" %}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/uploader.js' %}"></script>
+<script src="{% static_v 'js/item_picker.js' %}"></script>
+<script src="{% static_v 'js/line_editor.js' %}"></script>
+<script src="{% static_v 'js/task_form.js' %}"></script>
+{% endblock %}

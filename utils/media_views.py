@@ -29,7 +29,8 @@ def _allowed(user, rel):
         try:
             from tasks.models import TaskAttachment
             att = TaskAttachment.objects.filter(file=rel).select_related("task").first()
-            return bool(att) and (att.task.created_by_id == user.id or att.task.assignments.filter(user=user).exists())
+            return bool(att) and (att.task.created_by_id == user.id or can(user, "tasks.view_all")
+                                  or att.task.assignments.filter(user=user).exists())
         except ImportError:
             return False
     if head == "payments":      # رسید: حسابدار/مدیر یا خود طرف‌حساب همان فاکتور
