@@ -1029,7 +1029,7 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - [x] آیکون جهت و `aria-sort`؛ مرتب‌سازیِ مودال فقط زیر `lg`
 - [x] صفحه‌بندی پایین جدول
 - گزارش: ۵۲۸ → ۵۴۵ تست (۱۷ تست تازه در `utils/tests_ux_p3.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `finance/tests_customers_center.py::CustomersCenterAccessAndViewsTests.test_payments_table_paginates_over_50_records` (سنجش `paginator.count == 55`، `len(page_obj.object_list) == 5` و `<tr data-href=` به‌جای `<tr class=`)؛ build ۶۰۱ms، makemigrations بدون تغییر، بررسی‌های خط قرمز هر سه خالی، `grep -c 'fb-row-link|fb-chip' static/dist/output.css` = 1؛ هر ۷ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: توقف اجباری گام ۰ پس از نبود تعارض و درخواست صریح اجرای کامل `phase-3.md` ادامه داده شد.
-**شاخه‌ی جاری:** `ux/p4b-reports` (از `main` — HEAD: `650f953`)
+**شاخه‌ی جاری:** `ux/p7-people` (از `main` — HEAD: `347f6ff`)
 
 **فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
 
@@ -1053,6 +1053,11 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - [ ] ۶-الف کارت‌ها، چهار تب، پنجره‌ی تأیید، «کالای دیگر» بدون پاک‌شدن جدول
 - [ ] ۶-ب سه تب پرداخت‌ها، جزئیات دوستونه، «تأیید و رفتن به بعدی»
 - گزارش: ۵۷۵ → ۵۸۹ تست (۱۴ تست تازه در `utils/tests_ux_p6.py`)؛ خطاهای از قبل قرمز: `core.tests_phone_normalize.PhoneNormalizeTests.test_create_purchase_deduplication` و `inventory.tests.PurchaseEntryTests.test_create_purchase_from_form_success_updates_stock` (`warehouse_id`)؛ `skipped=1` در SQLite و Postgres؛ build ۱s، `makemigrations --check --dry-run` بدون تغییر، هر سه `grep` خط قرمز خالی؛ mutation ۷/۷؛ انحراف: ندارد (سرویس Postgres برای اجرای تست Postgres با `pg_ctl` روشن شد).
-**فاز ۷: مشتریان و پروفایل‌ها** — وضعیت: شروع‌نشده
+**فاز ۷: مشتریان و پروفایل‌ها** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
+
+- [x] ۷-الف یک صفحه‌ی مشتریان، ریدایرکت‌ها و `pre_template`
+- [x] ۷-ب پرونده‌ی یکپارچه‌ی طرف‌حساب
+- [x] ۷-ج پروفایل کارمند
+- گزارش: ۶۰۰ → ۶۲۵ تست (۲۵ تست تازه در `utils/tests_ux_p7.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ کامیت `347f6ff` روی `ux/p7-people`؛ `pnpm run build` (۴۹۰ms)، `makemigrations --check --dry-run` بدون تغییر، نگهبان‌ها تمیز (مورد مجاز `user_edit.html:23`)؛ mutation ۸/۸؛ انحراف: ندارد.
 **فاز ۸: انبار و خرید** — وضعیت: شروع‌نشده
 **فاز ۹: وظایف، صفحه‌های ابزار، متن‌ها، مستندات** — وضعیت: شروع‌نشده
