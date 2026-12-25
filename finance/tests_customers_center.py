@@ -214,8 +214,10 @@ class AgingLogicTests(CustomersCenterBase):
 
 class CustomersCenterAccessAndViewsTests(CustomersCenterBase):
     def test_navigation_registry(self):
-        self.assertIn("finance:accounting_customers", MULTI_ENTRY)
+        self.assertIn("people:party_detail", MULTI_ENTRY)
+        self.assertNotIn("finance:accounting_customers", MULTI_ENTRY)
         for name in (
+            "finance:accounting_customers",
             "finance:accounting_customers_table",
             "finance:customer_payments_table",
             "finance:accounting_customer_statement_pdf",
@@ -224,36 +226,45 @@ class CustomersCenterAccessAndViewsTests(CustomersCenterBase):
             self.assertIn(name, NON_PAGE)
 
     def test_access_control(self):
-        urls = [
+        legacy_urls = [
             reverse("finance:accounting_customers"),
             reverse("finance:accounting_customers") + f"?client_id={self.party.id}",
+        ]
+        urls = [
+            reverse("people:customers") + "?tab=debtors",
+            reverse("people:party_detail", args=[self.party.id]),
             reverse("finance:accounting_customers_table"),
             reverse("finance:customer_payments_table", args=[self.party.id]),
             reverse("finance:accounting_customer_statement_pdf", args=[self.party.id]),
             reverse("finance:accounting_customer_aging_csv", args=[self.party.id]),
         ]
         anon = Client()
-        for url in urls:
+        for url in urls + legacy_urls:
             self.assertEqual(anon.get(url).status_code, 302, url)
         for user in (self.tech, self.client_user):
             c = self.login(user)
-            for url in urls:
+            for url in urls + legacy_urls:
                 self.assertEqual(c.get(url).status_code, 404, f"{user.username} {url}")
         for user in (self.manager, self.accountant):
             c = self.login(user)
             for url in urls:
                 self.assertEqual(c.get(url).status_code, 200, f"{user.username} {url}")
+            for url in legacy_urls:
+                self.assertEqual(c.get(url).status_code, 302, f"{user.username} {url}")
 
     def test_invalid_client_id_redirects_with_message(self):
         c = self.login(self.accountant)
+        target = reverse("people:customers") + "?tab=debtors"
         for raw in ("abc", "999999"):
             resp = c.get(reverse("finance:accounting_customers") + f"?client_id={raw}", follow=True)
-            self.assertRedirects(resp, reverse("finance:accounting_customers"))
+            self.assertRedirects(resp, target)
             self.assertContains(resp, "مشتری انتخاب‌شده پیدا نشد.")
 
     def test_party_without_invoice_returns_200(self):
         c = self.login(self.accountant)
-        resp = c.get(reverse("finance:accounting_customers") + f"?client_id={self.empty_party.id}")
+        legacy = c.get(reverse("finance:accounting_customers") + f"?client_id={self.empty_party.id}")
+        self.assertRedirects(legacy, reverse("people:party_detail", args=[self.empty_party.id]))
+        resp = c.get(legacy["Location"])
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "مشتری بدون فاکتور")
         self.assertContains(resp, "فاکتور بازی برای این مشتری ثبت نشده")
@@ -265,7 +276,9 @@ class CustomersCenterAccessAndViewsTests(CustomersCenterBase):
         self.make_invoice(p_ov, "INV-T-2", total="2000", days_ago=50)
 
         c = self.login(self.accountant)
-        resp = c.get(reverse("finance:accounting_customers"))
+        legacy = c.get(reverse("finance:accounting_customers"))
+        self.assertRedirects(legacy, reverse("people:customers") + "?tab=debtors")
+        resp = c.get(legacy["Location"])
         self.assertEqual(resp.status_code, 200)
         body = resp.content.decode("utf-8")
         self.assertLess(body.index("مشتری پرتأخیر"), body.index("مشتری خوش‌حساب"))
@@ -299,7 +312,9 @@ class CustomersCenterAccessAndViewsTests(CustomersCenterBase):
         )
 
         c = self.login(self.accountant)
-        resp = c.get(reverse("finance:accounting_customers") + f"?client_id={self.party.id}")
+        legacy = c.get(reverse("finance:accounting_customers") + f"?client_id={self.party.id}")
+        self.assertRedirects(legacy, reverse("people:party_detail", args=[self.party.id]))
+        resp = c.get(legacy["Location"])
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "تفکیک سن بدهی")
         self.assertContains(resp, "۳۱ تا ۶۰ روز")
@@ -308,7 +323,7 @@ class CustomersCenterAccessAndViewsTests(CustomersCenterBase):
         self.assertContains(resp, reverse("finance:portal_invoice_detail", args=[inv.uuid]))
         self.assertContains(resp, reverse("finance:accounting_project", args=[inv.project_id]))
         self.assertContains(resp, reverse("finance:payment_detail", args=[pay.id]))
-        self.assertContains(resp, reverse("people:party_detail", args=[self.party.id]))
+        self.assertContains(resp, reverse("people:customers") + "?tab=debtors")
         self.assertContains(resp, "پیش‌فاکتور منتظر تست")
         self.assertContains(resp, "در بدهی حساب نشده")
         self.assertContains(resp, "فروش کالا بیرون از پروژه")

@@ -53,6 +53,8 @@ PAGE_LABELS = {
     "inventory:bulk_opening": "ورود گروهی موجودی",
     "inventory:bulk_reconciliation": "انبارگردانی",
     "people:staff": "افراد",
+    "people:customers": "مشتریان",
+    "people:party_detail": "پرونده‌ی طرف‌حساب",
     "tasks:list": "وظایف",
     "tasks:detail": "جزئیات وظیفه",
     "tasks:edit": "ویرایش وظیفه",

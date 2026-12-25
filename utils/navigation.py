@@ -69,9 +69,8 @@ PAGE_PARENTS = {
     "finance:accounting_sale_new": ("finance:accounting_sales", [], {}),
     "finance:accounting_sale": ("finance:accounting_sales", [], {}),
     "finance:accounting_sale_edit": ("finance:accounting_sale", ["sale_id"], {}),
-    "finance:accounting_sale_customer": ("finance:accounting_sales", [], {"tab": "leads"}),
+    "finance:accounting_sale_customer": ("people:customers", [], {"tab": "leads"}),
     "finance:accounting_reports": ("finance:accounting_overview", [], {}),
-    "finance:accounting_customers": ("finance:accounting_overview", [], {}),
     "finance:payments_review": ("home", [], {}),
     "finance:payment_detail": ("finance:payments_review", [], {}),
     "finance:portal_invoice_detail": ("home", [], {}),
@@ -102,7 +101,6 @@ MULTI_ENTRY = {
     "finance:accounting_sale",
     "catalog:manage",
     "catalog:service_detail", "catalog:item_detail",
-    "finance:accounting_customers",
 }
 
 # هر نام URL پروژه که نه صفحه است و نه ریشه (POST، JSON، جزء htmx، فایل، ریدایرکت)
@@ -119,7 +117,7 @@ NON_PAGE = {
     "finance:bank_card_tab_create", "finance:bank_card_tab_update", "finance:bank_card_tab_move", "finance:bank_card_tab_delete",
     "finance:accounting_projects_table", "finance:accounting_purchases_table", "finance:accounting_inventory_table",
     "finance:accounting_purchase_line_add",
-    "finance:accounting_customers_table", "finance:customer_payments_table",
+    "finance:accounting_customers", "finance:accounting_customers_table", "finance:customer_payments_table",
     "finance:accounting_customer_statement_pdf", "finance:accounting_customer_aging_csv",
     "finance:accounting_set_due", "finance:accounting_stock_table", "finance:accounting_suppliers_table",
     "finance:accounting_supplier_items_table",
@@ -215,6 +213,18 @@ def nav_reverse(request, name, args=(), kwargs=None):
     return with_next(request, reverse(name, args=list(args), kwargs=kwargs))
 
 
+def nav_reverse_in_tab(request, name, args=(), *, host, tab):
+    """مثل nav_reverse، ولی اگر صفحه‌ی میزبان host است، next به همان تب برمی‌گردد.
+    لازم است چون هنگام بارگذاری تب با htmx، آدرس مرورگر هنوز تب قبلی را دارد."""
+    here = urlsplit(current_page_url(request))
+    if here.path != reverse(host):
+        return nav_reverse(request, name, args=args)
+    pairs = [(k, v) for k, v in parse_qsl(here.query, keep_blank_values=True) if k != "tab"]
+    pairs.append(("tab", tab))
+    back = f"{here.path}?{urlencode(pairs)}"
+    return f"{reverse(name, args=list(args))}?{NEXT_PARAM}={quote(back, safe='')}"
+
+
 def _parent_url(spec, kwargs):
     name, kw_names, query = spec
     url = reverse(name, kwargs={k: kwargs[k] for k in kw_names})
@@ -237,7 +247,7 @@ PAGE_LABELS = {
     "dashboard:notifications": "اطلاع‌رسانی‌ها",
     "dashboard:notification_detail": "جزئیات اطلاع‌رسانی",
     "people:staff": "کارکنان",
-    "people:customers": "مشتریان و شرکا",
+    "people:customers": "مشتریان",
     "people:user_detail": "پروفایل",
     "people:user_edit": "ویرایش اطلاعات",
     "people:user_reset_password": "بازنشانی رمز",
@@ -286,7 +296,6 @@ PAGE_LABELS = {
     "finance:accounting_sale_edit": "ویرایش فروش",
     "finance:accounting_sale_customer": "مشتری فروش",
     "finance:accounting_reports": "گزارش‌ها",
-    "finance:accounting_customers": "مرکز مشتریان",
     "finance:payments_review": "پرداخت‌ها",
     "finance:payment_detail": "بررسی پرداخت",
     "finance:portal_invoice_detail": "فاکتور",
@@ -437,11 +446,6 @@ def _ancestors(name, kwargs, granted):
         name, kwargs = parent, {k: kwargs[k] for k in kw_names}
 
 
-def _is_customer_file(request, name):
-    # موقت تا فاز ۷: پرونده‌ی یک مشتری همان آدرس فهرست بدهکاران با client_id است
-    return name == "finance:accounting_customers" and bool(request.GET.get("client_id"))
-
-
 def resolve_back(request, granted=None):
     """آدرس دکمه‌ی برگشت یا None. هرگز استثنا نمی‌دهد."""
     try:
@@ -455,8 +459,6 @@ def resolve_back(request, granted=None):
         if not is_staff_shell(request, granted):   # مشتری و صفحه‌های مستثنا: رفتار قبلی
             spec = PAGE_PARENTS.get(name)
             return _parent_url(spec, kwargs) if spec else reverse("home")
-        if _is_customer_file(request, name):
-            return reverse(name)
         if name in MENU_ROOTS:
             return None
         for _parent, url, _query in _ancestors(name, kwargs, granted):
@@ -482,8 +484,6 @@ def resolve_breadcrumbs(request, granted=None):
                 label = labels.get(parent) or PAGE_LABELS[parent]
             chain.append({"label": label, "url": url})
         chain.reverse()
-        if _is_customer_file(request, name):
-            chain.append({"label": PAGE_LABELS[name], "url": reverse(name)})
         if not chain:
             chain = [{"label": PAGE_LABELS["home"], "url": reverse("home")}]
         chain.append({"label": labels.get(name) or PAGE_LABELS[name], "url": None})

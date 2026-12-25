@@ -139,7 +139,7 @@ class MenuTests(ShellBase):
             "finance:accounting_supplier": "finance:accounting_purchases",
             "finance:accounting_purchase_edit": "finance:accounting_purchases",
             "finance:accounting_stock": "finance:accounting_inventory",
-            "finance:accounting_customers": "people:customers",
+            "finance:accounting_sale_customer": "people:customers",
             "people:user_edit": "people:staff",
             "people:party_edit": "people:customers",
             "notifications:broadcast_detail": "notifications:broadcast_form",
@@ -221,15 +221,14 @@ class SectionTests(ShellBase):
 
         sales = reverse("finance:accounting_sales")
         self.assertEqual(self.section(self.accountant, sales), {})
-        leads = self.section(self.accountant, sales + "?tab=leads")
-        self.assertEqual([t["active"] for t in leads["tabs"]], [False, False, True])
+        self.assertEqual(self.section(self.accountant, sales + "?tab=leads"), {})
+        self.assertEqual(self.section(self.accountant, reverse("people:customers")), {})
 
     def test_section_pages_render_their_links_and_links_open(self):
         pages = [reverse(n) for n in (
             "finance:accounting_inventory", "finance:accounting_stock", "inventory:warehouse_list",
-            "finance:accounting_purchases", "finance:accounting_suppliers", "people:customers",
-            "finance:accounting_customers",
-        )] + [reverse("finance:accounting_sales") + "?tab=leads"]
+            "finance:accounting_purchases", "finance:accounting_suppliers",
+        )]
         for user in (self.manager, self.accountant):
             self.client.force_login(user)
             for page in pages:

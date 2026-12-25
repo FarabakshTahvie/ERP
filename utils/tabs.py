@@ -34,6 +34,7 @@ def build_tabs_context(request, tabs):
             "count_builder": callable,         # اختیاری: callable() -> int؛ برای *همه‌ی* تب‌ها صدا زده می‌شود
             "eager_render": callable,          # اختیاری: callable() -> str HTML؛ *فقط* اگر تب فعال باشد صدا زده می‌شود
             "hint": "...",                     # اختیاری: یک خط توضیح بالای پنل (با CSS سوآپ نمی‌شود)
+            "pre_template": "...",             # اختیاری: محتوای ثابت بالای پنل، بیرون از هدف swap؛ با context صفحه رندر می‌شود
         }
     خروجی برای پاس‌دادن مستقیم به تمپلیت:
         {"tabs": [...augmented...], "active_tab_key": "...", "tab_param": "tab"}
@@ -48,6 +49,7 @@ def build_tabs_context(request, tabs):
         is_active = t["key"] == active_key
         t["is_active"] = is_active
         t.setdefault("count", None)
+        t.setdefault("pre_template", None)
         if t.get("count_builder") is not None:
             t["count"] = t["count_builder"]()
         t["eager_html"] = t["eager_render"]() if (is_active and t.get("eager_render")) else None

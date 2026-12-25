@@ -12,96 +12,130 @@
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
             {% if can_edit %}<a href="{% chain_url 'people:user_edit' person.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش اطلاعات</a>{% endif %}
-            {% if person.party %}<a href="{% nav_url 'people:party_detail' person.party_id %}" class="btn btn-soft btn-sm">پرونده‌ی طرف‌حساب</a>{% endif %}
+            {% if person.party %}<a href="{% nav_url 'people:party_detail' person.party_id %}" class="btn btn-soft btn-sm">{% icon "user" "w-4 h-4" %} پرونده‌ی طرف‌حساب</a>{% endif %}
         </div>
     </div>
 
-    <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
-        <h2 class="fb-section-title">اطلاعات</h2>
-        <div class="flex justify-between gap-2"><span class="fb-muted">نام کاربری</span><span dir="ltr" class="font-technical">{{ person.username }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">موبایل</span><span dir="ltr" class="font-technical">{{ person.phone_number|default:"—"|fa_digits }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">کد ملی</span><span dir="ltr" class="font-technical">{{ person.national_code|default:"—"|fa_digits }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">ایمیل</span><span dir="ltr">{{ person.email|default:"—" }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">عضویت</span><span class="font-technical">{{ person.date_joined|to_jalali:"%Y/%m/%d" }}</span></div>
-    </section>
+    <div class="grid gap-4 items-start lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <aside class="flex flex-col gap-3 min-w-0">
+            <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
+                <h2 class="fb-section-title">اطلاعات</h2>
+                <div class="flex justify-between gap-2"><span class="fb-muted shrink-0">نام کاربری</span><span dir="ltr" class="font-technical min-w-0 break-all">{{ person.username }}</span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted shrink-0">موبایل</span><span dir="ltr" class="font-technical">{{ person.phone_number|default:"—"|fa_digits }}</span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted shrink-0">کد ملی</span><span dir="ltr" class="font-technical">{{ person.national_code|default:"—"|fa_digits }}</span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted shrink-0">ایمیل</span><span dir="ltr" class="min-w-0 break-all">{{ person.email|default:"—" }}</span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted shrink-0">عضویت</span><span class="font-technical">{{ person.date_joined|to_jalali:"%Y/%m/%d" }}</span></div>
+            </section>
 
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">کارهای در دست اجرا ({{ active_stages|length|fa_digits }})</h2>
-        {% for s in active_stages %}
-        <a href="{% nav_url 'projects:staff_project_overview' s.project_id %}" class="fb-inset text-xs hover:bg-base-300">{{ s.project.name }} — {{ s.title }}</a>
-        {% empty %}<p class="fb-hint">کار فعالی ندارد.</p>{% endfor %}
-        <p class="fb-hint">مرحله‌ی تکمیل‌شده توسط او: <span class="font-technical">{{ done_count|fa_digits }}</span></p>
-    </section>
+            {% if can_edit %}
+            <section class="fb-card fb-pad flex flex-col gap-4">
+                <h2 class="fb-section-title">مدیریت حساب</h2>
+                <button type="button" class="btn btn-soft btn-sm self-start {% if person.is_active %}btn-error{% endif %}" data-fb-open="toggle-active-dialog">
+                    {% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}
+                </button>
+                <form method="post" action="{% url 'people:user_reset_password' person.id %}" data-fb-once
+                      data-fb-confirm="رمز فعلی باطل و یک رمز موقت ساخته می‌شود. ادامه می‌دهید؟"
+                      data-fb-confirm-title="بازنشانی رمز" data-fb-confirm-label="بازنشانی رمز" class="flex flex-col gap-2">
+                    {% csrf_token %}
+                    {% next_field %}
+                    <p class="fb-hint">رمز موقت فقط یک‌بار نمایش داده می‌شود و کاربر در ورود بعدی باید رمز جدید بگذارد. ورودهای فعلی او باطل می‌شود.</p>
+                    <button type="submit" class="btn btn-soft btn-sm self-start">{% icon "key" "w-4 h-4" %} بازنشانی رمز</button>
+                </form>
+            </section>
+            {% endif %}
+        </aside>
 
-    {% if created_projects %}
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">پروژه‌هایی که ثبت کرده</h2>
-        {% for p in created_projects %}
-        <a href="{% nav_url 'projects:staff_project_overview' p.id %}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300">
-            <span>{{ p.name }}</span><span class="fb-badge fb-badge-neutral">{{ p.get_status_display }}</span>
-        </a>
-        {% endfor %}
-    </section>
-    {% endif %}
+        <div class="min-w-0">
+            <div class="tabs tabs-border">
+                <input type="radio" name="user-detail-tabs" class="tab" aria-label="کارها" data-fb-anchor="work" {% if active_tab == "work" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <div class="flex flex-col gap-3">
+                        <section class="fb-card fb-pad flex flex-col gap-2">
+                            <h2 class="fb-section-title">کارهای در دست اجرا ({{ active_stages|length|fa_digits }})</h2>
+                            {% for s in active_stages %}
+                            <a href="{% nav_url 'projects:staff_project_overview' s.project_id %}" class="fb-inset text-xs hover:bg-base-300">{{ s.project.name }} — {{ s.title }}</a>
+                            {% empty %}<p class="fb-hint">کار فعالی ندارد.</p>{% endfor %}
+                            <p class="fb-hint">مرحله‌ی تکمیل‌شده توسط او: <span class="font-technical">{{ done_count|fa_digits }}</span></p>
+                        </section>
+                        {% if created_projects %}
+                        <section class="fb-card fb-pad flex flex-col gap-2">
+                            <h2 class="fb-section-title">پروژه‌هایی که ثبت کرده</h2>
+                            {% for p in created_projects %}
+                            <a href="{% nav_url 'projects:staff_project_overview' p.id %}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300">
+                                <span>{{ p.name }}</span><span class="fb-badge fb-badge-neutral">{{ p.get_status_display }}</span>
+                            </a>
+                            {% endfor %}
+                        </section>
+                        {% endif %}
+                    </div>
+                </div>
 
-    {% if can_edit %}
-    <section class="fb-card fb-pad flex flex-col gap-4">
-        <h2 class="fb-section-title">مدیریت حساب</h2>
-        <form method="post" action="{% url 'people:user_toggle_active' person.id %}" data-fb-once class="flex flex-wrap items-end gap-2">
+                {% if show_activity %}
+                <input type="radio" name="user-detail-tabs" class="tab" aria-label="فعالیت" data-fb-anchor="activity" {% if active_tab == "activity" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <div class="flex flex-col gap-3">
+                        <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
+                            <h2 class="fb-section-title">آخرین دیده‌شدن</h2>
+                            <div class="flex justify-between gap-2"><span class="fb-muted">زمان</span><span class="font-technical">{{ seen }}</span></div>
+                            <div class="flex justify-between gap-2"><span class="fb-muted">صفحه</span>
+                                <span>{% if presence %}<a href="{{ presence.last_path }}" class="link link-hover">{{ page }}</a>{% else %}—{% endif %}</span></div>
+                        </section>
+                        <section class="fb-card fb-pad flex flex-col gap-3">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <h2 class="fb-section-title">فعالیت‌های اخیر</h2>
+                                <div class="flex gap-1 flex-wrap">
+                                    {% for d in days_choices %}<a href="?{% url_replace days=d tab='activity' %}#activity" class="btn btn-xs {% if d == days %}btn-primary{% else %}btn-soft{% endif %}">{{ d|fa_digits }} روز</a>{% endfor %}
+                                </div>
+                            </div>
+                            {% for r in feed %}
+                            <div class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs">
+                                <span class="min-w-0 break-words"><span class="fb-badge fb-badge-neutral">{{ r.kind }}</span>
+                                    {% if r.url %}<a href="{{ r.url }}" class="link link-hover">{{ r.text }}</a>{% else %}{{ r.text }}{% endif %}</span>
+                                <span class="fb-muted font-technical">{{ r.at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
+                            </div>
+                            {% empty %}<p class="fb-hint">در این بازه فعالیتی ثبت نشده.</p>{% endfor %}
+                        </section>
+                    </div>
+                </div>
+
+                <input type="radio" name="user-detail-tabs" class="tab" aria-label="تغییرات حساب" data-fb-anchor="history" {% if active_tab == "history" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <section class="fb-card fb-pad flex flex-col gap-2 text-xs">
+                        <h2 class="fb-section-title">تغییرهای مدیریتی حساب</h2>
+                        {% for h in history %}
+                        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
+                            <span>{{ h.reason }}</span>
+                            <span class="fb-muted">{{ h.who }} · <span class="font-technical">{{ h.at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
+                        </div>
+                        {% empty %}<p class="fb-hint">تغییر مدیریتی ثبت نشده.</p>{% endfor %}
+                    </section>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if can_edit %}
+<dialog id="toggle-active-dialog" class="modal" aria-labelledby="toggle-active-title">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <h3 id="toggle-active-title" class="font-bold text-base">{% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %} حساب</h3>
+        <form method="post" action="{% url 'people:user_toggle_active' person.id %}" data-fb-dialog-form class="flex flex-col gap-3">
             {% csrf_token %}
             {% next_field %}
-            <div class="fb-field flex-1 min-w-48">
+            <div class="fb-field">
                 <label class="fb-label" for="toggle-reason">دلیل {% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %} (اجباری)</label>
                 <input type="text" id="toggle-reason" name="reason" required class="input input-sm w-full">
             </div>
-            <button type="submit" class="btn btn-soft btn-sm {% if person.is_active %}btn-soft btn-error{% endif %}">{% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}</button>
-        </form>
-        <form method="post" action="{% url 'people:user_reset_password' person.id %}" data-fb-once
-              data-fb-confirm="رمز فعلی باطل و یک رمز موقت ساخته می‌شود. ادامه می‌دهید؟"
-              data-fb-confirm-title="بازنشانی رمز" data-fb-confirm-label="بازنشانی رمز" class="flex flex-col gap-2">
-            {% csrf_token %}
-            {% next_field %}
-            <p class="fb-hint">رمز موقت فقط یک‌بار نمایش داده می‌شود و کاربر در ورود بعدی باید رمز جدید بگذارد. ورودهای فعلی او باطل می‌شود.</p>
-            <button type="submit" class="btn btn-soft btn-sm self-start">{% icon "key" "w-4 h-4" %} بازنشانی رمز</button>
-        </form>
-    </section>
-    {% endif %}
-
-    {% if show_activity %}
-    <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
-        <h2 class="fb-section-title">آخرین دیده‌شدن</h2>
-        <div class="flex justify-between gap-2"><span class="fb-muted">زمان</span><span class="font-technical">{{ seen }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">صفحه</span>
-            <span>{% if presence %}<a href="{{ presence.last_path }}" class="link link-hover">{{ page }}</a>{% else %}—{% endif %}</span></div>
-    </section>
-
-    <section class="fb-card fb-pad flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h2 class="fb-section-title">فعالیت‌های اخیر</h2>
-            <div class="flex gap-1">
-                {% for d in days_choices %}<a href="?days={{ d }}" class="btn btn-xs {% if d == days %}btn-primary{% else %}btn-soft{% endif %}">{{ d|fa_digits }} روز</a>{% endfor %}
+            <div class="modal-action">
+                <button type="button" class="btn btn-ghost btn-sm" data-fb-close>انصراف</button>
+                <button type="submit" class="btn btn-sm {% if person.is_active %}btn-soft btn-error{% else %}btn-primary{% endif %}">{% if person.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}</button>
             </div>
-        </div>
-        {% for r in feed %}
-        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs">
-            <span class="min-w-0"><span class="fb-badge fb-badge-neutral">{{ r.kind }}</span>
-                {% if r.url %}<a href="{{ r.url }}" class="link link-hover">{{ r.text }}</a>{% else %}{{ r.text }}{% endif %}</span>
-            <span class="fb-muted font-technical">{{ r.at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
-        </div>
-        {% empty %}<p class="fb-hint">در این بازه فعالیتی ثبت نشده.</p>{% endfor %}
-    </section>
-
-    {% if history %}
-    <section class="fb-card fb-pad flex flex-col gap-2 text-xs">
-        <h2 class="fb-section-title">تغییرهای مدیریتی حساب</h2>
-        {% for h in history %}
-        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
-            <span>{{ h.reason }}</span>
-            <span class="fb-muted">{{ h.who }} · <span class="font-technical">{{ h.at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
-        </div>
-        {% endfor %}
-    </section>
-    {% endif %}
-    {% endif %}
-</div>
+        </form>
+    </div>
+</dialog>
+{% endif %}
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
 {% endblock %}

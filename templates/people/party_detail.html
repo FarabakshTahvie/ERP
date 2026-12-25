@@ -1,60 +1,181 @@
 {% extends "base.html" %}
 {% load custom_tags %}
-{% block title %}{{ party.name }} | افراد{% endblock %}
+{% block title %}{{ party.name }} | مشتریان{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
-    <div>
-        <h1 class="fb-page-title">{{ party.name }}</h1>
-        <div class="flex flex-wrap items-center gap-2 mt-2">
-            <span class="fb-badge fb-badge-neutral">{{ roles }}</span>
-            {% if party.phone_number %}<span dir="ltr" class="font-technical text-sm">{{ party.phone_number|fa_digits }}</span>{% endif %}
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="fb-page-title">{{ party.name }}</h1>
+                <span class="fb-badge fb-badge-neutral">{{ roles }}</span>
+            </div>
+            <div class="flex items-center gap-3 flex-wrap mt-1 text-xs fb-muted">
+                {% if party.phone_number %}
+                <a href="tel:{{ party.phone_number }}" class="link link-hover"><span dir="ltr" class="font-technical">{{ party.phone_number|fa_digits }}</span></a>
+                {% endif %}
+                {% if party.brand_name %}<span>برند: {{ party.brand_name }}</span>{% endif %}
+            </div>
         </div>
-        <div class="flex flex-wrap gap-2 mt-3">
+        <div class="flex flex-wrap gap-2">
+            {% if caps.accounting_access and caps.tables_export %}
+            <a href="{% url 'finance:accounting_customer_statement_pdf' party.id %}" class="btn btn-primary btn-sm">{% icon "file-down" "w-4 h-4" %} چاپ صورت‌حساب PDF</a>
+            <a href="{% url 'finance:accounting_customer_aging_csv' party.id %}" class="btn btn-soft btn-sm">{% icon "file-spreadsheet" "w-4 h-4" %} خروجی CSV</a>
+            {% endif %}
             {% if can_edit %}<a href="{% chain_url 'people:party_edit' party.id %}" class="btn btn-soft btn-sm">{% icon "pencil" "w-4 h-4" %} ویرایش</a>{% endif %}
-            <a href="{% url 'finance:accounting_customers' %}?client_id={{ party.id }}&amp;next={{ request.get_full_path|urlencode }}" class="btn btn-soft btn-sm">مرکز مشتریان</a>
         </div>
     </div>
 
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {% include "finance/partials/stat_card.html" with label="مانده‌ی فاکتورها (تومان)" value=summary.total_outstanding tone="" hint="" %}
-        {% include "finance/partials/stat_card.html" with label="سررسیدگذشته (تومان)" value=summary.overdue tone="text-error" hint="" %}
-        {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تومان)" value=snapshot.paid_total tone="text-success" hint="" %}
-        {% include "finance/partials/stat_card.html" with label="سقف اعتبار (تومان)" value=party.credit_limit tone="" hint="" %}
+    {% if caps.accounting_access %}
+    <section class="fb-card fb-pad flex items-end gap-3 flex-wrap">
+        <div class="fb-field grow min-w-60">
+            <label class="fb-label" for="party-picker-input">تعویض سریع مشتری</label>
+            <div data-party-picker
+                 data-search-url="{% url 'people:search' %}?kind=parties"
+                 data-target="{% url 'people:party_detail' 0 %}"
+                 data-initial="{{ party.name }}"
+                 data-next="{{ quick_next }}"></div>
+        </div>
+        <a href="{% url 'people:customers' %}?tab=debtors" class="btn btn-ghost btn-sm shrink-0">همه‌ی بدهکاران</a>
+    </section>
+    {% endif %}
+
+    <div class="{% if caps.accounting_access %}grid gap-4 items-start lg:grid-cols-[18rem_minmax(0,1fr)]{% else %}flex flex-col gap-4{% endif %}">
+        {% if caps.accounting_access %}
+        <aside class="flex flex-col gap-3 min-w-0">
+            <div class="grid grid-cols-2 lg:grid-cols-1 gap-3">
+                {% include "finance/partials/stat_card.html" with label="کل مانده بدهی (تومان)" value=aging_summary.total_outstanding tone="" hint="" %}
+                {% include "finance/partials/stat_card.html" with label="سررسیدگذشته (تومان)" value=aging_summary.overdue tone="text-error" hint="" %}
+                {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تومان)" value=snapshot.paid_total tone="text-success" hint="" %}
+                {% include "finance/partials/stat_card.html" with label="منتظر تایید رسید (تومان)" value=snapshot.pending_total tone="text-warning" hint="تا تایید از مانده کم نمی‌شود" %}
+            </div>
+
+            <section class="fb-card fb-pad flex flex-col gap-2 text-sm min-w-0">
+                <h2 class="fb-section-title">سقف اعتبار</h2>
+                {% if snapshot.credit_limit > 0 %}
+                <p class="fb-muted">
+                    مصرف‌شده: <span class="font-technical text-base-content font-semibold">{{ aging_summary.total_outstanding|intcomma_fa }}</span>
+                    از <span class="font-technical text-base-content">{{ snapshot.credit_limit|intcomma_fa }}</span>
+                    <span class="text-xs">تومان</span>
+                    (<span class="font-technical">{{ snapshot.credit_usage_pct|fa_digits }}</span>٪)
+                </p>
+                <progress class="progress w-full {% if snapshot.credit_exceeded %}progress-error{% else %}progress-primary{% endif %}"
+                          value="{{ snapshot.credit_bar_pct }}" max="100"
+                          aria-valuenow="{{ snapshot.credit_usage_pct }}" aria-valuemin="0" aria-valuemax="100"
+                          aria-label="درصد مصرف سقف اعتبار مشتری"></progress>
+                {% if snapshot.credit_exceeded %}
+                <div class="alert alert-soft alert-error text-xs">
+                    {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+                    <span>مانده‌ی مشتری از سقف اعتبار تعیین‌شده عبور کرده است.</span>
+                </div>
+                {% else %}
+                <p class="text-xs fb-muted">مانده‌ی اعتبار قابل استفاده: <span class="font-technical">{{ snapshot.credit_remaining|intcomma_fa }}</span> تومان</p>
+                {% endif %}
+                {% else %}
+                <p class="fb-hint">سقف اعتبار تعیین نشده است (<span class="font-technical">۰</span> تومان).</p>
+                {% endif %}
+            </section>
+        </aside>
+        {% endif %}
+
+        <div class="min-w-0">
+            <div class="tabs tabs-border">
+                {% if caps.accounting_access %}
+                <input type="radio" name="party-detail-tabs" class="tab" aria-label="بدهی و فاکتورها" data-fb-anchor="debt" {% if active_tab == "debt" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <div class="flex flex-col gap-3">
+                        {% include "finance/partials/customer_aging_breakdown.html" with compact=True %}
+                        {% include "finance/partials/customer_aging_table.html" %}
+                        {% if snapshot.waiting_proformas %}
+                        <section class="fb-card fb-pad flex flex-col gap-2">
+                            <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                                <h2 class="fb-section-title">پیش‌فاکتورهای منتظر تایید مشتری</h2>
+                                <span class="fb-badge fb-badge-warning">در بدهی حساب نشده</span>
+                            </div>
+                            {% for inv in snapshot.waiting_proformas %}
+                            <a href="{% nav_url 'finance:portal_invoice_detail' inv.uuid %}" class="fb-inset flex items-center justify-between gap-3 flex-wrap text-sm hover:bg-base-300">
+                                <span class="min-w-0">
+                                    {{ inv.project.name }} — <span class="font-technical fb-muted">{{ inv.number|fa_digits }}</span>
+                                    <span class="text-xs fb-muted">({{ inv.issue_date|to_jalali }})</span>
+                                </span>
+                                <span class="shrink-0"><span class="font-technical font-semibold">{{ inv.total_amount|intcomma_fa }}</span> <span class="text-xs fb-muted">تومان</span></span>
+                            </a>
+                            {% endfor %}
+                        </section>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <input type="radio" name="party-detail-tabs" class="tab" aria-label="پرداخت‌ها" data-fb-anchor="payments" {% if active_tab == "payments" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <section class="flex flex-col gap-3">
+                        <h2 class="fb-section-title">پرداخت‌های ثبت‌شده‌ی مشتری</h2>
+                        {% include "utils/partials/generic_table.html" %}
+                    </section>
+                </div>
+                {% endif %}
+
+                <input type="radio" name="party-detail-tabs" class="tab" aria-label="پروژه‌ها" data-fb-anchor="projects" {% if active_tab == "projects" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <section class="fb-card fb-pad flex flex-col gap-2">
+                        <h2 class="fb-section-title">پروژه‌ها</h2>
+                        {% for p in projects %}
+                        <a href="{% nav_url 'projects:staff_project_overview' p.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs hover:bg-base-300">
+                            <span class="min-w-0">{{ p.name }} <span class="font-technical fb-muted">{{ p.code|fa_digits }}</span></span>
+                            <span class="fb-badge fb-badge-neutral">{{ p.get_status_display }}</span>
+                        </a>
+                        {% empty %}<p class="fb-hint">پروژه‌ای ثبت نشده.</p>{% endfor %}
+                    </section>
+                </div>
+
+                {% if caps.accounting_access %}
+                <input type="radio" name="party-detail-tabs" class="tab" aria-label="خرید کالا" data-fb-anchor="goods" {% if active_tab == "goods" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <section class="fb-card fb-pad flex flex-col gap-3">
+                        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                            <h2 class="fb-section-title">فروش کالا بیرون از پروژه</h2>
+                            {% if goods_sales.count %}
+                            <a href="{% nav_url 'finance:accounting_sale_customer' goods_sales.rep_id %}" class="btn btn-soft btn-sm">مشاهده فروش‌های کالا</a>
+                            {% endif %}
+                        </div>
+                        <div class="alert alert-soft alert-info text-xs">
+                            {% icon "info" "w-4 h-4 shrink-0" %}
+                            <span>این فروش‌ها بر اساس شماره تماس مشترک پیدا شده‌اند و در مانده‌ی فاکتور پروژه‌ها حساب نمی‌شوند.</span>
+                        </div>
+                        {% if goods_sales.count %}
+                        <div class="grid grid-cols-2 gap-3">
+                            {% include "finance/partials/stat_card.html" with label="تعداد فروش کالا" value=goods_sales.count tone="" hint="" %}
+                            {% include "finance/partials/stat_card.html" with label="جمع فروش کالا (تومان)" value=goods_sales.total tone="" hint="" %}
+                            {% include "finance/partials/stat_card.html" with label="دریافتی فروش کالا (تومان)" value=goods_sales.paid tone="text-success" hint="" %}
+                            {% include "finance/partials/stat_card.html" with label="مانده فروش کالا (تومان)" value=goods_sales.remaining tone="text-warning" hint="" %}
+                        </div>
+                        {% else %}
+                        <p class="fb-hint">فروش کالایی با شماره‌ی این طرف‌حساب ثبت نشده.</p>
+                        {% endif %}
+                    </section>
+                </div>
+                {% endif %}
+
+                <input type="radio" name="party-detail-tabs" class="tab" aria-label="حساب ورود" data-fb-anchor="accounts" {% if active_tab == "accounts" %}checked{% endif %}>
+                <div class="tab-content pt-3">
+                    <section class="fb-card fb-pad flex flex-col gap-2">
+                        <h2 class="fb-section-title">حساب‌های ورود</h2>
+                        {% for u in accounts %}
+                        <a href="{% nav_url 'people:user_detail' u.id %}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300">
+                            <span>{{ u.get_full_name|default:u.username }}</span>
+                            <span class="fb-badge {% if u.is_active %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
+                        </a>
+                        {% empty %}<p class="fb-hint">هنوز حساب ورودی ساخته نشده؛ با صدور پیش‌فاکتور خودکار ساخته می‌شود.</p>{% endfor %}
+                    </section>
+                </div>
+            </div>
+        </div>
     </div>
-
-    {% include "finance/partials/customer_aging_breakdown.html" %}
-
-    {% include "finance/partials/customer_aging_table.html" %}
-
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">پروژه‌ها</h2>
-        {% for p in projects %}
-        <a href="{% nav_url 'projects:staff_project_overview' p.id %}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300">
-            <span>{{ p.name }} <span class="font-technical fb-muted">{{ p.code|fa_digits }}</span></span>
-            <span class="fb-badge fb-badge-neutral">{{ p.get_status_display }}</span>
-        </a>
-        {% empty %}<p class="fb-hint">پروژه‌ای ثبت نشده.</p>{% endfor %}
-    </section>
-
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">پرداخت‌های ثبت‌شده</h2>
-        {% for p in payments %}
-        <a href="{% nav_url 'finance:payment_detail' p.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-xs hover:bg-base-300">
-            <span>{{ p.get_method_display }} — <span class="font-technical">{{ p.created_at|to_jalali:"%Y/%m/%d" }}</span></span>
-            <span class="flex items-center gap-2"><span class="font-technical font-bold">{{ p.amount|intcomma_fa }}</span>
-                <span class="fb-badge fb-badge-{{ p.status_variant }}">{{ p.status_label }}</span></span>
-        </a>
-        {% empty %}<p class="fb-hint">پرداختی ثبت نشده.</p>{% endfor %}
-    </section>
-
-    <section class="fb-card fb-pad flex flex-col gap-2">
-        <h2 class="fb-section-title">حساب‌های ورود</h2>
-        {% for u in accounts %}
-        <a href="{% nav_url 'people:user_detail' u.id %}" class="fb-inset flex items-center justify-between gap-2 text-xs hover:bg-base-300">
-            <span>{{ u.get_full_name|default:u.username }}</span>
-            <span class="fb-badge {% if u.is_active %}fb-badge-success{% else %}fb-badge-neutral{% endif %}">{% if u.is_active %}فعال{% else %}غیرفعال{% endif %}</span>
-        </a>
-        {% empty %}<p class="fb-hint">هنوز حساب ورودی ساخته نشده؛ با صدور پیش‌فاکتور خودکار ساخته می‌شود.</p>{% endfor %}
-    </section>
 </div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
+{% if caps.accounting_access %}
+<script src="{% static_v 'js/remote_picker.js' %}"></script>
+{% include "people/partials/party_picker_script.html" %}
+{% endif %}
 {% endblock %}

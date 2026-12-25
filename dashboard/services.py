@@ -150,7 +150,7 @@ def attention_items(stats, now=None):
     overdue = list(overdue_invoices(today))
     add("overdue", f"فاکتور سررسیدگذشته (بیش از {_fa(OVERDUE_INVOICE_DAYS)} روز)", len(overdue),
         group="finance", level="error",
-        url=reverse("finance:accounting_customers") + "?cd_f_has_overdue=1",
+        url=reverse("people:customers") + "?tab=debtors&cd_f_has_overdue=1",
         hint="جمع مانده: " + _fa(separate_digits(sum(i.remaining for i in overdue))) + " تومان",
         rows=[{"title": f"{i.number} — {i.billed_party.name}", "sub": i.project.name,
                "amount": i.remaining, "url": reverse("finance:accounting_project", args=[i.project_id])}
