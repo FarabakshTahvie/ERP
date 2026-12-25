@@ -33,13 +33,13 @@
     </header>
 
     <div class="fb-site-wrap fb-site-wrap--read py-8 sm:py-12 flex flex-col gap-10">
-        {% if article.cover %}
+        {% if article.cover and article.cover.url not in article.body_html %}
         <figure class="overflow-hidden rounded-box border border-base-300 bg-base-300">
             <img src="{{ article.cover.url }}" alt="{{ article.cover_alt|default:article.title }}"{% if article.cover.width and article.cover.height %} width="{{ article.cover.width }}" height="{{ article.cover.height }}"{% endif %} class="w-full h-auto block" fetchpriority="high">
         </figure>
         {% endif %}
 
-        <div class="fb-site-measure w-full fb-article" dir="auto">
+        <div class="fb-site-measure w-full fb-article">
             {{ article.body_html|safe }}
         </div>
 

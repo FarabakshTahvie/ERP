@@ -27,7 +27,7 @@ def referenced_shas() -> set[str]:
     for doc in preview_docs:
         refs.update(SHA_HEX_RE.findall(str(doc)))
 
-    for art in Article.objects.select_related("cover").all():
+    for art in Article.objects.select_related("cover").filter(is_published=True):
         if art.cover_id:
             refs.add(art.cover.sha256)
         refs.update(SHA_HEX_RE.findall(art.body_html or ""))
