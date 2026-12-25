@@ -3,6 +3,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.http import Http404
 from django.shortcuts import redirect, render
 
+from catalog.models import Item
 from utils.jalali import to_fa_digits
 
 from . import bulk
@@ -24,6 +25,14 @@ PAGES = {
 }
 
 
+def _items_data():
+    """داده‌ی حالت «ورود در جدول»؛ همان کالاهایی که paste می‌پذیرد."""
+    return [{"id": i.id, "name": i.name, "unit": i.get_unit_display(),
+             "stock": format(i.stock_now.normalize(), "f"),
+             "manufactured": i.item_type == Item.ItemType.MANUFACTURED}
+            for i in bulk.active_items_with_stock()]
+
+
 def _page(request, mode):
     pasted = request.POST.get("pasted", "")
     notes = (request.POST.get("notes") or "").strip()
@@ -43,6 +52,8 @@ def _page(request, mode):
             messages.error(request, str(e))
     return render(request, "inventory/bulk_entry.html", {
         **PAGES[mode], "mode": mode, "pasted": pasted, "notes": notes, "preview": preview, "digest": digest,
+        "entry_mode": "table" if request.POST.get("entry_mode") == "table" else "paste",
+        "items_data": _items_data(),
     })
 
 

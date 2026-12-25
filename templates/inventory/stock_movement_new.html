@@ -30,14 +30,10 @@
         </div>
 
         <div class="fb-field hidden" id="project-field">
-            <label class="fb-label" for="movement-project">پروژه مقصد مصرف</label>
-            <select name="project_id" id="movement-project" class="select w-full">
-                <option value="">-- انتخاب پروژه در حال اجرا --</option>
-                <option value="company" {% if values.project_id == 'company' %}selected{% endif %}>مصرف داخلی شرکت (دفتر مرکزی)</option>
-                {% for p in projects %}
-                <option value="{{ p.id }}" {% if values.project_id == p.id|stringformat:"s" %}selected{% endif %}>{{ p.name }} (کد: {{ p.code }})</option>
-                {% endfor %}
-            </select>
+            <span class="fb-label">پروژه مقصد مصرف</span>
+            <div id="movement-project-picker"></div>
+            <input type="hidden" name="project_id" id="movement-project" value="{{ values.project_id }}">
+            <span id="movement-project-error" class="fb-error hidden" role="alert">پروژه یا «مصرف داخلی شرکت» را انتخاب کنید.</span>
             <span class="fb-hint">کالاهای مصرفی انبار باید به یک پروژه یا مصرف داخلی شرکت اختصاص یابند.</span>
         </div>
 
@@ -72,6 +68,7 @@
 <script id="stock-items-data" type="application/json">
     [{% for it in items %}{"id": {{ it.id }}, "name": "{{ it.name|escapejs }}", "stock": "{{ it.stock }}", "avg_cost": "{{ it.moving_average_cost }}", "unit": "{{ it.get_unit_display|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}]
 </script>
+{{ projects_data|json_script:"stock-projects-data" }}
 {% endblock %}
 
 {% block extra_js %}
@@ -79,9 +76,11 @@
 <script>
 (function () {
     var data = JSON.parse(document.getElementById('stock-items-data').textContent);
+    var projects = JSON.parse(document.getElementById('stock-projects-data').textContent);
     var current = null;
     function el(id) { return document.getElementById(id); }
     function kindNow() { return document.querySelector('input[name="kind"]:checked').value; }
+    var projectInput = el('movement-project');
 
     var picker = fbItemPicker({
         items: data, ariaLabel: 'جستجوی کالا',
@@ -94,9 +93,15 @@
         }
     });
     el('movement-item-picker').appendChild(picker.el);
-    // اگر فرم با خطا برگشته باشد، کالای انتخاب‌شده‌ی کاربر دوباره نشانده می‌شود
-    var postedItem = "{{ values.item_id }}";
-    if (postedItem) picker.select(Number(postedItem));
+
+    var projectPicker = fbItemPicker({
+        items: projects, placeholder: 'نام یا کد پروژه...', ariaLabel: 'جستجوی نام یا کد پروژه',
+        onSelect: function (p) {
+            projectInput.value = p ? p.id : '';
+            if (p) el('movement-project-error').classList.add('hidden');
+        }
+    });
+    el('movement-project-picker').appendChild(projectPicker.el);
 
     var SUBMIT_LABEL = { consume: 'ثبت مصرف', adjust_decrease: 'ثبت تعدیل', adjust_increase: 'ثبت تعدیل', opening: 'ثبت موجودی اولیه' };
 
@@ -114,16 +119,27 @@
             el('movement-cost').placeholder = isFinite(avg) && avg > 0 ? 'مثلاً ' + avg.toLocaleString('en-US') : '';
         }
         el('project-field').classList.toggle('hidden', !isConsume);
-        el('movement-project').required = isConsume;
+        projectInput.disabled = !isConsume;   // پروژه فقط با «مصرف واقعی» ارسال می‌شود
         el('movement-submit').textContent = SUBMIT_LABEL[kind];
     }
     document.querySelectorAll('input[name="kind"]').forEach(function (r) { r.addEventListener('change', syncKind); });
+
+    // اگر فرم با خطا برگشته باشد، انتخاب‌های کاربر دوباره نشانده می‌شوند
+    var postedItem = el('movement-item').value;
+    if (postedItem) picker.select(Number(postedItem));
+    var postedProject = projectInput.value;
+    projectInput.value = '';
+    if (postedProject) projectPicker.select(postedProject === 'company' ? 'company' : Number(postedProject));
 
     el('stock-movement-form').addEventListener('submit', function (e) {
         if (!el('movement-item').value) {
             e.preventDefault();
             el('movement-item-error').classList.remove('hidden');
             picker.focus();
+        } else if (kindNow() === 'consume' && !projectInput.value) {
+            e.preventDefault();
+            el('movement-project-error').classList.remove('hidden');
+            projectPicker.focus();
         }
     });
     syncKind();

@@ -2,37 +2,25 @@
 {% load custom_tags %}
 {% block title %}ثبت خرید جدید | فرابخش{% endblock %}
 {% block content %}
-<div class="fb-page">
+<div class="fb-page fb-page--lg">
     <div>
         <h1 class="fb-page-title">ثبت ورود خرید</h1>
         <p class="fb-page-sub">با ثبت این فرم، موجودی کالاهای زیر بلافاصله در انبار اضافه می‌شود.</p>
     </div>
 
-    <form method="post" id="new-purchase-form" data-deferred-upload data-always-ajax data-entity="خرید" class="space-y-5">
+    <form method="post" id="new-purchase-form" data-deferred-upload data-always-ajax data-entity="خرید" class="flex flex-col gap-5">
         {% csrf_token %}
+        {% next_field %}
 
         <section class="fb-card fb-pad flex flex-col gap-3">
-            <h2 class="fb-section-title">تأمین‌کننده</h2>
-            <div class="fb-field">
-                <label class="fb-label" for="supplier-phone-search">شماره موبایل تأمین‌کننده</label>
-                <div class="relative">
-                    <input type="tel" id="supplier-phone-search" name="supplier_phone_number_search"
-                           hx-get="{% url 'projects:new_project_party_search' %}"
-                           hx-trigger="keyup changed delay:500ms"
-                           hx-target="#supplier-search-result" hx-swap="innerHTML"
-                           hx-indicator="#supplier-search-spinner"
-                           hx-vals="js:{phone_number: event.target.value, prefix: 'supplier_', context_role: 'supplier'}"
-                           class="input w-full font-technical pl-10" dir="ltr" maxlength="11"
-                           inputmode="numeric" autocomplete="off" placeholder="09123456789">
-                    <span id="supplier-search-spinner" class="loading loading-spinner loading-xs htmx-indicator absolute left-3 top-1/2 -translate-y-1/2"></span>
-                </div>
-                <span id="supplier-required-error" class="fb-error hidden">ابتدا شماره‌ی تأمین‌کننده را وارد کنید.</span>
-            </div>
-            <div id="supplier-search-result"></div>
+            <h2 class="fb-section-title">۱. تأمین‌کننده</h2>
+            {% include "inventory/partials/supplier_picker.html" with supplier_required=True %}
         </section>
 
+        {% include "inventory/partials/purchase_lines_editor.html" %}
+
         <section class="fb-card fb-pad flex flex-col gap-3">
-            <h2 class="fb-section-title">اطلاعات خرید</h2>
+            <h2 class="fb-section-title">۳. سند خرید</h2>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div class="fb-field">
                     <label class="fb-label" for="purchased-at-input">تاریخ خرید</label>
@@ -56,11 +44,14 @@
             </div>
         </section>
 
-        {% include "inventory/partials/purchase_lines_editor.html" %}
-
-        <div data-upload-error class="hidden alert alert-soft alert-error"></div>
-        <div class="fb-sticky-bar">
-            <a href="{% url 'home' %}" class="btn btn-ghost">انصراف</a>
+        <div data-upload-error class="hidden alert alert-soft alert-error" role="alert"></div>
+        <div class="fb-sticky-bar flex-wrap">
+            <a href="{{ back_url }}" class="btn btn-ghost">انصراف</a>
+            <div class="min-w-0 text-sm font-bold">
+                <span class="fb-muted">جمع خرید:</span>
+                <span class="font-technical" id="purchase-grand-total">۰</span>
+                <span class="text-xs fb-muted">تومان</span>
+            </div>
             <button type="submit" id="submit-purchase-btn" class="btn btn-primary">ثبت خرید</button>
         </div>
     </form>
@@ -70,36 +61,9 @@
 
 {% block extra_js %}
 <script src="{% static_v 'js/uploader.js' %}"></script>
-<script>
-(function () {
-    var form = document.getElementById('new-purchase-form');
-    form.addEventListener('submit', function (e) {
-        var hasFound = !!document.querySelector('#supplier-search-result input[name="supplier_party_id"]');
-        var hasNew = !!document.querySelector('#supplier-search-result input[name="supplier_phone_number"]');
-        if (!hasFound && !hasNew) {
-            e.preventDefault();
-            document.getElementById('supplier-required-error').classList.remove('hidden');
-            document.getElementById('supplier-phone-search').focus();
-        }
-    });
-})();
-</script>
-<script>
-// کادر «نام برند» تأمین‌کننده فقط وقتی طرف‌حساب «شرکت» باشد دیده می‌شود
-// (همان رفتار فرم ثبت پروژه؛ در این صفحه کسی آن را نمایش نمی‌داد)
-(function () {
-    function syncBrand() {
-        var box = document.getElementById('supplier-search-result');
-        if (!box) return;
-        var checked = box.querySelector('input[name="supplier_entity_type"]:checked');
-        var brand = box.querySelector('input[name="supplier_brand_name"]');
-        if (brand) brand.classList.toggle('hidden', !checked || checked.value !== 'company');
-    }
-    document.addEventListener('change', function (e) {
-        if (e.target && e.target.name === 'supplier_entity_type') syncBrand();
-    });
-    if (document.body) document.body.addEventListener('htmx:afterSwap', syncBrand);
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncBrand); else syncBrand();
-})();
-</script>
+<script src="{% static_v 'js/item_picker.js' %}"></script>
+<script src="{% static_v 'js/line_editor.js' %}"></script>
+<script src="{% static_v 'js/purchase_new.js' %}"></script>
+<script src="{% static_v 'js/remote_picker.js' %}"></script>
+<script src="{% static_v 'js/supplier_picker.js' %}"></script>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load custom_tags %}
+{% load static custom_tags %}
 {% block title %}{{ title }} | انبار{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
@@ -13,12 +13,25 @@
         <p class="fb-hint">{{ steps }}</p>
     </section>
 
-    <form method="post" data-fb-once class="flex flex-col gap-4">
+    <form method="post" data-fb-once data-bulk-entry data-mode="{{ mode }}" class="flex flex-col gap-4">
         {% csrf_token %}
         <div class="fb-card fb-pad flex flex-col gap-3">
             <div class="fb-field">
+                <span class="fb-label">روش ورود</span>
+                <div class="flex gap-2 flex-wrap">
+                    <label class="fb-choice"><input type="radio" name="entry_mode" value="paste" class="sr-only" {% if entry_mode != 'table' %}checked{% endif %}> paste از اکسل</label>
+                    <label class="fb-choice"><input type="radio" name="entry_mode" value="table" class="sr-only" {% if entry_mode == 'table' %}checked{% endif %}> ورود در جدول</label>
+                </div>
+            </div>
+            <div class="alert alert-soft alert-warning text-sm hidden" role="alert" data-table-message>
+                <div class="flex flex-col gap-1" data-table-message-body></div>
+            </div>
+            <div class="fb-field" data-paste-box>
                 <label class="fb-label" for="bulk-pasted">فهرست (هر سطر یک کالا، ستون‌ها با Tab جدا)</label>
                 <textarea id="bulk-pasted" name="pasted" rows="12" dir="ltr" class="textarea w-full font-technical" spellcheck="false">{{ pasted }}</textarea>
+            </div>
+            <div class="hidden" data-table-box>
+                <div data-table-mount data-sprite="{% static 'icons/sprite.svg' %}"></div>
             </div>
             <div class="fb-field">
                 <label class="fb-label" for="bulk-notes">توضیح سند (اجباری)</label>
@@ -97,4 +110,11 @@
         {% endif %}
     </form>
 </div>
+{{ items_data|json_script:"bulk-items-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static_v 'js/item_picker.js' %}"></script>
+<script src="{% static_v 'js/line_editor.js' %}"></script>
+<script src="{% static_v 'js/bulk_entry.js' %}"></script>
 {% endblock %}

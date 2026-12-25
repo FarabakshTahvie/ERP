@@ -49,6 +49,8 @@
       });
       wrap.appendChild(picker.el);
       cell.get = function () { return picker.getId(); };
+      cell.addItem = picker.addItem;
+      cell.select = picker.select;
       if (value != null && value !== '') picker.select(parseInt(value, 10));
       preset = false;
     } else if (col.type === 'readonly') {
@@ -205,7 +207,7 @@
         d[spec.children.key] = serialize(row.children, spec.children);
         if (d[spec.children.key].length) filled = true;
       }
-      if (filled) out.push(d);
+      if (filled || spec.keepEmptyRows) out.push(d);   // keepEmptyRows: شماره‌ی ردیفِ سرور همان ردیف صفحه بماند
     });
     return out;
   }
@@ -234,9 +236,20 @@
     add.addEventListener('click', function () { top.addRow(); notify(); });
     (cfg.initial || []).forEach(function (r) { top.addRow(r); });
     if (cfg.single && !top.rows.length) top.addRow();
+    // کالای تازه‌ساخته به همه‌ی انتخابگرهای این ستون اضافه می‌شود
+    function addPickerItem(colKey, item, options) {
+      var col = cfg.columns.filter(function (c) { return c.key === colKey && c.type === 'picker'; })[0];
+      if (!col) return;
+      col.items.push(item);
+      top.rows.forEach(function (r) { r.cells[colKey].addItem(item); });
+      if (!(options && options.selectEmpty)) return;
+      var target = top.rows.filter(function (r) { return r.cells[colKey].get() == null; })[0] || top.addRow();
+      target.cells[colKey].select(item.id);
+      notify();
+    }
     loading = false;
     notify();
-    return { notify: notify };
+    return { notify: notify, addPickerItem: addPickerItem };
   };
   window.fbLineEditor.num = num;
   window.fbLineEditor.fmt = fmt;

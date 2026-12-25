@@ -10,26 +10,13 @@
 
     <form method="post" id="edit-purchase-form" data-fb-once class="space-y-5">
         {% csrf_token %}
+        {% next_field %}
 
         <section class="fb-card fb-pad flex flex-col gap-3">
             <h2 class="fb-section-title">تأمین‌کننده</h2>
             <p class="text-sm">فعلی: <span class="font-semibold">{{ purchase.supplier.name }}</span></p>
-            <div class="fb-field">
-                <label class="fb-label" for="supplier-phone-search">شماره‌ی تأمین‌کننده‌ی دیگر</label>
-                <div class="relative">
-                    <input type="tel" id="supplier-phone-search" name="supplier_phone_number_search" value="{{ values.supplier_phone }}"
-                           hx-get="{% url 'projects:new_project_party_search' %}"
-                           hx-trigger="keyup changed delay:500ms"
-                           hx-target="#supplier-search-result" hx-swap="innerHTML"
-                           hx-indicator="#supplier-search-spinner"
-                           hx-vals="js:{phone_number: event.target.value, prefix: 'supplier_', context_role: 'supplier'}"
-                           class="input w-full font-technical pl-10" dir="ltr" maxlength="11"
-                           inputmode="numeric" autocomplete="off" placeholder="09123456789">
-                    <span id="supplier-search-spinner" class="loading loading-spinner loading-xs htmx-indicator absolute left-3 top-1/2 -translate-y-1/2"></span>
-                </div>
-                <span class="fb-hint">برای تغییر تأمین‌کننده شماره‌اش را بنویسید؛ خالی بماند یعنی تغییر نمی‌کند.</span>
-            </div>
-            <div id="supplier-search-result">{% if supplier_search %}{% include "projects/partials/technician_party_search_result.html" with party=supplier_search.party phone_number=supplier_search.phone_number prefix=supplier_search.prefix context_role=supplier_search.context_role %}{% endif %}</div>
+            <p class="fb-hint">برای تغییر، تأمین‌کننده‌ی دیگری انتخاب کنید؛ خالی بماند یعنی تغییر نمی‌کند.</p>
+            {% include "inventory/partials/supplier_picker.html" %}
         </section>
 
         <section class="fb-card fb-pad flex flex-col gap-3">
@@ -38,41 +25,21 @@
                 <label class="fb-label" for="invoice-number-input">شماره فاکتور خرید</label>
                 <input type="text" id="invoice-number-input" name="invoice_number" value="{{ values.invoice_number }}" class="input w-full font-technical" dir="ltr">
             </div>
-
             <div class="fb-field">
                 <label class="fb-label" for="notes-input">یادداشت</label>
                 <textarea id="notes-input" name="notes" class="textarea w-full" rows="2">{{ values.notes }}</textarea>
             </div>
         </section>
 
-
-
         <div class="fb-sticky-bar">
             <a href="{{ back_url }}" class="btn btn-ghost">انصراف</a>
             <button type="submit" class="btn btn-primary">ذخیره</button>
         </div>
     </form>
-
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script>
-// کادر «نام برند» تأمین‌کننده فقط وقتی طرف‌حساب «شرکت» باشد دیده می‌شود
-// (همان رفتار فرم ثبت پروژه؛ در این صفحه کسی آن را نمایش نمی‌داد)
-(function () {
-    function syncBrand() {
-        var box = document.getElementById('supplier-search-result');
-        if (!box) return;
-        var checked = box.querySelector('input[name="supplier_entity_type"]:checked');
-        var brand = box.querySelector('input[name="supplier_brand_name"]');
-        if (brand) brand.classList.toggle('hidden', !checked || checked.value !== 'company');
-    }
-    document.addEventListener('change', function (e) {
-        if (e.target && e.target.name === 'supplier_entity_type') syncBrand();
-    });
-    if (document.body) document.body.addEventListener('htmx:afterSwap', syncBrand);
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncBrand); else syncBrand();
-})();
-</script>
+<script src="{% static_v 'js/remote_picker.js' %}"></script>
+<script src="{% static_v 'js/supplier_picker.js' %}"></script>
 {% endblock %}

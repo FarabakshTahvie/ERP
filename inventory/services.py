@@ -314,6 +314,13 @@ def create_purchase_from_form(*, supplier_party_id=None, supplier_party_data=Non
     return purchase
 
 
+def _plain_number(value):
+    """ارقام فارسی و عربی، کاما و ممیز فارسی ← رشته‌ی قابل‌فهم برای Decimal."""
+    from utils.utils import to_latin_digits
+    return (to_latin_digits(value).strip().replace(",", "").replace("٬", "")
+            .replace("٫", ".").replace(" ", ""))
+
+
 def _clean_purchase_lines(raw_lines):
     """ردیف‌های خام JSON فرم خرید را تمیز می‌کند. ردیف کاملاً خالی نادیده گرفته می‌شود و ردیف
     نیمه‌پر با شماره‌ی همان ردیف خطا می‌دهد (قبلاً بی‌صدا کنار گذاشته می‌شد)."""
@@ -327,8 +334,8 @@ def _clean_purchase_lines(raw_lines):
         try:
             item_id = int(raw["id"])
             warehouse_id = int(raw["warehouse_id"])
-            qty = Decimal(str(raw["qty"]))
-            unit_cost = Decimal(str(raw["unit_cost"]))
+            qty = Decimal(_plain_number(raw["qty"]))
+            unit_cost = Decimal(_plain_number(raw["unit_cost"]))
         except (KeyError, TypeError, ValueError, InvalidOperation):
             raise ValueError(f"ردیف {number} خرید ناقص است؛ کالا، انبار، مقدار و بهای واحد را کامل کن.")
         if not qty.is_finite() or not unit_cost.is_finite() or qty <= 0 or unit_cost <= 0:

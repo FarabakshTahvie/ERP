@@ -481,9 +481,22 @@ def purchase_line_add(request, purchase_id):
 
 
 
-def _purchase_edit_context(purchase, *, values=None, search=None):
-    """context صفحه‌ی ویرایش خرید. `values` ورودی‌های برگشته از POST و `search` نتیجه‌ی
-    جستجوی تأمین‌کننده است تا بعد از خطا چیزی پاک نشود."""
+def supplier_option(party):
+    """گزینه‌ی انتخابگر تأمین‌کننده؛ شکل مشترک people_search(kind=suppliers) و ویرایش خرید."""
+    sub = (
+        to_fa_digits(party.phone_number) if party.phone_number else "",
+        party.brand_name,
+        "تأمین‌کننده" if party.is_supplier else "هنوز تأمین‌کننده نیست",
+    )
+    return {
+        "id": party.id, "name": party.name, "sub": " · ".join(s for s in sub if s),
+        "roles": _party_roles_text(party), "is_supplier": party.is_supplier,
+    }
+
+
+def _purchase_edit_context(purchase, *, values=None, search=None, selected=None):
+    """context صفحه‌ی ویرایش خرید. `values`، `search` (حالت تأمین‌کننده‌ی جدید) و `selected`
+    (انتخاب از جستجو) ورودی‌های برگشته از POST‌اند تا بعد از خطا چیزی پاک نشود."""
     return {
         "purchase": purchase,
         "values": values if values is not None else {
@@ -491,6 +504,8 @@ def _purchase_edit_context(purchase, *, values=None, search=None):
             "party_name": "", "brand_name": "", "entity_type": "individual", "national_code": "",
         },
         "supplier_search": search,
+        "supplier_selected": selected,
+        "supplier_mode": "new" if search else "search",
     }
 
 
@@ -510,12 +525,20 @@ def purchase_edit(request, purchase_id):
                 notes=request.POST.get("notes", ""))
         except ValueError as e:
             messages.error(request, str(e))
-            # رندر دوباره با همان ورودی‌ها و همان نتیجه‌ی جستجوی تأمین‌کننده
             from utils.utils import normalize_phone
-            phone = normalize_phone(request.POST.get("supplier_phone_number_search", ""))
-            party = Party.objects.filter(phone_number=phone).first() if phone else None
+            typed = request.POST.get("supplier_phone_number_search", "")
+            search = selected = None
+            if typed.strip():
+                phone = normalize_phone(typed)
+                party = Party.objects.filter(phone_number=phone).first() if phone else None
+                search = {"party": party, "phone_number": phone, "prefix": "supplier_", "context_role": "supplier"}
+            else:
+                raw_id = (request.POST.get("supplier_party_id") or "").strip()
+                if raw_id.isdecimal() and len(raw_id) <= 18:
+                    chosen = Party.objects.filter(pk=int(raw_id), is_internal=False).first()
+                    selected = supplier_option(chosen) if chosen else None
             values = {
-                "supplier_phone": request.POST.get("supplier_phone_number_search", ""),
+                "supplier_phone": typed,
                 "invoice_number": request.POST.get("invoice_number", ""),
                 "notes": request.POST.get("notes", ""),
                 "party_name": request.POST.get("supplier_party_name", ""),
@@ -524,8 +547,7 @@ def purchase_edit(request, purchase_id):
                 "national_code": request.POST.get("supplier_national_code", ""),
             }
             return render(request, "finance/accounting_purchase_edit.html", _purchase_edit_context(
-                purchase, values=values,
-                search={"party": party, "phone_number": phone, "prefix": "supplier_", "context_role": "supplier"}))
+                purchase, values=values, search=search, selected=selected))
         messages.success(request, "خرید ذخیره شد.")
         return redirect_next(request, reverse("finance:accounting_purchase", args=[purchase.id]))
     return render(request, "finance/accounting_purchase_edit.html", _purchase_edit_context(purchase))
