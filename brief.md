@@ -963,7 +963,7 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 
 ## ۵. وضعیت اجرا (ثبت پیشرفت برای ادامه در سشن بعد — بعد از هر فاز این بخش را به‌روز کن)
 
-**شاخه‌ی جاری:** `ux/p9-polish` (از `main` — HEAD: `b340737`)
+**شاخه‌ی جاری:** `ux/p10-search-polish` (از `main` — HEAD: `0ab4a87`)
 
 **گام صفر (انجام‌شده):**
 
@@ -1050,9 +1050,9 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - گزارش: ۵۵۶ → ۵۷۵ تست (۱۹ تست تازه در `utils/tests_ux_p5.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ `pnpm run build` (۴۲۸ms)، `makemigrations --check --dry-run` بدون تغییر، `grep`های نقش/DOM ناامن/واژه‌های ممنوع/`flex-nowrap` همه خالی؛ هر ۷ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: ۴B روی `main` مرج نشده است؛ پس از نبود تعارض در گام ۰ و دستور صریح کاربر، فاز ۵ انجام شد؛ `CANCEL_EVENT_PREFIX` در `dashboard/views.py` بلااستفاده مانده (طبق قانون ۲ دست نخورد). موارد گزارش‌شده و اصلاح‌نشده: ۴۰۴ بعد از «بازگشت به چرخه» در `held_detail`، متن هشدار «پروژه هم لغو شده» در صفحه‌ی فاکتور، فرم‌های تعلیق/لغو در `final_review.html` (فاز ۶)، و دو تست قرمز `warehouse_id`.
 **فاز ۶: بازبینی نهایی و پرداخت‌ها** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
 
-- [ ] ۶-الف کارت‌ها، چهار تب، پنجره‌ی تأیید، «کالای دیگر» بدون پاک‌شدن جدول
-- [ ] ۶-ب سه تب پرداخت‌ها، جزئیات دوستونه، «تأیید و رفتن به بعدی»
-- گزارش: ۵۷۵ → ۵۸۹ تست (۱۴ تست تازه در `utils/tests_ux_p6.py`)؛ خطاهای از قبل قرمز: `core.tests_phone_normalize.PhoneNormalizeTests.test_create_purchase_deduplication` و `inventory.tests.PurchaseEntryTests.test_create_purchase_from_form_success_updates_stock` (`warehouse_id`)؛ `skipped=1` در SQLite و Postgres؛ build ۱s، `makemigrations --check --dry-run` بدون تغییر، هر سه `grep` خط قرمز خالی؛ mutation ۷/۷؛ انحراف: ندارد (سرویس Postgres برای اجرای تست Postgres با `pg_ctl` روشن شد).
+- [x] ۶-الف کارت‌ها، چهار تب، پنجره‌ی تأیید، «کالای دیگر» بدون پاک‌شدن جدول
+- [x] ۶-ب سه تب پرداخت‌ها، جزئیات دوستونه، «تأیید و رفتن به بعدی»
+- گزارش: ۵۷۵ ← ۵۸۹ تست (۱۴ تست تازه در `utils/tests_ux_p6.py`)؛ خطاهای از قبل قرمز: `core.tests_phone_normalize.PhoneNormalizeTests.test_create_purchase_deduplication` و `inventory.tests.PurchaseEntryTests.test_create_purchase_from_form_success_updates_stock` (`warehouse_id`)؛ `skipped=1` در SQLite و Postgres؛ build ۱s، `makemigrations --check --dry-run` بدون تغییر، هر سه `grep` خط قرمز خالی؛ mutation ۷/۷؛ انحراف: ندارد (سرویس Postgres برای اجرای تست Postgres با `pg_ctl` روشن شد).
 **فاز ۷: مشتریان و پروفایل‌ها** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
 
 - [x] ۷-الف یک صفحه‌ی مشتریان، ریدایرکت‌ها و `pre_template`
@@ -1073,3 +1073,10 @@ PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
 - [x] ۹-ج متن‌ها و برچسب دکمه‌ها
 - [x] ۹-د مستندات و grep نهایی
 - گزارش: ۶۴۹ → ۶۶۷ تست (۱۸ تست تازه در `utils/tests_ux_p9.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ کامیت `b340737` روی `ux/p9-polish`؛ `pnpm run build` (1s)، `makemigrations --check --dry-run` بدون تغییر، `node --check` و نگهبان‌ها تمیز؛ mutation ۱۲/۱۲ (رفع جاافتادگی فیلتر ستون وضعیت گیرندگان در `notifications/broadcast_views.py`)؛ انحراف: ندارد.
+
+**فاز ۱۰: جستجوی لحظه‌ای، میز مالی و رفع نقص‌ها** — وضعیت: تکمیل‌شده (۲۶ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
+
+- [x] ۱۰-الف جستجوی در لحظه در جدول مشترک
+- [x] ۱۰-ب ظاهر تب‌های میز مالی
+- [x] ۱۰-ج نقص‌های باقی‌مانده‌ی فازهای ۰ تا ۹
+- گزارش: ۶۶۷ → ۶۸۷ تست (۲۰ تست تازه در `utils/tests_ux_p10.py`؛ ۲ خطای پایه با افزودن `warehouse_id` برطرف شد؛ ۰ خطا، `skipped=1` در SQLite و Postgres)؛ کامیت `0ab4a87` روی `ux/p10-search-polish`؛ `pnpm run build` (1s)، `makemigrations --check --dry-run` بدون تغییر، `node --check` و نگهبان‌ها تمیز؛ mutation ۱۵/۱۵ تایید شد؛ انحراف: ندارد.

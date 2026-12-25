@@ -10,7 +10,7 @@
 
 <dialog id="{{ container_id }}-date-modal" class="modal" aria-label="بازه‌ی زمانی">
     <div class="modal-box max-w-xs outline-none" tabindex="-1" autofocus>
-        <form method="get" action="{{ list_url }}" data-date-range-form
+        <form id="{{ container_id }}-date-form" method="get" action="{{ list_url }}" data-date-range-form
               hx-get="{{ list_url }}" hx-target="#{{ container_id }}" hx-swap="outerHTML"
               class="flex flex-col gap-3">
             {% for name, value in date_preserved_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load custom_tags %}
-{% block title %}{{ project.name }} | پروژه‌های معلق{% endblock %}
+{% block title %}{{ project.name }} | معلق و لغوشده{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
@@ -71,7 +71,7 @@
             <div class="modal-box">
                 <h3 class="font-bold text-base mb-2">بازگشت به چرخه</h3>
                 <p class="text-xs fb-muted mb-4">آیا از بازگشت این پروژه به چرخه‌ی کاری اطمینان دارید؟ این مرحله مجدداً فعال خواهد شد.</p>
-                <form method="post" action="{% url 'dashboard:suspended_resume' it.stage.id %}" data-fb-once>
+                <form method="post" action="{% url 'dashboard:suspended_resume' it.stage.id %}" data-fb-once data-fb-dialog-form>
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                     <div class="fb-field mb-4">
@@ -93,7 +93,7 @@
             <div class="modal-box">
                 <h3 class="font-bold text-base mb-2 text-error">لغو کامل پروژه</h3>
                 <p class="text-xs fb-muted mb-4">با لغو پروژه، کلیه فرآیندها متوقف خواهند شد.</p>
-                <form method="post" action="{% url 'dashboard:suspended_cancel' it.stage.id %}" data-fb-once>
+                <form method="post" action="{% url 'dashboard:suspended_cancel' it.stage.id %}" data-fb-once data-fb-dialog-form>
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{% url 'dashboard:suspended' %}?tab=cancelled">
                     <div class="fb-field mb-3">
@@ -140,7 +140,7 @@
             <div class="modal-box">
                 <h3 class="font-bold text-base mb-2">بازگرداندن پروژه از لغو</h3>
                 <p class="text-xs fb-muted mb-4">آیا از بازگرداندن این پروژه به حالت قبل اطمینان دارید؟</p>
-                <form method="post" action="{% url 'dashboard:project_restore' project.id %}" data-fb-once>
+                <form method="post" action="{% url 'dashboard:project_restore' project.id %}" data-fb-once data-fb-dialog-form>
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.get_full_path }}">
                     <div class="fb-field mb-4">

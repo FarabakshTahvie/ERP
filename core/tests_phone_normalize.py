@@ -79,7 +79,7 @@ class PhoneNormalizeTests(TestCase):
         # برای سادگی اینجا حداقل موارد را می‌سازیم
         from inventory.models import Warehouse
         from catalog.models import Item, ItemCategory
-        Warehouse.objects.create(name="انبار", is_default=True)
+        wh = Warehouse.objects.create(name="انبار", is_default=True)
         cat = ItemCategory.objects.create(name="دسته")
         item = Item.objects.create(name="کالا", category=cat)
         
@@ -91,7 +91,7 @@ class PhoneNormalizeTests(TestCase):
         create_purchase_from_form(
             supplier_party_data=data,
             purchased_at=timezone.now(),
-            lines_raw=[{"id": item.id, "qty": "1", "unit_cost": "1000"}]
+            lines_raw=[{"id": item.id, "warehouse_id": wh.id, "qty": "1", "unit_cost": "1000"}]
         )
         self.assertEqual(Party.objects.filter(is_supplier=True).count(), 1)
         
@@ -102,6 +102,6 @@ class PhoneNormalizeTests(TestCase):
              create_purchase_from_form(
                 supplier_party_data=data2,
                 purchased_at=timezone.now(),
-                lines_raw=[{"id": item.id, "qty": "1", "unit_cost": "1000"}]
+                lines_raw=[{"id": item.id, "warehouse_id": wh.id, "qty": "1", "unit_cost": "1000"}]
             )
         self.assertEqual(Party.objects.filter(is_supplier=True).count(), 1)

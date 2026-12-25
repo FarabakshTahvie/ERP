@@ -120,6 +120,7 @@
 @source "../js/purchase_new.js";
 @source "../js/bulk_entry.js";
 @source "../js/location_search.js";
+@source "../js/table_search.js";
 
 @font-face {
   font-family: 'Vazirmatn';
@@ -479,6 +480,31 @@
   .fb-chip:hover { border-color: color-mix(in oklab, var(--color-primary) 35%, transparent); }
   .fb-chip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
   .fb-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* دکمه‌ی جستجوی جدول: هنگام درخواست، اسپینر جای آیکون می‌نشیند */
+@layer components {
+  .fb-search-btn:has(.htmx-request) svg { display: none; }
+}
+
+/* ردیف صف «میز مالی»؛ همیشه داخل fb-card تا از سطح کارت جدا دیده شود */
+@layer components {
+  .fb-desk-row {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: .5rem 1rem; min-width: 0; min-height: 3.5rem; padding: .625rem .875rem;
+    background: var(--color-base-200); border: 1px solid var(--fb-line);
+    border-radius: var(--radius-field); font-size: .875rem;
+    transition: border-color .15s, background-color .15s;
+  }
+  .fb-desk-row:hover {
+    border-color: color-mix(in oklab, var(--color-primary) 35%, transparent);
+    background: color-mix(in oklab, var(--color-primary) 6%, var(--color-base-200));
+  }
+  .fb-desk-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+  .fb-desk-main { display: flex; flex-direction: column; gap: .125rem; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+  .fb-desk-title { font-weight: 600; }
+  .fb-desk-meta { font-size: .75rem; color: color-mix(in oklab, var(--color-base-content) 60%, transparent); }
+  .fb-desk-side { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; font-size: .75rem; }
 }
 
 /* صف «امروز»: فیلتر گروه فقط با CSS. روی عنصر data-group کلاس نمایشی (flex/grid) نگذار،

@@ -151,7 +151,7 @@ class PurchaseEntryTests(TestCase):
             supplier_party_id=self.supplier.id,
             purchased_at=timezone.now(),
             invoice_number="INV-001",
-            lines_raw=[{"id": self.item1.id, "qty": "10", "unit_cost": "50000"}],
+            lines_raw=[{"id": self.item1.id, "warehouse_id": self.warehouse.id, "qty": "10", "unit_cost": "50000"}],
         )
         self.assertEqual(Purchase.objects.count(), 1)
         self.assertEqual(PurchaseLine.objects.count(), 1)
