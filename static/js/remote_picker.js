@@ -1,5 +1,6 @@
 (function () {
-  // opts: {url, name, multi, placeholder, ariaLabel, initial, initialValue, onSelect}
+  // opts: {url, name, multi, placeholder, ariaLabel, initial, initialValue, initialItem, onSelect}
+  // تک‌انتخابی: اگر کاربر بعد از انتخاب متن را تغییر دهد، onSelect(null) صدا زده می‌شود.
   window.fbRemotePicker = function (opts) {
     var container = document.createElement('div');
     container.className = 'flex flex-col gap-2';
@@ -37,6 +38,8 @@
     var timer = null;
     var currentResults = [];
     var activeIndex = -1;
+    var selected = null;   // فقط تک‌انتخابی
+    var seq = 0;           // پاسخ دیررسیده‌ی جستجوی قبلی دور ریخته می‌شود
 
     function open() { list.classList.remove('hidden'); input.setAttribute('aria-expanded', 'true'); }
     function close() { list.classList.add('hidden'); input.setAttribute('aria-expanded', 'false'); activeIndex = -1; }
@@ -82,11 +85,14 @@
     }
 
     function choose(item) {
+      clearTimeout(timer);
+      seq++;
       if (opts.multi) {
         addChip(item);
         input.value = '';
         close();
       } else {
+        selected = item;
         input.value = item.name;
         close();
         if (opts.onSelect) opts.onSelect(item);
@@ -145,13 +151,15 @@
         close();
         return;
       }
+      var mine = ++seq;
       var url = opts.url + (opts.url.indexOf('?') === -1 ? '?' : '&') + 'q=' + encodeURIComponent(q);
       fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
         .then(function (res) { return res.json(); })
         .then(function (data) {
-          renderResults(data.results || []);
+          if (mine === seq) renderResults(data.results || []);
         })
         .catch(function () {
+          if (mine !== seq) return;
           list.textContent = '';
           var li = document.createElement('li');
           var sp = document.createElement('span');
@@ -166,6 +174,11 @@
     input.addEventListener('input', function () {
       var q = input.value.trim();
       clearTimeout(timer);
+      seq++;
+      if (!opts.multi && selected && input.value !== String(selected.name)) {
+        selected = null;
+        if (opts.onSelect) opts.onSelect(null);
+      }
       if (q.length < 2) {
         close();
         return;
@@ -206,6 +219,18 @@
     if (!opts.multi && opts.initialValue) {
       input.value = String(opts.initialValue);
     }
+    if (!opts.multi && opts.initialItem && opts.initialItem.id) {
+      selected = opts.initialItem;
+      input.value = String(selected.name);
+    }
+    container.fbClear = function () {
+      clearTimeout(timer);
+      seq++;
+      selected = null;
+      currentResults = [];
+      input.value = '';
+      close();
+    };
     return container;
   };
 })();

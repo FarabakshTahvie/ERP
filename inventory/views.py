@@ -15,6 +15,7 @@ from catalog.models import Item, ItemCategory, SERVICE_ONLY_UNITS
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import to_fa_digits, jalali_str
 from utils.jalali_forms import JalaliDateField
+from utils.navigation import keep_next, safe_internal_path
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 from .models import StockLot, Warehouse
@@ -160,7 +161,7 @@ def purchase_new(request):
             if ajax:
                 return JsonResponse({"ok": False, "error": message})
             messages.error(request, message)
-            return redirect("inventory:purchase_new")
+            return redirect(keep_next(request, reverse("inventory:purchase_new")))
 
         raw_date = (request.POST.get("purchased_at") or "").strip()
         if raw_date:
@@ -189,17 +190,22 @@ def purchase_new(request):
             return fail(str(e))
 
         messages.success(request, "خرید با موفقیت ثبت شد و موجودی کالاها به‌روزرسانی شد.")
+        detail = (reverse("finance:accounting_purchase", args=[purchase.id])
+                  if can(request.user, "accounting.access") else reverse("home"))
+        target = safe_internal_path(request, request.POST.get("next") or request.GET.get("next")) or detail
         if ajax:
-            detail = (reverse("finance:accounting_purchase", args=[purchase.id])
-                      if can(request.user, "accounting.access") else reverse("home"))
-            return JsonResponse({"ok": True, "redirect": reverse("home"), "project_url": detail,
+            return JsonResponse({"ok": True, "redirect": target, "project_url": detail,
                                  "upload_url": reverse("inventory:purchase_file_upload", args=[purchase.id])})
-        return redirect("home")
+        return redirect(target)
 
+    items = list(stockable_items().order_by("name"))
+    warehouses = list(Warehouse.objects.order_by("-is_default", "name"))
     return render(request, "inventory/purchase_new.html", {
-        "items": stockable_items().order_by("name"),
+        "items": items,
+        "warehouses": warehouses,
+        "items_data": [{"id": i.id, "name": i.name, "unit": i.get_unit_display()} for i in items],
+        "warehouses_data": [{"id": w.id, "name": w.name} for w in warehouses],
         "today_jalali": jalali_str(timezone.localdate(), fmt="%Y/%m/%d"),
-        "warehouses": Warehouse.objects.order_by("-is_default", "name"),
         **item_form_choices(),
     })
 
@@ -215,11 +221,16 @@ def purchase_file_upload(request, purchase_id):
     return JsonResponse({"ok": True, "id": f.id, "name": f.display_name})
 
 
+COMPANY_OPTION = {"id": "company", "name": "مصرف داخلی شرکت (دفتر مرکزی)"}
+
+
 def _movement_page(request, values=None):
     from projects.models import Project
+    projects = list(Project.objects.filter(status=Project.Status.IN_PROGRESS).order_by("name"))
     return render(request, "inventory/stock_movement_new.html", {
         "items": _stock_queryset().exclude(item_type=Item.ItemType.MANUFACTURED),
-        "projects": Project.objects.filter(status=Project.Status.IN_PROGRESS).order_by("name"),
+        "projects": projects,
+        "projects_data": [COMPANY_OPTION] + [{"id": p.id, "name": f"{p.name} (کد: {p.code})"} for p in projects],
         "warehouses": Warehouse.objects.order_by("-is_default", "name"),
         "values": values if values is not None else {"kind": "consume", "item_id": "", "project_id": "",
                                                      "warehouse_id": "", "qty": "", "unit_cost": "", "notes": ""},

@@ -116,6 +116,9 @@
 @source "../js/table_rows.js";
 @source "../js/dialog_open.js";
 @source "../js/final_review.js";
+@source "../js/supplier_picker.js";
+@source "../js/purchase_new.js";
+@source "../js/bulk_entry.js";
 
 @font-face {
   font-family: 'Vazirmatn';

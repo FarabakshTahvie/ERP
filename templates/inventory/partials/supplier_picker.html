@@ -1,0 +1,46 @@
+{% load custom_tags %}
+<div class="flex flex-col gap-3" data-supplier-picker
+     data-search-url="{% url 'people:search' %}?kind=suppliers"
+     data-mode="{{ supplier_mode|default:'search' }}"
+     data-required="{% if supplier_required %}1{% else %}0{% endif %}">
+    <div data-supplier-search class="flex flex-col gap-3{% if supplier_mode == 'new' %} hidden{% endif %}">
+        <div class="fb-field">
+            <label class="fb-label" for="supplier-search-input">جستجوی تأمین‌کننده</label>
+            <div data-supplier-mount></div>
+            <span class="fb-hint">نام، برند یا شماره را بنویسید (حداقل ۲ حرف).</span>
+        </div>
+        <input type="hidden" name="supplier_party_id" data-supplier-id disabled>
+        <div class="alert alert-soft alert-success hidden" role="status" data-supplier-card>
+            {% icon "check-circle" "w-4 h-4 shrink-0" %}
+            <div class="text-sm flex flex-col gap-1.5 min-w-0">
+                <div>طرف‌حساب انتخاب‌شده: <strong data-supplier-name></strong></div>
+                <span class="fb-badge fb-badge-neutral self-start" data-supplier-roles></span>
+                <p class="fb-hint hidden" data-supplier-note>این طرف‌حساب نقش «تأمین‌کننده» را نداشت؛ با ثبت این خرید، این نقش هم به او اضافه می‌شود.</p>
+            </div>
+        </div>
+        <button type="button" class="btn btn-soft btn-sm self-start" data-supplier-to-new>{% icon "plus" "w-4 h-4" %} تأمین‌کننده‌ی جدید</button>
+    </div>
+
+    <div data-supplier-new class="flex flex-col gap-3{% if supplier_mode != 'new' %} hidden{% endif %}">
+        <div class="fb-field">
+            <label class="fb-label" for="supplier-phone-search">شماره موبایل تأمین‌کننده‌ی جدید</label>
+            <div class="relative">
+                <input type="tel" id="supplier-phone-search" name="supplier_phone_number_search" data-supplier-phone
+                       value="{{ values.supplier_phone }}" {% if supplier_mode != 'new' %}disabled{% endif %}
+                       hx-get="{% url 'projects:new_project_party_search' %}"
+                       hx-trigger="keyup changed delay:500ms"
+                       hx-target="#supplier-search-result" hx-swap="innerHTML"
+                       hx-indicator="#supplier-search-spinner"
+                       hx-vals="js:{phone_number: event.target.value, prefix: 'supplier_', context_role: 'supplier'}"
+                       class="input w-full font-technical pl-10" dir="ltr" maxlength="11"
+                       inputmode="numeric" autocomplete="off" placeholder="09123456789">
+                <span id="supplier-search-spinner" class="loading loading-spinner loading-xs htmx-indicator absolute left-3 top-1/2 -translate-y-1/2"></span>
+            </div>
+        </div>
+        <div id="supplier-search-result" data-supplier-result>{% if supplier_search %}{% include "projects/partials/technician_party_search_result.html" with party=supplier_search.party phone_number=supplier_search.phone_number prefix=supplier_search.prefix context_role=supplier_search.context_role %}{% endif %}</div>
+        <button type="button" class="btn btn-ghost btn-sm self-start" data-supplier-to-search>بازگشت به جستجو</button>
+    </div>
+
+    <span class="fb-error hidden" role="alert" data-supplier-error></span>
+</div>
+{{ supplier_selected|json_script:"supplier-selected-data" }}

@@ -13,7 +13,9 @@ from core.capabilities import can, cap_required
 from core.models import Party, Specialty
 from finance.aging import customer_financial_snapshot, customer_goods_sales, debt_invoices, debtors_stats
 from finance.models import Invoice
-from finance.views_accounting import _customer_payments_ctx, _debtors_ctx, _leads_ctx, _party_roles_text
+from finance.views_accounting import (
+    _customer_payments_ctx, _debtors_ctx, _leads_ctx, _party_roles_text, supplier_option,
+)
 from projects.models import Project
 from utils.generic_table import build_table_context, render_table
 from utils.form_response import done, fail
@@ -331,7 +333,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse, Http404
 from utils.generic_table import _normalize_digits
 
-SEARCH_KINDS = {"parties": "accounting.access", "audience": "broadcast.use"}
+SEARCH_KINDS = {"parties": "accounting.access", "audience": "broadcast.use", "suppliers": "purchases.create"}
 _AR, _FA = str.maketrans("يك", "یک"), str.maketrans("یک", "يك")
 
 
@@ -349,12 +351,15 @@ def people_search(request):
     if len(q) < 2:
         return JsonResponse({"results": []})
     cond = Q()
-    if kind == "parties":
+    if kind in ("parties", "suppliers"):
         for v in _variants(q):
             cond |= Q(name__icontains=v) | Q(brand_name__icontains=v) | Q(phone_number__icontains=v)
+        parties = Party.objects.filter(is_internal=False).filter(cond)
+    if kind == "suppliers":
+        data = [supplier_option(p) for p in parties.order_by("-is_supplier", "name")[:10]]
+    elif kind == "parties":
         has_inv = Exists(Invoice.objects.filter(billed_party=OuterRef("pk")))
-        qs = (Party.objects.filter(is_internal=False).filter(cond)
-              .annotate(has_invoice=has_inv).order_by("name")[:10])
+        qs = parties.annotate(has_invoice=has_inv).order_by("name")[:10]
         data = [
             {
                 "id": p.id,
