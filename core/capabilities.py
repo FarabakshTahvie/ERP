@@ -46,6 +46,7 @@ CAPABILITIES = {
     "invoice.cancel": _manager,
     "notifications.manage": _manager,
     "projects.restore": _manager,
+    "tasks.view_all": _manager,   # دیدن وظیفه و پیوست دیگران؛ فقط‌خواندنی
     # --- مدیر یا حسابدار ---
     "catalog.edit": _manager_or_accountant,   # محتوا، قیمت و انتشار ویترین
     "suspended.view": _manager_or_accountant,

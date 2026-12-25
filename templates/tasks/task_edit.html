@@ -5,7 +5,10 @@
 <div class="fb-page">
     <div>
         <h1 class="fb-page-title">ویرایش وظیفه</h1>
-        <p class="fb-page-sub">اگر مسئولی وظیفه را ثبت کرده باشد، حذفش ممکن نیست. افزودن زیروظیفه‌ی تازه، وظیفه را برای همه‌ی مسئولان دوباره باز می‌کند.</p>
+        <details class="fb-more fb-muted">
+            <summary>مسئولی که وظیفه را ثبت کرده حذف نمی‌شود.</summary>
+            <p>افزودن زیروظیفه‌ی تازه، وظیفه را برای همه‌ی مسئولان دوباره باز می‌کند.</p>
+        </details>
     </div>
     <section class="fb-card fb-pad">{% include "tasks/partials/task_form.html" %}</section>
 </div>
@@ -13,6 +16,7 @@
 {% endblock %}
 {% block extra_js %}
 <script src="{% static_v 'js/uploader.js' %}"></script>
+<script src="{% static_v 'js/item_picker.js' %}"></script>
 <script src="{% static_v 'js/line_editor.js' %}"></script>
 <script src="{% static_v 'js/task_form.js' %}"></script>
 {% endblock %}

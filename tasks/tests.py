@@ -38,11 +38,11 @@ class TaskAccessTests(TaskBaseTests):
         anon = Client()
         self.assertEqual(anon.get(reverse("tasks:list")).status_code, 302)
 
-    def test_manager_cannot_see_accountants_task(self):
+    def test_manager_sees_accountants_task_read_only(self):
         t = services.create_task(actor=self.accountant, title="Acc task", assignee_ids=[self.tech1.pk])
         c = Client()
         c.force_login(self.manager)
-        self.assertEqual(c.get(reverse("tasks:detail", args=[t.pk])).status_code, 404)
+        self.assertEqual(c.get(reverse("tasks:detail", args=[t.pk])).status_code, 200)
         self.assertEqual(c.get(reverse("tasks:edit", args=[t.pk])).status_code, 404)
 
 

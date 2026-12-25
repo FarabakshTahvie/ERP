@@ -11,6 +11,7 @@ EXPECTED = {
     "dashboard.manager": MGR, "periods.unlock": MGR, "people.edit": MGR, "activity.view": MGR, "stages.assign": MGR,
     "admin.panel": MGR, "projects.cancel": MGR, "invoice.cancel": MGR, "notifications.manage": MGR,
     "projects.restore": MGR,
+    "tasks.view_all": MGR,
     "catalog.edit": MGR_ACC,
     "accounting.access": MGR_ACC, "payments.review": MGR_ACC, "pricing.edit": MGR_ACC, "costs.manage": MGR_ACC,
     "final_review.view": MGR_ACC, "money.view": MGR_ACC, "periods.lock": MGR_ACC, "invoice.adjust": MGR_ACC,

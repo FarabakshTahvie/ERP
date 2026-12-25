@@ -22,6 +22,10 @@
   }
 
   function initCommon(form) {
+    form.addEventListener('invalid', function (e) {   // فیلد نامعتبرِ داخل بخش بسته دیده شود
+      var d = e.target.closest('details');
+      if (d) d.open = true;
+    }, true);
     form.querySelectorAll('[data-preset]').forEach(function (b) {
       b.addEventListener('click', function () {
         var input = form.querySelector('input[name="link_path"]');
@@ -50,11 +54,14 @@
     var body = form.querySelector('[data-sms-body]'), link = form.querySelector('[data-sms-link]');
     var count = form.querySelector('[data-sms-count]'), pc = form.querySelector('[data-sms-parts]');
     var warn = form.querySelector('[data-sms-warn]');
+    var live = form.querySelector('[data-live-sms]'), liveLink = form.querySelector('[data-live-sms-link]');
     var sig = parseInt(form.dataset.sigLen, 10), linkLen = parseInt(form.dataset.linkLen, 10);
     function upd() {
       var n = body.value.length + sig + (link.value.trim() ? linkLen : 0);
       count.textContent = fa(n); pc.textContent = fa(parts(n));
       warn.classList.toggle('hidden', n <= 320);
+      live.textContent = body.value || 'متن پیامک اینجا دیده می‌شود.';
+      liveLink.classList.toggle('hidden', !link.value.trim());
     }
     ['input', 'change'].forEach(function (ev) { body.addEventListener(ev, upd); link.addEventListener(ev, upd); });
     upd();

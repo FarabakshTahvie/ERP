@@ -21,72 +21,81 @@
                     <span class="text-xs">ارسال پوش در تنظیمات سرور خاموش است.{% if is_admin %} <span dir="ltr" class="font-technical">NAJVA_ENABLED=False</span>{% endif %}</span>
                 </div>
                 {% endif %}
-                <form method="post" action="{% url 'notifications:broadcast_preview' %}" enctype="multipart/form-data" data-fb-once data-broadcast-form="push" class="flex flex-col gap-4">
+                <form method="post" action="{% url 'notifications:broadcast_preview' %}" enctype="multipart/form-data" data-fb-once data-broadcast-form="push" class="min-w-0">
                     {% csrf_token %}
                     <input type="hidden" name="channel" value="push">
                     <fieldset {% if not push_enabled %}disabled{% endif %} class="flex flex-col gap-4 min-w-0">
-                        <div class="fb-field">
-                            <label class="fb-label" for="push-title">عنوان (اجباری)</label>
-                            <input type="text" id="push-title" name="title" value="{{ push.title }}" required maxlength="250" data-counter="push-title-count" class="input w-full">
-                            <span class="fb-hint"><span id="push-title-count" class="font-technical">۰</span> از ۲۵۰</span>
-                        </div>
-                        <div class="fb-field">
-                            <label class="fb-label" for="push-body">متن (اجباری)</label>
-                            <textarea id="push-body" name="body" rows="3" required maxlength="400" data-counter="push-body-count" class="textarea w-full">{{ push.body }}</textarea>
-                            <span class="fb-hint"><span id="push-body-count" class="font-technical">۰</span> از ۴۰۰</span>
-                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-4 lg:items-start">
+                            <div class="flex flex-col gap-4 min-w-0">
+                                {% include "notifications/partials/audience_fields.html" with prefix="push" st=push %}
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="fb-field">
-                                <label class="fb-label" for="push-link">لینک مقصد (مسیر داخلی، در صورت نیاز)</label>
-                                <input type="text" id="push-link" name="link_path" value="{{ push.link_path }}" dir="ltr" autocomplete="off" placeholder="/notifications/" class="input w-full font-technical">
-                                <div class="flex flex-wrap gap-2 mt-1">
-                                    {% for p in preset_links %}<button type="button" class="btn btn-soft btn-xs" data-preset="{{ p.url }}">{{ p.label }}</button>{% endfor %}
+                                <div class="fb-field">
+                                    <label class="fb-label" for="push-title">عنوان (اجباری)</label>
+                                    <input type="text" id="push-title" name="title" value="{{ push.title }}" required maxlength="250" data-counter="push-title-count" class="input w-full">
+                                    <span class="fb-hint"><span id="push-title-count" class="font-technical">۰</span> از ۲۵۰</span>
                                 </div>
+                                <div class="fb-field">
+                                    <label class="fb-label" for="push-body">متن (اجباری)</label>
+                                    <textarea id="push-body" name="body" rows="3" required maxlength="400" data-counter="push-body-count" class="textarea w-full">{{ push.body }}</textarea>
+                                    <span class="fb-hint"><span id="push-body-count" class="font-technical">۰</span> از ۴۰۰</span>
+                                </div>
+
+                                <details class="fb-inset" {% if push_more_open %}open{% endif %}>
+                                    <summary class="fb-label cursor-pointer">تنظیمات بیشتر</summary>
+                                    <div class="flex flex-col gap-4 pt-3">
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div class="fb-field min-w-0">
+                                                <label class="fb-label" for="push-link">لینک مقصد (مسیر داخلی، در صورت نیاز)</label>
+                                                <input type="text" id="push-link" name="link_path" value="{{ push.link_path }}" dir="ltr" autocomplete="off" placeholder="/notifications/" class="input w-full font-technical">
+                                                <div class="flex flex-wrap gap-2 mt-1">
+                                                    {% for p in preset_links %}<button type="button" class="btn btn-soft btn-xs" data-preset="{{ p.url }}">{{ p.label }}</button>{% endfor %}
+                                                </div>
+                                            </div>
+                                            <div class="fb-field min-w-0">
+                                                <label class="fb-label" for="push-ttl">مدت ماندگاری (ساعت)</label>
+                                                <input type="number" id="push-ttl" name="ttl_hours" value="{{ push.ttl_hours }}" min="1" max="168" dir="ltr" class="input w-full font-technical">
+                                            </div>
+                                        </div>
+
+                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div class="fb-field min-w-0">
+                                                <label class="fb-label" for="push-image">تصویر بزرگ (در صورت نیاز)</label>
+                                                <input type="file" id="push-image" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="file-input w-full">
+                                                {% if push.image_name %}<input type="hidden" name="image_name" value="{{ push.image_name }}"><span class="fb-hint">تصویر قبلی حفظ می‌شود؛ فایل تازه جایگزینش می‌کند.</span>{% endif %}
+                                                <span class="fb-hint">JPG، PNG یا WEBP؛ خودکار کوچک می‌شود.</span>
+                                            </div>
+                                            <div class="fb-field min-w-0">
+                                                <label class="fb-label" for="push-icon">آیکون (در صورت نیاز؛ خالی = آیکون فرابخش)</label>
+                                                <input type="file" id="push-icon" name="icon_file" accept=".jpg,.jpeg,.png,.webp" class="file-input w-full">
+                                                {% if push.icon_name %}<input type="hidden" name="icon_name" value="{{ push.icon_name }}"><span class="fb-hint">آیکون قبلی حفظ می‌شود؛ فایل تازه جایگزینش می‌کند.</span>{% endif %}
+                                                <span class="fb-hint">خودکار به حداکثر ۱۹۲ پیکسل و ۱۰۰ کیلوبایت می‌رسد.</span>
+                                            </div>
+                                        </div>
+
+                                        <div class="fb-field">
+                                            <span class="fb-label">دکمه‌ها (حداکثر دو تا، در صورت نیاز)</span>
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                                <input type="text" name="btn1_title" value="{{ push.btn1_title }}" maxlength="20" placeholder="عنوان دکمه ۱" aria-label="عنوان دکمه ۱" class="input input-sm w-full">
+                                                <input type="text" name="btn1_path" value="{{ push.btn1_path }}" dir="ltr" placeholder="/portal/statement/" aria-label="مسیر دکمه ۱" class="input input-sm w-full font-technical">
+                                                <input type="text" name="btn2_title" value="{{ push.btn2_title }}" maxlength="20" placeholder="عنوان دکمه ۲" aria-label="عنوان دکمه ۲" class="input input-sm w-full">
+                                                <input type="text" name="btn2_path" value="{{ push.btn2_path }}" dir="ltr" placeholder="/notifications/" aria-label="مسیر دکمه ۲" class="input input-sm w-full font-technical">
+                                            </div>
+                                            <span class="fb-hint">مسیر داخلی؛ آدرس سایت و مسیر روی هم حداکثر ۸۰ کاراکتر.</span>
+                                        </div>
+                                    </div>
+                                </details>
                             </div>
-                            <div class="fb-field">
-                                <label class="fb-label" for="push-ttl">مدت ماندگاری (ساعت)</label>
-                                <input type="number" id="push-ttl" name="ttl_hours" value="{{ push.ttl_hours }}" min="1" max="168" dir="ltr" class="input w-full font-technical">
-                            </div>
+
+                            <aside class="fb-field min-w-0 lg:sticky lg:top-20">
+                                <span class="fb-label">پیش‌نمایش</span>
+                                <div class="fb-inset flex flex-col gap-1 min-w-0">
+                                    <div class="font-bold text-sm truncate" data-live-title>عنوان</div>
+                                    <div class="text-xs fb-muted line-clamp-2" data-live-body>متن پیام اینجا دیده می‌شود.</div>
+                                </div>
+                            </aside>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="fb-field">
-                                <label class="fb-label" for="push-image">تصویر بزرگ (در صورت نیاز)</label>
-                                <input type="file" id="push-image" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="file-input w-full">
-                                {% if push.image_name %}<input type="hidden" name="image_name" value="{{ push.image_name }}"><span class="fb-hint">تصویر قبلی حفظ می‌شود؛ فایل تازه جایگزینش می‌کند.</span>{% endif %}
-                                <span class="fb-hint">JPG، PNG یا WEBP؛ خودکار کوچک می‌شود.</span>
-                            </div>
-                            <div class="fb-field">
-                                <label class="fb-label" for="push-icon">آیکون (در صورت نیاز؛ خالی = آیکون فرابخش)</label>
-                                <input type="file" id="push-icon" name="icon_file" accept=".jpg,.jpeg,.png,.webp" class="file-input w-full">
-                                {% if push.icon_name %}<input type="hidden" name="icon_name" value="{{ push.icon_name }}"><span class="fb-hint">آیکون قبلی حفظ می‌شود؛ فایل تازه جایگزینش می‌کند.</span>{% endif %}
-                                <span class="fb-hint">خودکار به حداکثر ۱۹۲ پیکسل و ۱۰۰ کیلوبایت می‌رسد.</span>
-                            </div>
-                        </div>
-
-                        <div class="fb-field">
-                            <span class="fb-label">دکمه‌ها (حداکثر دو تا، در صورت نیاز)</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <input type="text" name="btn1_title" value="{{ push.btn1_title }}" maxlength="20" placeholder="عنوان دکمه ۱" aria-label="عنوان دکمه ۱" class="input input-sm w-full">
-                                <input type="text" name="btn1_path" value="{{ push.btn1_path }}" dir="ltr" placeholder="/portal/statement/" aria-label="مسیر دکمه ۱" class="input input-sm w-full font-technical">
-                                <input type="text" name="btn2_title" value="{{ push.btn2_title }}" maxlength="20" placeholder="عنوان دکمه ۲" aria-label="عنوان دکمه ۲" class="input input-sm w-full">
-                                <input type="text" name="btn2_path" value="{{ push.btn2_path }}" dir="ltr" placeholder="/notifications/" aria-label="مسیر دکمه ۲" class="input input-sm w-full font-technical">
-                            </div>
-                            <span class="fb-hint">مسیر داخلی؛ آدرس سایت و مسیر روی هم حداکثر ۸۰ کاراکتر.</span>
-                        </div>
-
-                        {% include "notifications/partials/audience_fields.html" with prefix="push" st=push %}
-
-                        <div class="fb-field">
-                            <span class="fb-label">پیش‌نمایش</span>
-                            <div class="fb-inset max-w-sm flex flex-col gap-1">
-                                <div class="font-bold text-sm truncate" data-live-title>عنوان</div>
-                                <div class="text-xs fb-muted line-clamp-2" data-live-body>متن پیام اینجا دیده می‌شود.</div>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-end gap-2 pt-3 border-t border-base-300">
+                        <div class="fb-sticky-bar flex-wrap">
                             <button type="submit" name="action" value="test_self" class="btn btn-soft">ارسال آزمایشی به خودم</button>
                             <button type="submit" name="action" value="preview" class="btn btn-primary">پیش‌نمایش و ارسال</button>
                         </div>
@@ -105,28 +114,45 @@
                 </div>
                 {% endif %}
                 <form method="post" action="{% url 'notifications:broadcast_preview' %}" data-fb-once data-broadcast-form="sms"
-                      data-sig-len="{{ sms_signature_len }}" data-link-len="{{ sms_link_len }}" class="flex flex-col gap-4">
+                      data-sig-len="{{ sms_signature_len }}" data-link-len="{{ sms_link_len }}" class="min-w-0">
                     {% csrf_token %}
                     <input type="hidden" name="channel" value="sms">
                     <fieldset {% if not sms_enabled %}disabled{% endif %} class="flex flex-col gap-4 min-w-0">
-                        <div class="fb-field">
-                            <label class="fb-label" for="sms-body">متن پیامک (اجباری)</label>
-                            <textarea id="sms-body" name="body" rows="4" required data-sms-body class="textarea w-full">{{ sms.body }}</textarea>
-                            <span class="fb-hint"><span data-sms-count class="font-technical">۰</span> کاراکتر با امضا و لینک — <span data-sms-parts class="font-technical">۱</span> بخش</span>
-                            <span class="fb-error hidden" data-sms-warn>متن نهایی بیشتر از ۳۲۰ کاراکتر است.</span>
-                        </div>
-                        <div class="fb-field">
-                            <label class="fb-label" for="sms-link">لینک ردیاب (مسیر داخلی، در صورت نیاز)</label>
-                            <input type="text" id="sms-link" name="link_path" value="{{ sms.link_path }}" dir="ltr" autocomplete="off" placeholder="/portal/statement/" data-sms-link class="input w-full font-technical">
-                            <div class="flex flex-wrap gap-2 mt-1">
-                                {% for p in preset_links %}<button type="button" class="btn btn-soft btn-xs" data-preset="{{ p.url }}">{{ p.label }}</button>{% endfor %}
+                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-4 lg:items-start">
+                            <div class="flex flex-col gap-4 min-w-0">
+                                {% include "notifications/partials/audience_fields.html" with prefix="sms" st=sms %}
+
+                                <div class="fb-field">
+                                    <label class="fb-label" for="sms-body">متن پیامک (اجباری)</label>
+                                    <textarea id="sms-body" name="body" rows="4" required data-sms-body class="textarea w-full">{{ sms.body }}</textarea>
+                                    <span class="fb-hint"><span data-sms-count class="font-technical">۰</span> کاراکتر با امضا و لینک — <span data-sms-parts class="font-technical">۱</span> بخش</span>
+                                    <span class="fb-error hidden" data-sms-warn>متن نهایی بیشتر از ۳۲۰ کاراکتر است.</span>
+                                    <span class="fb-hint">امضای «فرابخش تهویه» همیشه به انتهای پیامک اضافه می‌شود.</span>
+                                </div>
+
+                                <details class="fb-inset" {% if sms_more_open %}open{% endif %}>
+                                    <summary class="fb-label cursor-pointer">تنظیمات بیشتر</summary>
+                                    <div class="fb-field pt-3">
+                                        <label class="fb-label" for="sms-link">لینک ردیاب (مسیر داخلی، در صورت نیاز)</label>
+                                        <input type="text" id="sms-link" name="link_path" value="{{ sms.link_path }}" dir="ltr" autocomplete="off" placeholder="/portal/statement/" data-sms-link class="input w-full font-technical">
+                                        <div class="flex flex-wrap gap-2 mt-1">
+                                            {% for p in preset_links %}<button type="button" class="btn btn-soft btn-xs" data-preset="{{ p.url }}">{{ p.label }}</button>{% endfor %}
+                                        </div>
+                                    </div>
+                                </details>
                             </div>
+
+                            <aside class="fb-field min-w-0 lg:sticky lg:top-20">
+                                <span class="fb-label">پیش‌نمایش تقریبی</span>
+                                <div class="fb-inset flex flex-col gap-1 text-xs min-w-0">
+                                    <p class="whitespace-pre-line break-words" data-live-sms>متن پیامک اینجا دیده می‌شود.</p>
+                                    <p dir="ltr" class="font-technical text-right fb-muted break-all hidden" data-live-sms-link>{{ sms_link_sample }}</p>
+                                    <p class="fb-muted">{{ sms_signature }}</p>
+                                </div>
+                            </aside>
                         </div>
-                        <p class="fb-hint">امضای «فرابخش تهویه» همیشه به انتهای پیامک اضافه می‌شود.</p>
 
-                        {% include "notifications/partials/audience_fields.html" with prefix="sms" st=sms %}
-
-                        <div class="flex items-center justify-end gap-2 pt-3 border-t border-base-300">
+                        <div class="fb-sticky-bar flex-wrap">
                             <button type="submit" name="action" value="test_self" class="btn btn-soft">ارسال آزمایشی به خودم</button>
                             <button type="submit" name="action" value="preview" class="btn btn-primary">پیش‌نمایش و ارسال</button>
                         </div>

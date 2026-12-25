@@ -1,37 +1,13 @@
 {% extends "base.html" %}
-{% load custom_tags %}
 {% block title %}پروژه‌های معلق | فرابخش{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
     <div>
         <h1 class="fb-page-title">پروژه‌های معلق</h1>
-        <p class="fb-page-sub">معلق = مرحله‌ای که رد شده یا مدیر نگه داشته؛ لغو‌شده = پروژه‌ی لغوشده. اعداد این صفحه در داشبورد مالی نیست.</p>
-    </div>
-
-    <div class="space-y-4">
-        <div>
-            <h2 class="text-xs font-bold fb-muted mb-2">آمار پروژه‌های معلق</h2>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                {% include "finance/partials/stat_card.html" with label="تعداد" value=sus_stats.count tone="" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="فروش (تومان)" value=sus_stats.sales tone="" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="دریافتی (تومان)" value=sus_stats.collected tone="text-success" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="مانده (تومان)" value=sus_stats.remaining tone="text-warning" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="هزینه‌ی انبار ثبت‌شده" value=sus_stats.stock_cost tone="" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="هزینه‌های ثبت‌شده" value=sus_stats.recorded_costs tone="" hint="" %}
-            </div>
-        </div>
-
-        <div>
-            <h2 class="text-xs font-bold fb-muted mb-2">آمار پروژه‌های لغوشده</h2>
-            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                {% include "finance/partials/stat_card.html" with label="تعداد" value=can_stats.count tone="" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="فروش (تومان)" value=can_stats.sales tone="" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="دریافتی (تومان)" value=can_stats.collected tone="text-success" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="مانده (تومان)" value=can_stats.remaining tone="text-warning" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="هزینه‌ی انبار ثبت‌شده" value=can_stats.stock_cost tone="" hint="" %}
-                {% include "finance/partials/stat_card.html" with label="هزینه‌های ثبت‌شده" value=can_stats.recorded_costs tone="" hint="" %}
-            </div>
-        </div>
+        <details class="fb-more fb-muted">
+            <summary>اعداد این صفحه در داشبورد مالی نیست.</summary>
+            <p>معلق = مرحله‌ای که رد شده یا مدیر نگه داشته؛ لغو‌شده = پروژه‌ی لغوشده.</p>
+        </details>
     </div>
 
     {% include "utils/partials/tab_panels.html" %}

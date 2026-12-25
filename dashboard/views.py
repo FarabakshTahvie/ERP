@@ -247,21 +247,23 @@ def cancelled_table_context(request):
 def suspended_page(request):
     sus_ctx = suspended_table_context(request)
     can_ctx = cancelled_table_context(request)
-    tabs = build_tabs_context(
-        request,
-        tabs=[
-            {"key": "suspended", "label": "معلق", "url": reverse("dashboard:suspended_table"),
-             "container_id": sus_ctx["container_id"], "count_builder": lambda: services.held_stats("suspended")["count"],
-             "eager_render": lambda: render_table(request, sus_ctx).content.decode("utf-8")},
-            {"key": "cancelled", "label": "لغوشده", "url": reverse("dashboard:cancelled_table"),
-             "container_id": can_ctx["container_id"], "count_builder": lambda: services.held_stats("cancelled")["count"],
-             "eager_render": lambda: render_table(request, can_ctx).content.decode("utf-8")},
-        ]
-    )
+    sus_stats = services.held_stats("suspended")
+    can_stats = services.held_stats("cancelled")
+
+    def tab(key, label, url_name, table_ctx, stats):
+        return {
+            "key": key, "label": label, "url": reverse(url_name), "container_id": table_ctx["container_id"],
+            "count_builder": lambda: stats["count"],
+            "eager_render": lambda: render_table(request, table_ctx).content.decode("utf-8"),
+            "pre_template": "dashboard/partials/held_stats.html", "stats": stats,
+        }
+
+    tabs = build_tabs_context(request, tabs=[
+        tab("suspended", "معلق", "dashboard:suspended_table", sus_ctx, sus_stats),
+        tab("cancelled", "لغوشده", "dashboard:cancelled_table", can_ctx, can_stats),
+    ])
     return render(request, "dashboard/suspended.html", {
-        "sus_stats": services.held_stats("suspended"),
-        "can_stats": services.held_stats("cancelled"),
-        "tabs": tabs,
+        "sus_stats": sus_stats, "can_stats": can_stats, "tabs": tabs,
     })
 
 

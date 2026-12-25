@@ -52,9 +52,17 @@ def _form_state(post):
     }
 
 
+def _has_extras(state):
+    """«تنظیمات بیشتر» وقتی باز است که یکی از فیلدهایش مقدار غیرپیش‌فرض دارد."""
+    names = ("link_path", "icon_name", "image_name", "btn1_title", "btn1_path", "btn2_title", "btn2_path")
+    return any(state[n] for n in names) or str(state["ttl_hours"]) != "24"
+
+
 def _render_form(request, values=None):
     state, blank = _form_state(values), _form_state(None)
     base = settings.SITE_BASE_URL.rstrip("/")
+    push = state if state["channel"] == "push" else blank
+    sms = state if state["channel"] == "sms" else blank
     return render(request, "notifications/broadcast_form.html", {
         "push_enabled": channel_open("push"),
         "sms_enabled": channel_open("sms"),
@@ -63,8 +71,12 @@ def _render_form(request, values=None):
         "is_admin": can(request.user, "admin.panel"),
         "max_push": MAX_PUSH_RECIPIENTS, "max_sms": MAX_SMS_RECIPIENTS,
         "active_channel": state["channel"],
-        "push": state if state["channel"] == "push" else blank,
-        "sms": state if state["channel"] == "sms" else blank,
+        "push": push,
+        "sms": sms,
+        "push_more_open": _has_extras(push),
+        "sms_more_open": bool(sms["link_path"]),
+        "sms_signature": SIGNATURE,
+        "sms_link_sample": f"{base}/s/xxxxx",
         "sms_signature_len": 1 + len(SIGNATURE),
         "sms_link_len": 1 + len(base) + len("/s/") + 5,
     })
@@ -279,7 +291,8 @@ def _build_detail_table_context(request, broadcast_id):
         request, notifs,
         columns=[
             {"label": "گیرنده"},
-            {"label": "وضعیت"},
+            {"label": "وضعیت", "filter_key": "status", "filter_type": "select", "filter_field": "status",
+             "choices": Notification.Status.choices},
             {"label": "زمان دیده‌شدن"},
             {"label": "تعداد کلیک"},
             {"label": "خطا"},

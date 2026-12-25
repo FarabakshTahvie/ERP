@@ -3,6 +3,7 @@
       action="{% if task %}{% url 'tasks:save' task.id %}{% else %}{% url 'tasks:save' %}{% endif %}"
       class="flex flex-col gap-4">
     {% csrf_token %}
+    {% next_field %}
 
     <div class="fb-field">
         <label class="fb-label" for="task-title">عنوان (اجباری)</label>
@@ -36,19 +37,33 @@
         {{ subtasks_initial|json_script:"task-subtasks-initial" }}
     </div>
 
-    <div class="fb-field">
+    <div class="fb-field" data-assignee-box>
         <span class="fb-label">مسئولان (اجباری)</span>
-        <div data-assignee-chips class="flex flex-wrap gap-2"></div>
+        <input type="search" data-assignee-search class="input input-sm w-full" autocomplete="off"
+               placeholder="جستجو در نام یا تخصص..." aria-label="جستجوی تکنسین">
         <div class="flex flex-wrap items-center gap-2">
-            <select data-assignee-select aria-label="انتخاب تکنسین" class="select select-sm flex-1 min-w-48">
-                <option value="">انتخاب تکنسین...</option>
-                {% for t in technician_options %}<option value="{{ t.id }}" data-name="{{ t.name }}">{{ t.name }}{% if t.sub %} — {{ t.sub }}{% endif %}</option>{% endfor %}
-            </select>
-            <button type="button" class="btn btn-soft btn-sm" data-assignee-add>افزودن</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-assignee-all>افزودن همه‌ی تکنسین‌ها</button>
+            <button type="button" class="btn btn-soft btn-xs" data-assignee-all>همه</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-assignee-none>هیچ‌کدام</button>
+            {% for sid, sname in assignee_specialties %}
+            <button type="button" class="btn btn-soft btn-xs" data-assignee-spec="{{ sid }}">{% icon "users" "w-4 h-4" %} {{ sname }}</button>
+            {% endfor %}
         </div>
-        <span class="fb-error hidden" data-assignee-error>حداقل یک مسئول انتخاب کنید.</span>
-        {{ assignee_initial|json_script:"task-assignees-initial" }}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto p-1">
+            {% for t in assignee_options %}
+            <label class="fb-choice justify-start gap-2 min-w-0" data-assignee data-search="{{ t.name }} {{ t.sub }}"
+                   data-specs="{{ t.spec_ids }}"{% if not t.active %} data-inactive{% endif %}>
+                <input type="checkbox" name="assignee_ids" value="{{ t.id }}" class="sr-only" {% if t.checked %}checked{% endif %}>
+                <span class="min-w-0 break-words">{{ t.name }}</span>
+                {% if t.sub %}<span class="text-xs fb-muted min-w-0 break-words">{{ t.sub }}</span>{% endif %}
+                {% if not t.active %}<span class="fb-badge fb-badge-neutral">غیرفعال</span>{% endif %}
+            </label>
+            {% empty %}
+            <p class="fb-hint">تکنسین فعالی ثبت نشده.</p>
+            {% endfor %}
+        </div>
+        <p class="fb-hint hidden" data-assignee-empty>نتیجه‌ای پیدا نشد.</p>
+        <p class="fb-hint">انتخاب‌شده: <span data-assignee-count class="font-technical">۰</span> نفر</p>
+        <span class="fb-error hidden" role="alert" data-assignee-error>حداقل یک مسئول انتخاب کنید.</span>
     </div>
 
     <div class="fb-field">
@@ -78,7 +93,8 @@
 
     <div data-upload-error class="hidden alert alert-soft alert-error text-xs"></div>
 
-    <div class="flex justify-end pt-3 border-t border-base-300">
+    <div class="flex justify-end gap-2 flex-wrap pt-3 border-t border-base-300">
+        <a href="{{ back_url }}" class="btn btn-ghost">انصراف</a>
         <button type="submit" class="btn btn-primary">{% if task %}ذخیره‌ی تغییرات{% else %}ثبت وظیفه{% endif %}</button>
     </div>
 </form>

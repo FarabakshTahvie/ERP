@@ -12,48 +12,69 @@ from accounts.models import User
 from core.capabilities import can, cap_required
 from utils.generic_table import build_table_context, render_table
 from utils.jalali import jalali_str, to_fa_digits
-from utils.navigation import set_crumb
+from utils.navigation import keep_next, redirect_next, set_crumb
 from utils.tabs import build_tabs_context
+from utils.templatetags.custom_tags import person_name
 
 from . import services
 from .models import Task, TaskAssignment, TaskAttachment
 
 
+def _visible_tasks(user):
+    """فقط برای دیدن. هر تغییر از _creator_task_or_404 می‌گذرد."""
+    if can(user, "tasks.view_all"):
+        return Task.objects.all()
+    return Task.objects.filter(created_by=user)
+
+
+def _deep(qs):
+    return qs.select_related("created_by").prefetch_related(
+        "subtasks", "attachments", "assignments__user", "assignments__checks")
+
+
 def _creator_task_or_404(request, task_id, *, deep=False):
     qs = Task.objects.filter(created_by=request.user)
-    if deep:
-        qs = qs.select_related("created_by").prefetch_related("subtasks", "attachments", "assignments__user",
-                                                                "assignments__checks")
-    return get_object_or_404(qs, pk=task_id)
+    return get_object_or_404(_deep(qs) if deep else qs, pk=task_id)
 
 
-def _technician_options():
-    users = (User.objects.filter(is_active=True, role=User.Role.EMPLOYEE).prefetch_related("specialties")
-             .order_by("last_name", "first_name", "username"))
-    return [{"id": u.pk, "name": u.get_full_name() or u.username,
-             "sub": "، ".join(s.name for s in u.specialties.all())} for u in users]
+def _assignee_context(task):
+    """هر کاربر دقیقاً یک گزینه. مسئول فعلیِ غیرفعال هم می‌آید تا با ذخیره بی‌صدا حذف نشود."""
+    current = set(task.assignments.values_list("user_id", flat=True)) if task else set()
+    users = (User.objects.filter(Q(is_active=True, role=User.Role.EMPLOYEE) | Q(pk__in=current))
+             .prefetch_related("specialties").order_by("last_name", "first_name", "username"))
+    options, specialties = [], {}
+    for u in users:
+        specs = list(u.specialties.all())
+        if u.is_active:
+            specialties.update({s.pk: s.name for s in specs if s.is_active})
+        options.append({
+            "id": u.pk, "name": person_name(u),
+            "sub": "، ".join(s.name for s in specs),
+            "spec_ids": " ".join(str(s.pk) for s in specs),
+            "active": u.is_active, "checked": u.pk in current,
+        })
+    return {"assignee_options": options,
+            "assignee_specialties": sorted(specialties.items(), key=lambda pair: pair[1])}
 
 
 def _form_context(task=None):
     local = timezone.localtime(task.due_at) if task and task.due_at else None
     return {
         "task": task,
-        "technician_options": _technician_options(),
+        **_assignee_context(task),
         "hour_choices": [f"{h:02d}" for h in range(24)],
         "minute_choices": [f"{m:02d}" for m in range(0, 60, 5)],
         "due_date_value": jalali_str(local, fmt="%Y/%m/%d") if local else "",
         "due_hour_value": f"{local.hour:02d}" if local else "17",
         "due_minute_value": f"{local.minute - local.minute % 5:02d}" if local else "00",
         "subtasks_initial": [{"pk": s.pk, "title": s.title} for s in task.subtasks.all()] if task else [],
-        "assignee_initial": [{"id": a.user_id, "name": a.user.get_full_name() or a.user.username}
-                             for a in task.assignments.select_related("user")] if task else [],
         "attachments": list(task.attachments.all()) if task else [],
     }
 
 
 # ---------- لیست مدیر/حسابدار ----------
 def _tasks_qs(user, *, done):
-    qs = (Task.objects.filter(created_by=user)
+    qs = (_visible_tasks(user)
           .annotate(n_total=Count("assignments", distinct=True),
                     n_done=Count("assignments", filter=Q(assignments__submitted_at__isnull=False), distinct=True),
                     finished_at=Max("assignments__submitted_at"))
@@ -63,35 +84,57 @@ def _tasks_qs(user, *, done):
     return qs.filter(Q(n_total=0) | Q(n_done__lt=F("n_total")))
 
 
+def _creator_choices():
+    users = (User.objects.filter(pk__in=Task.objects.values("created_by_id"))
+             .order_by("last_name", "first_name", "username"))
+    return [(str(u.pk), person_name(u)) for u in users]
+
+
 def _table_context(request, *, done):
     now = timezone.now()
-    qs = _tasks_qs(request.user, done=done).prefetch_related("assignments__user")
+    view_all = can(request.user, "tasks.view_all")
+    qs = (_tasks_qs(request.user, done=done)
+          .select_related("created_by").prefetch_related("assignments__user"))
 
     def row_builder(t):
-        who = [a.user.get_full_name() or a.user.username for a in t.assignments.all()]
+        who = [person_name(a.user) for a in t.assignments.all()]
         who_text = "، ".join(who[:3]) + (to_fa_digits(f" و {len(who) - 3} نفر دیگر") if len(who) > 3 else "")
         progress = to_fa_digits(f"{t.n_done} از {t.n_total} نفر ثبت کرده‌اند")
-        edit = {"type": "actions", "actions": [{"url": reverse("tasks:edit", args=[t.id]), "label": "ویرایش"}]}
+        if t.created_by_id == request.user.id:
+            action = {"type": "actions",
+                      "actions": [{"url": reverse("tasks:edit", args=[t.id]), "label": "ویرایش"}]}
+        else:
+            action = {"type": "muted", "value": "فقط مشاهده"}
         if done:
             cells = [{"type": "text", "value": t.title}, {"type": "text", "value": who_text},
                      {"type": "text", "value": progress},
                      {"type": "muted", "value": jalali_str(t.finished_at, fmt="%Y/%m/%d %H:%M") if t.finished_at else "—"},
-                     edit]
+                     action]
         else:
             overdue = bool(t.due_at and t.due_at < now)
             cells = [{"type": "text", "value": t.title},
                      {"type": "muted", "value": jalali_str(t.due_at, fmt="%Y/%m/%d %H:%M") if t.due_at else "بدون ددلاین"},
                      {"type": "text", "value": who_text}, {"type": "text", "value": progress},
                      {"type": "badge", "value": "ددلاین گذشته" if overdue else "در جریان",
-                      "variant": "error" if overdue else "info"}, edit]
+                      "variant": "error" if overdue else "info"}, action]
+        if view_all:
+            cells.insert(1, {"type": "muted", "value": person_name(t.created_by)})
         return {"url": reverse("tasks:detail", args=[t.id]), "cells": cells}
 
     if done:
         columns = [{"label": "عنوان", "sort_field": "title"}, {"label": "مسئولان"}, {"label": "پیشرفت"},
-                   {"label": "تاریخ ثبت نهایی", "sort_field": "finished_at", "filter_key": "date", "filter_type": "date_range", "filter_field": "finished_at"}, {"label": "عملیات", "no_export": True}]
+                   {"label": "تاریخ ثبت نهایی", "sort_field": "finished_at", "filter_key": "date",
+                    "filter_type": "date_range", "filter_field": "finished_at"},
+                   {"label": "عملیات", "no_export": True}]
     else:
-        columns = [{"label": "عنوان", "sort_field": "title"}, {"label": "ددلاین", "sort_field": "due_at", "filter_key": "date", "filter_type": "date_range", "filter_field": "due_at", "allow_future": True},
-                   {"label": "مسئولان"}, {"label": "پیشرفت"}, {"label": "وضعیت"}, {"label": "عملیات", "no_export": True}]
+        columns = [{"label": "عنوان", "sort_field": "title"},
+                   {"label": "ددلاین", "sort_field": "due_at", "filter_key": "date", "filter_type": "date_range",
+                    "filter_field": "due_at", "allow_future": True},
+                   {"label": "مسئولان"}, {"label": "پیشرفت"}, {"label": "وضعیت"},
+                   {"label": "عملیات", "no_export": True}]
+    if view_all:
+        columns.insert(1, {"label": "سازنده", "filter_key": "creator", "filter_type": "select",
+                           "filter_field": "created_by_id", "choices": _creator_choices()})
     return build_table_context(
         request, qs, columns=columns, row_builder=row_builder,
         container_id="table-tasks-done" if done else "table-tasks-open",
@@ -118,7 +161,12 @@ def task_list(request):
          "count_builder": lambda: _tasks_qs(request.user, done=True).count(),
          "eager_render": lambda: render_table(request, done_ctx).content.decode("utf-8")},
     ])
-    return render(request, "tasks/task_list.html", {"tabs": tabs, **_form_context(None)})
+    return render(request, "tasks/task_list.html", {"tabs": tabs})
+
+
+@cap_required("tasks.manage")
+def task_new(request):
+    return render(request, "tasks/task_new.html", _form_context(None))
 
 
 @cap_required("tasks.manage")
@@ -133,19 +181,20 @@ def done_table(request):
 
 @cap_required("tasks.manage")
 def task_detail(request, task_id):
-    task = _creator_task_or_404(request, task_id, deep=True)
+    task = get_object_or_404(_deep(_visible_tasks(request.user)), pk=task_id)
     set_crumb(request, "tasks:detail", task.title)
     subtasks = list(task.subtasks.all())
     sub_ids = {s.pk for s in subtasks}
     rows = []
     for a in task.assignments.all():
         n = len({c.subtask_id for c in a.checks.all()} & sub_ids)
-        rows.append({"a": a, "name": a.user.get_full_name() or a.user.username, "done": a.submitted_at is not None,
+        rows.append({"a": a, "name": person_name(a.user), "done": a.submitted_at is not None,
                      "progress": to_fa_digits(f"{n} از {len(subtasks)}") if subtasks else ""})
     all_done = bool(rows) and all(r["done"] for r in rows)
     return render(request, "tasks/task_detail.html", {
         "task": task, "subtasks": subtasks, "rows": rows, "attachments": list(task.attachments.all()),
         "overdue": bool(task.due_at and task.due_at < timezone.now() and not all_done),
+        "can_edit": task.created_by_id == request.user.id,
     })
 
 
@@ -161,6 +210,8 @@ def task_edit(request, task_id):
 def task_save(request, task_id=None):
     if not can(request.user, "tasks.manage"):
         raise Http404
+    # پیش از خواندن ورودی‌ها، تا غیرسازنده همیشه ۴۰۴ بگیرد
+    current = _creator_task_or_404(request, task_id) if task_id else None
     ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     try:
         common = dict(
@@ -169,21 +220,20 @@ def task_save(request, task_id=None):
                                       request.POST.get("due_minute")),
             subtasks=services.parse_subtasks(request.POST.get("subtasks_json")),
             assignee_ids=request.POST.getlist("assignee_ids"))
-        if task_id:
-            task = services.update_task(_creator_task_or_404(request, task_id), **common)
-        else:
-            task = services.create_task(**common)
+        task = services.update_task(current, **common) if current else services.create_task(**common)
     except ValueError as e:
         if ajax:
             return JsonResponse({"ok": False, "error": str(e)})
         messages.error(request, str(e))
-        return redirect("tasks:edit", task_id) if task_id else redirect("tasks:list")
+        back = reverse("tasks:edit", args=[task_id]) if task_id else reverse("tasks:new")
+        return redirect(keep_next(request, back))
     messages.success(request, "وظیفه ویرایش شد." if task_id else "وظیفه ثبت شد.")
+    target = redirect_next(request, reverse("tasks:list")).url
     if ajax:
-        return JsonResponse({"ok": True, "redirect": reverse("tasks:list"),
+        return JsonResponse({"ok": True, "redirect": target,
                              "upload_url": reverse("tasks:attachment_upload", args=[task.id]),
                              "project_url": reverse("tasks:edit", args=[task.id])})
-    return redirect("tasks:list")
+    return redirect(target)
 
 
 @cap_required("tasks.manage")

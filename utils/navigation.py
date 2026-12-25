@@ -29,6 +29,7 @@ PAGE_PARENTS = {
     "people:party_detail": ("people:customers", [], {}),
     "people:party_edit": ("people:party_detail", ["party_id"], {}),
     "tasks:list": ("home", [], {}),
+    "tasks:new": ("tasks:list", [], {}),
     "tasks:detail": ("tasks:list", [], {}),
     "tasks:edit": ("tasks:detail", ["task_id"], {}),
     "inventory:item_new": ("home", [], {"tab": "stock"}),
@@ -94,6 +95,7 @@ PAGE_PARENTS = {
 # صفحه‌های چندورودی؛ لینک به آن‌ها باید ?next بگیرد.
 MULTI_ENTRY = {
     "inventory:purchase_new",
+    "tasks:new",
     "projects:staff_project_overview", "finance:accounting_project", "finance:payment_detail", "finance:accounting_purchase",
     "finance:portal_invoice_detail", "people:user_detail", "people:party_detail",
     "projects:final_review", "projects:portal_stage_approval", "notifications:broadcast_detail",
@@ -254,6 +256,7 @@ PAGE_LABELS = {
     "people:party_detail": "پرونده‌ی طرف‌حساب",
     "people:party_edit": "ویرایش طرف‌حساب",
     "tasks:list": "وظایف",
+    "tasks:new": "وظیفه‌ی جدید",
     "tasks:detail": "جزئیات وظیفه",
     "tasks:edit": "ویرایش وظیفه",
     "inventory:item_new": "کالای جدید",
