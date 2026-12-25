@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 
 from core.capabilities import cap_required
 from utils.markdown_lite import render_markdown
-from utils.navigation import with_next
+from utils.navigation import keep_next, with_next
 from . import media as catalog_media
 from . import showcase
 from .models import CatalogMedia
@@ -60,7 +60,7 @@ def manage_save(request, kind, obj_id):
     else:
         messages.success(request, {"publish": "ذخیره و منتشر شد.",
                                    "unpublish": "ذخیره شد و از ویترین برداشته شد."}.get(action, "ذخیره شد."))
-    return redirect("catalog:manage", kind, obj_id)
+    return redirect(keep_next(request, reverse("catalog:manage", args=[kind, obj_id])))
 
 
 @cap_required("catalog.edit")

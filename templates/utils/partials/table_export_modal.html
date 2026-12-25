@@ -11,7 +11,7 @@
         <h3 class="font-bold text-base mb-1">خروجی CSV یا PDF</h3>
         <p class="text-xs fb-muted mb-4">با همان جستجو، فیلتر و ترتیبی که الان روی جدول است. ستون‌های لازم را انتخاب کنید.</p>
 
-        <form method="get" action="{{ list_url }}" class="flex flex-col gap-3"
+        <form id="{{ container_id }}-export-form" method="get" action="{{ list_url }}" class="flex flex-col gap-3"
               onsubmit="var f=this,e=f.querySelector('[data-export-error]');if(!f.querySelector('input[type=checkbox]:checked')){event.preventDefault();e.classList.remove('hidden');return false;}e.classList.add('hidden');var d=f.closest('dialog');setTimeout(function(){d.close()},400);">
             {% for name, value in export_state %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 

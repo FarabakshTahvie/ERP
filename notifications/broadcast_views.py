@@ -17,6 +17,7 @@ from utils.jalali import to_fa_digits, jalali_str
 from utils.generic_table import build_table_context, render_table
 from utils.models import PushDevice
 from utils.navigation import keep_next
+from utils.result_prg import prg_result
 from finance.accounting import period_range
 from .models import Broadcast, Notification
 from .broadcast import (
@@ -30,6 +31,15 @@ PRESET_LINKS = [
     {"label": "مرکز اعلان‌ها", "url": "/notifications/"},
     {"label": "صورت‌حساب من", "url": "/portal/statement/"},
 ]
+
+RECIPIENT_STATUS_LABELS = {
+    Notification.Status.PENDING: "در صف",
+    Notification.Status.PUSH_SENT: "پوش فرستاده شد",
+    Notification.Status.SMS_SENT: "پیامک فرستاده شد",
+    Notification.Status.IN_APP: "فقط داخل برنامه",
+    Notification.Status.SEEN: "دیده شد",
+    Notification.Status.FAILED: "ناموفق",
+}
 
 
 def _form_state(post):
@@ -127,6 +137,7 @@ def _hidden_fields(d):
 
 
 @cap_required("broadcast.use")
+@prg_result
 def broadcast_preview(request):
     if request.method != "POST":
         return redirect("notifications:broadcast_form")
@@ -266,15 +277,16 @@ def _build_detail_table_context(request, broadcast_id):
     ).all()
 
     def row_builder(n):
-        status_map = {
-            Notification.Status.PENDING: ("در صف", "warning"),
-            Notification.Status.PUSH_SENT: ("پوش فرستاده شد", "success"),
-            Notification.Status.SMS_SENT: ("پیامک فرستاده شد", "success"),
-            Notification.Status.IN_APP: ("فقط داخل برنامه", "info"),
-            Notification.Status.SEEN: ("دیده شد", "primary"),
-            Notification.Status.FAILED: ("ناموفق", "error"),
+        status_variants = {
+            Notification.Status.PENDING: "warning",
+            Notification.Status.PUSH_SENT: "success",
+            Notification.Status.SMS_SENT: "success",
+            Notification.Status.IN_APP: "info",
+            Notification.Status.SEEN: "primary",
+            Notification.Status.FAILED: "error",
         }
-        status_lbl, variant = status_map.get(n.status, (n.status, "neutral"))
+        status_lbl = RECIPIENT_STATUS_LABELS.get(n.status, n.status)
+        variant = status_variants.get(n.status, "neutral")
         seen_time = jalali_str(n.seen_at, fmt="%Y/%m/%d %H:%M") if n.seen_at else "-"
 
         return {
@@ -292,7 +304,7 @@ def _build_detail_table_context(request, broadcast_id):
         columns=[
             {"label": "گیرنده"},
             {"label": "وضعیت", "filter_key": "status", "filter_type": "select", "filter_field": "status",
-             "choices": Notification.Status.choices},
+             "choices": [(s.value, RECIPIENT_STATUS_LABELS.get(s.value, s.label)) for s in Notification.Status]},
             {"label": "زمان دیده‌شدن"},
             {"label": "تعداد کلیک"},
             {"label": "خطا"},

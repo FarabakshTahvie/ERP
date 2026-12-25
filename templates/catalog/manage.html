@@ -15,6 +15,7 @@
         <form id="catalog-form" method="post" action="{% url 'catalog:manage_save' kind obj.pk %}" data-fb-once
               class="fb-card fb-pad flex flex-col gap-4 min-w-0 lg:col-start-1 lg:row-start-1">
             {% csrf_token %}
+            {% next_field %}
             <div class="fb-field">
                 <label class="fb-label" for="catalog-description">توضیح کامل (مارک‌داون)</label>
                 <textarea id="catalog-description" name="description" rows="14" maxlength="20000" dir="auto" class="textarea w-full leading-7">{{ obj.description }}</textarea>

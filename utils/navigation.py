@@ -198,7 +198,9 @@ def current_page_url(request):
         if raw:
             parts = urlsplit(raw)
             if parts.netloc == request.get_host():
-                candidate = parts.path + (f"?{parts.query}" if parts.query else "")
+                # در درخواست جدول، آدرس بعد از HX-Replace-Url (utils/generic_table.py) معتبر است
+                candidate = getattr(request, "fb_host_url", None) or (
+                    parts.path + (f"?{parts.query}" if parts.query else ""))
                 if safe_internal_path(request, candidate):
                     return _strip_next(candidate)
     return _strip_next(request.get_full_path())

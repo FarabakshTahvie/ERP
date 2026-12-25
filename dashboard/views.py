@@ -1,7 +1,7 @@
 from decimal import Decimal
-from urllib.parse import quote, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 from django.contrib import messages
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -132,6 +132,7 @@ def assign_stage_page(request, stage_id):
             # رندر دوباره با همان ورودی‌ها تا انتخاب کاربر و دلیلش پاک نشود
             context = _assign_stage_context(request, stage, selected_target=raw,
                                             comment=request.POST.get("comment") or "")
+            context.update(in_dialog=False, next_url=_target(request, ""))
             return render(request, "dashboard/assign_stage.html", context)
         message = f"مرحله «{stage.title}» به {target.get_full_name() or target.username} ارجاع شد."
         if is_dialog(request):
@@ -149,6 +150,25 @@ def assign_stage_page(request, stage_id):
 def _target(request, default):
     """next امنِ فرم، وگرنه default."""
     return safe_internal_path(request, request.POST.get("next") or request.GET.get("next")) or default
+
+
+def _is_held(project_id):
+    """همان شرط نمایش held_detail: لغوشده، یا در حال اجرا با مرحله‌ی معلق."""
+    return Project.objects.filter(
+        Q(status=Project.Status.CANCELLED)
+        | Q(status=Project.Status.IN_PROGRESS, stages__status=ProjectStage.Status.SUSPENDED),
+        pk=project_id,
+    ).exists()
+
+
+def _leave_held(request, project_id, target):
+    """اگر مقصد held_detail همین پروژه است و دیگر باز نمی‌شود، صفحه‌ی مراحل (با همان next درونی)."""
+    parts = urlsplit(target)
+    if parts.path != reverse("dashboard:held_detail", args=[project_id]) or _is_held(project_id):
+        return target
+    overview = reverse("projects:staff_project_overview", args=[project_id])
+    inner = safe_internal_path(request, parse_qs(parts.query).get("next", [""])[0])
+    return f"{overview}?next={quote(inner, safe='')}" if inner else overview
 
 
 @cap_required("stages.assign")
@@ -316,12 +336,13 @@ def held_detail(request, project_id):
 @require_POST
 def suspended_resume(request, stage_id):
     stage = get_object_or_404(ProjectStage.objects.select_related("project"), pk=stage_id)
-    back = _target(request, reverse("dashboard:held_detail", args=[stage.project_id]))
+    target = _target(request, reverse("dashboard:held_detail", args=[stage.project_id]))
     try:
         resume_suspended_stage(stage, actor=request.user, comment=request.POST.get("comment"))
     except ValueError as e:
-        return fail(request, back, e)
-    return done(request, back, f"مرحله «{stage.title}» به چرخه برگشت.")
+        return fail(request, _leave_held(request, stage.project_id, target), e)
+    return done(request, _leave_held(request, stage.project_id, target),
+                f"مرحله «{stage.title}» به چرخه برگشت.")
 
 
 @cap_required("projects.cancel")
@@ -345,7 +366,8 @@ def project_restore(request, project_id):
         restore_cancelled_project(project, actor=request.user, comment=request.POST.get("comment"),
                                   restore_invoice=request.POST.get("restore_invoice") == "on")
     except ValueError as e:
-        return fail(request, _target(request, reverse("dashboard:held_detail", args=[project.id])), e)
+        target = _target(request, reverse("dashboard:held_detail", args=[project.id]))
+        return fail(request, _leave_held(request, project.id, target), e)
     # مقصد مثل قبل صفحه‌ی مراحل است؛ اگر فرم از همان صفحه آمده، next اولیه‌اش حفظ می‌شود
     overview = reverse("projects:staff_project_overview", args=[project.id])
     target = _target(request, overview)

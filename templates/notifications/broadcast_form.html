@@ -21,9 +21,10 @@
                     <span class="text-xs">ارسال پوش در تنظیمات سرور خاموش است.{% if is_admin %} <span dir="ltr" class="font-technical">NAJVA_ENABLED=False</span>{% endif %}</span>
                 </div>
                 {% endif %}
-                <form method="post" action="{% url 'notifications:broadcast_preview' %}" enctype="multipart/form-data" data-fb-once data-broadcast-form="push" class="min-w-0">
+                <form method="post" action="{% url 'notifications:broadcast_preview' %}" enctype="multipart/form-data" data-fb-once data-upload-progress data-broadcast-form="push" class="min-w-0">
                     {% csrf_token %}
                     <input type="hidden" name="channel" value="push">
+                    <input type="hidden" name="fb_prg" value="1">
                     <fieldset {% if not push_enabled %}disabled{% endif %} class="flex flex-col gap-4 min-w-0">
                         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-4 lg:items-start">
                             <div class="flex flex-col gap-4 min-w-0">

@@ -150,6 +150,28 @@ def _row_link_index(row):
     return next((i for i, cell in enumerate(cells) if cell.get("type", "text") == "text"), None)
 
 
+def _host_url(request, prefix):
+    """آدرس صفحه‌ی میزبان بعد از این درخواست جدول (مسیر نسبی) یا None.
+    پارامترهای همین جدول جایگزین می‌شوند؛ جدول‌های دیگر و tab می‌مانند. جستجوی خالی در آدرس نمی‌آید."""
+    current_url = request.headers.get("HX-Current-URL")
+    if not (request.headers.get("HX-Request") and current_url):
+        return None
+    parts = urlsplit(current_url)
+    current_pairs = parse_qsl(parts.query, keep_blank_values=True)
+    search_param = f"{prefix}q"
+
+    def is_own(key):
+        return bool(prefix) and key.startswith(prefix)
+
+    pairs = [(k, v) for k, v in current_pairs if k != "tab" and not is_own(k)]
+    pairs += [(k, request.GET.getlist(k)[-1]) for k in request.GET
+              if is_own(k) and not (k == search_param and not request.GET[k].strip())]
+    tab = request.GET.get("tab") or dict(current_pairs).get("tab")
+    if tab:
+        pairs.append(("tab", tab))
+    return parts.path + ("?" + urlencode(pairs) if pairs else "")
+
+
 def build_table_context(request, queryset, *, columns, row_builder, container_id,
                           param_prefix="", page_size_default=10, page_size_choices=(10, 20, 50),
                           empty_icon="folder-kanban", empty_text="موردی برای نمایش نیست.",
@@ -312,6 +334,12 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
     ]
     show_pagination = pg["paginator"].num_pages > 1 or pg["paginator"].count > page_size_choices[0]
 
+    # لینک‌های ?next ردیف‌ها باید آدرسی را ببینند که بعد از همین پاسخ در نوار مرورگر است
+    if request.path == base_url:
+        host_url = _host_url(request, param_prefix)
+        if host_url:
+            request.fb_host_url = host_url
+
     rows = [row_builder(obj) for obj in pg["page_obj"].object_list]
     for row in rows:
         row["link_index"] = _row_link_index(row)
@@ -355,34 +383,24 @@ def build_table_context(request, queryset, *, columns, row_builder, container_id
         request, queryset=queryset, columns=augmented_columns, row_builder=row_builder,
         extras=export_extra, enabled=export_enabled, container_id=container_id,
         param_prefix=param_prefix, page_param=page_param, total=pg["paginator"].count))
+    # فرم‌هایی که با جستجوی لحظه‌ای (hx-select-oob) تازه می‌شوند
+    context["live_oob"] = ",".join(
+        f"#{container_id}-{name}-form"
+        for name, on in (("filter", context["has_modal"]), ("date", context["has_date_filter"]),
+                         ("export", context["export_enabled"]))
+        if on)
     return context
 
 
 def render_table(request, context, template="utils/partials/generic_table.html"):
     """
     رندر اندپوینت‌های تکه‌ای جدول + تنظیم HX-Replace-Url روی «آدرس صفحه‌ی میزبان»
-    (نه آدرس خودِ اندپوینت). آدرس فعلی مرورگر از هدر HX-Current-URL می‌آید؛ پارامترهای
-    همین جدول (همه‌ی کلیدهای با param_prefix) با مقدار جدید جایگزین می‌شوند و بقیه
-    (جدول‌های دیگر و تب فعال) دست‌نخورده می‌مانند. param_prefix باید غیرخالی باشد.
+    (نه آدرس خودِ اندپوینت). param_prefix باید غیرخالی باشد.
     """
     if request.GET.get(context.get("export_param", ""), "") in ("csv", "pdf") and request.path == context.get("list_url"):
         return export_response(request, context)
     response = render(request, template, context)
-    current_url = request.headers.get("HX-Current-URL")
-    if not (request.headers.get("HX-Request") and current_url):
-        return response
-
-    prefix = context["param_prefix"]
-    parts = urlsplit(current_url)
-    current_pairs = parse_qsl(parts.query, keep_blank_values=True)
-
-    def is_own(key):
-        return bool(prefix) and key.startswith(prefix)
-
-    pairs = [(k, v) for k, v in current_pairs if k != "tab" and not is_own(k)]
-    pairs += [(k, request.GET.getlist(k)[-1]) for k in request.GET if is_own(k)]
-    tab = request.GET.get("tab") or dict(current_pairs).get("tab")
-    if tab:
-        pairs.append(("tab", tab))
-    response["HX-Replace-Url"] = parts.path + ("?" + urlencode(pairs) if pairs else "")
+    host_url = _host_url(request, context["param_prefix"])
+    if host_url:
+        response["HX-Replace-Url"] = host_url
     return response

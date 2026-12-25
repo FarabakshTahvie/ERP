@@ -26,95 +26,109 @@
     <div class="tabs tabs-border">
         <input type="radio" name="finance-desk-tabs" class="tab" aria-label="پرداخت‌ها {{ desk.counts.payments|fa_digits }}" checked>
         <div class="tab-content pt-3">
-            <div class="flex flex-col gap-2">
+            <section class="fb-card fb-pad flex flex-col gap-2" data-fb-desk="payments">
+                <h2 class="fb-section-title">پرداخت‌های منتظر تأیید</h2>
                 {% for p in desk.pending %}
-                <a href="{% nav_url 'finance:payment_detail' p.pk %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-sm hover:bg-base-300">
-                    <span class="min-w-0 break-words"><span class="font-semibold">{{ p.invoice.billed_party.name }}</span> <span class="fb-muted text-xs">{{ p.invoice.project.name }} · {{ p.get_method_display }}</span></span>
-                    <span class="flex items-center gap-2">
-                        <span class="text-xs">اعلامی: <span class="font-technical">{{ p.claimed_amount|default:p.amount|intcomma_fa }}</span></span>
+                <a href="{% nav_url 'finance:payment_detail' p.pk %}" class="fb-desk-row">
+                    <span class="fb-desk-main">
+                        <span class="fb-desk-title">{{ p.invoice.billed_party.name }}</span>
+                        <span class="fb-desk-meta">{{ p.invoice.project.name }} · {{ p.get_method_display }}</span>
+                    </span>
+                    <span class="fb-desk-side">
+                        <span>اعلامی: <span class="font-technical font-semibold">{{ p.claimed_amount|default:p.amount|intcomma_fa }}</span></span>
                         <span class="fb-badge fb-badge-warning">{{ p.age_days|fa_digits }} روز</span>
                     </span>
                 </a>
-                {% empty %}<p class="fb-hint">پرداختی منتظر تأیید نیست.</p>{% endfor %}
-                {% if desk.counts.payments > desk.limit %}<a href="{% url 'finance:payments_review' %}" class="link link-primary text-xs">همه‌ی پرداخت‌ها</a>{% endif %}
-            </div>
+                {% empty %}<p class="fb-empty">پرداختی منتظر تأیید نیست.</p>{% endfor %}
+                {% if desk.counts.payments > desk.limit %}<a href="{% url 'finance:payments_review' %}" class="link link-primary text-xs self-start">همه‌ی پرداخت‌ها</a>{% endif %}
+            </section>
         </div>
 
         <input type="radio" name="finance-desk-tabs" class="tab" aria-label="منتظر پیش‌فاکتور {{ desk.counts.proforma|fa_digits }}">
         <div class="tab-content pt-3">
-            <div class="flex flex-col gap-2">
+            <section class="fb-card fb-pad flex flex-col gap-2" data-fb-desk="proforma">
+                <h2 class="fb-section-title">منتظر پیش‌فاکتور</h2>
                 {% for st in desk.proforma %}
-                <a href="{% nav_url 'projects:proforma_editor' st.project.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-sm hover:bg-base-300">
-                    <span class="font-semibold">{{ st.project.name }}</span>
-                    <span class="fb-hint">{% if st.age_days %}{{ st.age_days|fa_digits }} روز · {% endif %}ورود به ویرایشگر</span>
+                <a href="{% nav_url 'projects:proforma_editor' st.project.id %}" class="fb-desk-row">
+                    <span class="fb-desk-main"><span class="fb-desk-title">{{ st.project.name }}</span></span>
+                    <span class="fb-desk-side fb-muted">{% if st.age_days %}{{ st.age_days|fa_digits }} روز · {% endif %}ورود به ویرایشگر</span>
                 </a>
-                {% empty %}<p class="fb-hint">پروژه‌ای منتظر پیش‌فاکتور نیست.</p>{% endfor %}
+                {% empty %}<p class="fb-empty">پروژه‌ای منتظر پیش‌فاکتور نیست.</p>{% endfor %}
                 {% if desk.counts.proforma > desk.limit %}<p class="fb-hint">{{ desk.limit|fa_digits }} مورد اول نمایش داده شده است.</p>{% endif %}
-            </div>
+            </section>
         </div>
 
         <input type="radio" name="finance-desk-tabs" class="tab" data-fb-anchor="suspended-proformas" aria-label="مهلت‌گذشته {{ desk.counts.suspended_proformas|fa_digits }}">
         <div class="tab-content pt-3">
-            <div id="suspended-proformas" class="flex flex-col gap-2">
+            <section id="suspended-proformas" class="fb-card fb-pad flex flex-col gap-2" data-fb-desk="suspended">
+                <h2 class="fb-section-title">پیش‌فاکتورهای مهلت‌گذشته</h2>
                 <p class="fb-hint">مشتری این‌ها را نمی‌تواند تایید کند و باید با دفتر تماس بگیرد. قیمت‌ها را اصلاح و مهلت را تمدید کنید.</p>
                 {% for r in desk.suspended %}
-                <a href="{% nav_url 'projects:proforma_editor' r.project.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-sm hover:bg-base-300">
-                    <span class="font-semibold">{{ r.project.name }} <span class="fb-muted font-technical">{{ r.invoice.number|fa_digits }}</span></span>
-                    <span class="flex items-center gap-2">
-                        <span class="fb-muted text-xs">{{ r.invoice.billed_party.name }}</span>
-                        <span class="fb-badge fb-badge-error">{{ r.days_late|fa_digits }} روز پیش منقضی شد</span>
+                <a href="{% nav_url 'projects:proforma_editor' r.project.id %}" class="fb-desk-row">
+                    <span class="fb-desk-main">
+                        <span class="fb-desk-title">{{ r.project.name }}</span>
+                        <span class="fb-desk-meta"><span class="font-technical">{{ r.invoice.number|fa_digits }}</span> · {{ r.invoice.billed_party.name }}</span>
                     </span>
+                    <span class="fb-desk-side"><span class="fb-badge fb-badge-error">{{ r.days_late|fa_digits }} روز پیش منقضی شد</span></span>
                 </a>
-                {% empty %}<p class="fb-hint">پیش‌فاکتور مهلت‌گذشته‌ای نیست.</p>{% endfor %}
-            </div>
+                {% empty %}<p class="fb-empty">پیش‌فاکتور مهلت‌گذشته‌ای نیست.</p>{% endfor %}
+            </section>
         </div>
 
         <input type="radio" name="finance-desk-tabs" class="tab" aria-label="بازبینی نهایی {{ desk.counts.final_review|fa_digits }}">
         <div class="tab-content pt-3">
-            <div class="flex flex-col gap-2">
+            <section class="fb-card fb-pad flex flex-col gap-2" data-fb-desk="review">
+                <h2 class="fb-section-title">منتظر بازبینی نهایی</h2>
                 {% for r in desk.review %}
-                <a href="{% nav_url 'finance:accounting_project' r.project.id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-sm hover:bg-base-300">
-                    <span class="font-semibold">{{ r.project.name }}</span>
-                    <span class="flex flex-wrap items-center gap-1.5">
-                        {% if r.age_days %}<span class="fb-muted text-xs">{{ r.age_days|fa_digits }} روز</span>{% endif %}
+                <a href="{% nav_url 'finance:accounting_project' r.project.id %}" class="fb-desk-row">
+                    <span class="fb-desk-main"><span class="fb-desk-title">{{ r.project.name }}</span></span>
+                    <span class="fb-desk-side">
+                        {% if r.age_days %}<span class="fb-muted">{{ r.age_days|fa_digits }} روز</span>{% endif %}
                         {% if r.unsettled %}<span class="fb-badge fb-badge-info">اقلام ناهم‌خوان: {{ r.unsettled|fa_digits }}</span>{% endif %}
                     </span>
                 </a>
-                {% empty %}<p class="fb-hint">پروژه‌ای در مرحله‌ی بازبینی نهایی نیست.</p>{% endfor %}
+                {% empty %}<p class="fb-empty">پروژه‌ای در مرحله‌ی بازبینی نهایی نیست.</p>{% endfor %}
                 {% if desk.counts.final_review > desk.limit %}<p class="fb-hint">{{ desk.limit|fa_digits }} مورد اول نمایش داده شده است.</p>{% endif %}
-            </div>
+            </section>
         </div>
 
         <input type="radio" name="finance-desk-tabs" class="tab" aria-label="چک و سررسید {{ desk.counts.dues|fa_digits }}">
         <div class="tab-content pt-3">
-            <div class="flex flex-col gap-4">
-                <div class="flex flex-col gap-2">
+            <div class="flex flex-col gap-3">
+                <section class="fb-card fb-pad flex flex-col gap-2" data-fb-desk="cheques">
                     <h2 class="fb-section-title">چک‌ها</h2>
                     {% for p in desk.cheques %}
-                    <a href="{% nav_url 'finance:payment_detail' p.pk %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-sm hover:bg-base-300">
-                        <span class="min-w-0 break-words"><span class="font-semibold">{{ p.invoice.billed_party.name }}</span> <span class="fb-muted text-xs">{{ p.invoice.project.name }}</span></span>
-                        <span class="flex items-center gap-2 flex-wrap">
-                            <span class="font-technical text-xs">{{ p.amount|intcomma_fa }}</span>
-                            <span class="font-technical text-xs">{{ p.cheque_due_date|to_jalali:"%Y/%m/%d" }}</span>
+                    <a href="{% nav_url 'finance:payment_detail' p.pk %}" class="fb-desk-row">
+                        <span class="fb-desk-main">
+                            <span class="fb-desk-title">{{ p.invoice.billed_party.name }}</span>
+                            <span class="fb-desk-meta">{{ p.invoice.project.name }}</span>
+                        </span>
+                        <span class="fb-desk-side">
+                            <span>مبلغ: <span class="font-technical font-semibold">{{ p.amount|intcomma_fa }}</span></span>
+                            <span>سررسید: <span class="font-technical">{{ p.cheque_due_date|to_jalali:"%Y/%m/%d" }}</span></span>
                             <span class="fb-badge {% if p.is_late %}fb-badge-error{% else %}fb-badge-warning{% endif %}">{% if p.is_late %}سررسید گذشته{% else %}نزدیک سررسید{% endif %}</span>
                         </span>
                     </a>
-                    {% empty %}<p class="fb-hint">چک نزدیک به سررسیدی نیست.</p>{% endfor %}
-                    {% if desk.counts.cheques %}<a href="{% url 'finance:payments_review' %}?py_f_cheque_soon=1&py_sort=cheque_due_date&py_dir=asc" class="link link-primary text-xs">مشاهده در جدول پرداخت‌ها</a>{% endif %}
-                </div>
-                <div class="flex flex-col gap-2">
+                    {% empty %}<p class="fb-empty">چک نزدیک به سررسیدی نیست.</p>{% endfor %}
+                    {% if desk.counts.cheques %}<a href="{% url 'finance:payments_review' %}?py_f_cheque_soon=1&py_sort=cheque_due_date&py_dir=asc" class="link link-primary text-xs self-start">مشاهده در جدول پرداخت‌ها</a>{% endif %}
+                </section>
+
+                <section class="fb-card fb-pad flex flex-col gap-2" data-fb-desk="overdue">
                     <h2 class="fb-section-title">فاکتورهای سررسیدگذشته</h2>
                     {% for i in desk.overdue %}
-                    <a href="{% nav_url 'finance:accounting_project' i.project_id %}" class="fb-inset flex items-center justify-between gap-2 flex-wrap text-sm hover:bg-base-300">
-                        <span class="min-w-0 break-words"><span class="font-semibold">{{ i.number|fa_digits }} — {{ i.billed_party.name }}</span> <span class="fb-muted text-xs">{{ i.project.name }}</span></span>
-                        <span class="flex items-center gap-2">
-                            <span class="font-technical text-xs">{{ i.remaining|intcomma_fa }}</span>
+                    <a href="{% nav_url 'finance:accounting_project' i.project_id %}" class="fb-desk-row">
+                        <span class="fb-desk-main">
+                            <span class="fb-desk-title">{{ i.billed_party.name }}</span>
+                            <span class="fb-desk-meta"><span class="font-technical">{{ i.number|fa_digits }}</span> · {{ i.project.name }}</span>
+                        </span>
+                        <span class="fb-desk-side">
+                            <span>مانده: <span class="font-technical font-semibold">{{ i.remaining|intcomma_fa }}</span></span>
                             <span class="fb-badge fb-badge-error">{{ i.age_days|fa_digits }} روز</span>
                         </span>
                     </a>
-                    {% empty %}<p class="fb-hint">فاکتور سررسیدگذشته‌ای نیست.</p>{% endfor %}
-                    {% if desk.counts.overdue > desk.limit %}<a href="{% url 'people:customers' %}?tab=debtors&amp;cd_f_has_overdue=1" class="link link-primary text-xs">همه در فهرست بدهکاران</a>{% endif %}
-                </div>
+                    {% empty %}<p class="fb-empty">فاکتور سررسیدگذشته‌ای نیست.</p>{% endfor %}
+                    {% if desk.counts.overdue > desk.limit %}<a href="{% url 'people:customers' %}?tab=debtors&amp;cd_f_has_overdue=1" class="link link-primary text-xs self-start">همه در فهرست بدهکاران</a>{% endif %}
+                </section>
             </div>
         </div>
     </div>
@@ -123,9 +137,9 @@
     <section class="fb-card fb-pad flex flex-col gap-2">
         <h2 class="fb-section-title">سایر موارد</h2>
         {% for a in desk.other %}
-        <a href="{{ a.url }}" class="fb-inset flex items-center justify-between gap-2 text-sm hover:bg-base-300">
-            <span>{{ a.label }}</span>
-            <span class="fb-badge fb-badge-{{ a.level }}">{{ a.count|fa_digits }}</span>
+        <a href="{{ a.url }}" class="fb-desk-row">
+            <span class="fb-desk-main"><span>{{ a.label }}</span></span>
+            <span class="fb-desk-side"><span class="fb-badge fb-badge-{{ a.level }}">{{ a.count|fa_digits }}</span></span>
         </a>
         {% endfor %}
     </section>
