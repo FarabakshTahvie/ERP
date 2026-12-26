@@ -12,8 +12,8 @@
             </a>
 
             <nav class="hidden md:flex items-center gap-1 ms-6" aria-label="منوی اصلی">
-                <a href="{% url 'catalog:service_list' %}" class="btn btn-ghost btn-sm">خدمات</a>
-                <a href="{% url 'catalog:item_list' %}" class="btn btn-ghost btn-sm">محصولات</a>
+                <a href="{% url 'catalog:service_list' %}" class="btn btn-ghost btn-sm{% if current == 'catalog:service_list' or current == 'catalog:service_detail' %} btn-active{% endif %}"{% if current == 'catalog:service_list' or current == 'catalog:service_detail' %} aria-current="page"{% endif %}>خدمات</a>
+                <a href="{% url 'catalog:item_list' %}" class="btn btn-ghost btn-sm{% if current == 'catalog:item_list' or current == 'catalog:item_detail' %} btn-active{% endif %}"{% if current == 'catalog:item_list' or current == 'catalog:item_detail' %} aria-current="page"{% endif %}>محصولات</a>
                 <a href="{% url 'website:articles' %}" class="btn btn-ghost btn-sm{% if current == 'website:articles' or current == 'website:article_detail' %} btn-active{% endif %}"{% if current == 'website:articles' or current == 'website:article_detail' %} aria-current="page"{% endif %}>مقاله‌ها</a>
                 <a href="{% url 'website:resume' %}" class="btn btn-ghost btn-sm">رزومه</a>
             </nav>
@@ -37,8 +37,8 @@
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
                     </div>
                     <ul tabindex="0" class="dropdown-content menu z-50 mt-2 w-60 p-2 bg-base-100 border border-base-300 rounded-box shadow-lg">
-                        <li><a href="{% url 'catalog:service_list' %}">خدمات</a></li>
-                        <li><a href="{% url 'catalog:item_list' %}">محصولات</a></li>
+                        <li><a href="{% url 'catalog:service_list' %}"{% if current == 'catalog:service_list' or current == 'catalog:service_detail' %} class="menu-active"{% endif %}>خدمات</a></li>
+                        <li><a href="{% url 'catalog:item_list' %}"{% if current == 'catalog:item_list' or current == 'catalog:item_detail' %} class="menu-active"{% endif %}>محصولات</a></li>
                         <li><a href="{% url 'website:articles' %}"{% if current == 'website:articles' or current == 'website:article_detail' %} class="menu-active"{% endif %}>مقاله‌ها</a></li>
                         <li><a href="{% url 'website:resume' %}">رزومه</a></li>
                         <li class="border-t border-base-300 mt-1 pt-1">

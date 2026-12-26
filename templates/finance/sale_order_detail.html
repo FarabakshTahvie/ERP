@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% load static custom_tags %}
+{% block title %}سفارش {{ order.number|fa_digits }} | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="fb-page-title">سفارش <span class="font-technical">{{ order.number|fa_digits }}</span></h1>
+                <span class="fb-badge fb-badge-{{ status_variant }}">{{ order.get_status_display }}</span>
+            </div>
+            <p class="fb-page-sub">ثبت: <span class="font-technical">{{ order.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>{% if order.handled_by %} — آخرین رسیدگی: {{ order.handled_by|person_name }}{% endif %}</p>
+        </div>
+        <a href="tel:{{ order.customer_phone }}" class="btn btn-soft btn-sm">{% icon "phone" "w-4 h-4" %} تماس: <span dir="ltr" class="font-technical">{{ order.customer_phone|fa_digits }}</span></a>
+    </div>
+
+    {% if lost_lines %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">این کالاها از سامانه حذف شده‌اند: {{ lost_lines|join:"، " }}</span>
+    </div>
+    {% endif %}
+
+    {% if next_statuses %}
+    <form method="post" action="{% url 'finance:order_status' order.pk %}" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
+        {% csrf_token %}
+        {% next_field %}
+        <h2 class="fb-section-title">وضعیت سفارش</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="fb-field">
+                <label class="fb-label" for="order-status">تغییر وضعیت به</label>
+                <select id="order-status" name="status" required class="select select-sm w-full">
+                    {% for value, label in next_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="order-note">توضیح (برای لغو اجباری)</label>
+                <input type="text" id="order-note" name="note" maxlength="300" class="input input-sm w-full">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-soft btn-sm self-start">ثبت وضعیت</button>
+    </form>
+    {% endif %}
+
+    {% if editable %}
+    <form method="post" data-fb-once class="flex flex-col gap-4">
+        {% csrf_token %}
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <h2 class="fb-section-title">مشتری</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="fb-field">
+                    <label class="fb-label" for="o-name">نام مشتری</label>
+                    <input type="text" id="o-name" name="customer_name" value="{{ values.name }}" maxlength="150" required class="input w-full">
+                </div>
+                <div class="fb-field">
+                    <label class="fb-label" for="o-phone">موبایل</label>
+                    <input type="text" id="o-phone" name="customer_phone" value="{{ values.phone }}" data-digits maxlength="11" required dir="ltr" inputmode="numeric" class="input w-full font-technical">
+                </div>
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="o-note">یادداشت داخلی (مشتری نمی‌بیند)</label>
+                <input type="text" id="o-note" name="staff_note" value="{{ values.staff_note }}" maxlength="500" class="input w-full">
+            </div>
+        </section>
+
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <h2 class="fb-section-title">اقلام</h2>
+            <p class="fb-hint">برای تبدیل به فاکتور، هر ردیف باید قیمت و انبار داشته باشد. کالای غیرانباری در فاکتور فروش نمی‌آید.</p>
+            <div id="order-lines" data-sprite="{% static 'icons/sprite.svg' %}"></div>
+            <input type="hidden" id="order-lines-json" data-name="lines_json">
+            <div class="fb-inset flex items-center justify-between gap-2 text-sm font-bold">
+                <span>جمع (تومان)</span><span class="font-technical" id="order-total">۰</span>
+            </div>
+        </section>
+
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <label class="flex items-center gap-2 text-sm cursor-pointer">
+                <input type="checkbox" name="send_sms" class="checkbox checkbox-sm" {% if values.send_sms %}checked{% endif %}>
+                <span>پیامک فاکتور فروش برای مشتری فرستاده شود</span>
+            </label>
+            {% if not sms_ready %}<p class="fb-hint">کد قالب پیامک هنوز ثبت نشده؛ فاکتور ساخته می‌شود ولی پیامک نمی‌رود.</p>{% endif %}
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" name="action" value="save" class="btn btn-soft btn-sm">ذخیره‌ی تغییرات سفارش</button>
+                <button type="submit" name="action" value="convert" class="btn btn-primary btn-sm">تبدیل به فاکتور فروش</button>
+            </div>
+        </section>
+    </form>
+    {{ items_data|json_script:"order-items" }}
+    {{ warehouses_data|json_script:"order-warehouses" }}
+    {{ initial_lines|json_script:"order-initial" }}
+    {% else %}
+    <section class="fb-card fb-pad flex flex-col gap-2 text-sm">
+        <h2 class="fb-section-title">مشتری و اقلام سفارش</h2>
+        <p>{{ order.customer_name }} — <span class="font-technical">{{ order.customer_phone|fa_digits }}</span></p>
+        {% for l in lines %}
+        <div class="fb-inset flex justify-between gap-2 flex-wrap">
+            <span>{{ l.item_name }} × <span class="font-technical">{{ l.qty|floatformat:"-4"|fa_digits }}</span> {{ l.unit_label }}</span>
+            <span class="font-technical">{% if l.unit_price %}{{ l.unit_price|intcomma_fa }}{% else %}—{% endif %}</span>
+        </div>
+        {% endfor %}
+        {% if order.staff_note %}<p class="fb-hint">{{ order.staff_note }}</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if sale %}
+    <section class="fb-card fb-pad flex flex-col gap-3 text-sm">
+        <h2 class="fb-section-title">فاکتور فروش <span class="font-technical">{{ sale.number|fa_digits }}</span></h2>
+        <div class="flex justify-between gap-2"><span class="fb-muted">مبلغ کل (تومان)</span><span class="font-technical">{{ sale.total|intcomma_fa }}</span></div>
+        <div class="flex justify-between gap-2"><span class="fb-muted">مانده (تومان)</span><span class="font-technical">{{ sale.remaining|intcomma_fa }}</span></div>
+        <div class="flex flex-wrap gap-2">
+            {% if caps.accounting_access %}<a href="{% nav_url 'finance:accounting_sale' sale.pk %}" class="btn btn-soft btn-sm">صفحه‌ی فروش</a>{% endif %}
+            {% if sale.status != 'cancelled' %}
+            <form method="post" action="{% url 'finance:order_sms' order.pk %}" data-fb-once data-fb-confirm="پیامک فاکتور برای مشتری فرستاده شود؟">
+                {% csrf_token %}
+                {% next_field %}
+                <button type="submit" class="btn btn-soft btn-sm">{% icon "send" "w-4 h-4" %} ارسال پیامک فاکتور</button>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
+
+    <section class="fb-card fb-pad flex flex-col gap-2 text-xs">
+        <h2 class="fb-section-title">سابقه</h2>
+        {% for e in events %}
+        <div class="fb-inset flex justify-between gap-2 flex-wrap">
+            <span>{{ e.text }}</span>
+            <span class="fb-muted">{{ e.actor|person_name:"سیستم" }} · <span class="font-technical">{{ e.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
+        </div>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if editable %}
+<script src="{% static_v 'js/item_picker.js' %}"></script>
+<script src="{% static_v 'js/line_editor.js' %}"></script>
+<script>
+(function () {
+    function read(id) { return JSON.parse(document.getElementById(id).textContent || '[]'); }
+    var items = read('order-items'), warehouses = read('order-warehouses'), byId = {};
+    items.forEach(function (it) { byId[it.id] = it; });
+    var E = window.fbLineEditor, num = E.num, fmt = E.fmt;
+    var nf = new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 4 });
+    function have(it, wid) { return parseFloat(((it && it.stock) || {})[wid] || 0); }
+    E({
+        mount: document.getElementById('order-lines'), hidden: document.getElementById('order-lines-json'),
+        initial: read('order-initial'), addLabel: 'افزودن کالا', emptyText: 'کالایی اضافه نشده.',
+        columns: [
+            { key: 'id', type: 'picker', label: 'کالا', items: items, placeholder: 'جستجوی کالا...', cls: 'flex-1 min-w-48' },
+            { key: 'warehouse_id', type: 'select', label: 'انبار', cls: 'w-44',
+              options: [['', 'انتخاب انبار']].concat(warehouses.map(function (w) { return [String(w.id), w.name]; })) },
+            { key: 'qty', type: 'number', label: 'مقدار', cls: 'w-24' },
+            { key: 'unit_price', type: 'money', label: 'قیمت واحد (تومان)', cls: 'w-44' },
+            { key: 'stock', type: 'readonly', label: 'موجودی این انبار', cls: 'w-28',
+              compute: function (d) { var it = byId[parseInt(d.id, 10)]; return it ? nf.format(have(it, d.warehouse_id)) : '—'; } }
+        ],
+        footer: function (d) {
+            var it = byId[parseInt(d.id, 10)];
+            if (!it) return '';
+            if (!it.stockable) return { tone: 'warning', text: 'این کالا انباری نیست؛ برای تبدیل به فاکتور فروش حذفش کنید.' };
+            if (d.warehouse_id && num(d.qty) > have(it, d.warehouse_id)) {
+                return { tone: 'warning', text: 'موجودی این انبار کمتر از مقدار سفارش است؛ با این حالت «تحویل» انجام نمی‌شود.' };
+            }
+            return '';
+        },
+        onChange: function (rows) {
+            var t = 0;
+            rows.forEach(function (r) { t += Math.round(num(r.qty) * num(r.unit_price)); });
+            document.getElementById('order-total').textContent = fmt(t);
+        }
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

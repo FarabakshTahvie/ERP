@@ -24,6 +24,7 @@
 @source "../js/saved_locations.js";
 @source "../js/file_manager.js";
 @source "../js/site_slider.js";
+@source "../js/shop.js";
 @plugin "daisyui" {
   themes: farabakhsh --default, farabakhsh-dark --prefersdark;
 }
@@ -517,6 +518,98 @@
   .fb-queue:has(input[value="project"]:checked) [data-group-empty="project"],
   .fb-queue:has(input[value="finance"]:checked) [data-group-empty="finance"],
   .fb-queue:has(input[value="stock"]:checked) [data-group-empty="stock"] { display: block; }
+}
+
+/* ---------- کارت ویترین با ارتفاع ثابت ---------- */
+@layer components {
+  .fb-pcard { display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  .fb-pcard-media {
+    position: relative; flex: none; width: 100%; aspect-ratio: 4 / 3; overflow: hidden;
+    background: var(--color-base-300);
+  }
+  .fb-pcard-media > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fb-pcard-media > svg { position: absolute; inset: 0; margin: auto; }
+  .fb-pcard-flags {
+    position: absolute; top: .5rem; inset-inline-start: .5rem;
+    display: flex; flex-direction: column; align-items: flex-start; gap: .25rem;
+  }
+  .fb-pcard-flags .fb-badge { background: var(--color-base-100); }
+  .fb-pcard-body { display: flex; flex-direction: column; gap: .25rem; height: 7rem; padding: .75rem; overflow: hidden; min-width: 0; }
+  .fb-pcard-name {
+    flex: none; height: 2.5rem; overflow: hidden; font-size: .875rem; line-height: 1.25rem; font-weight: 600;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+  .fb-pcard-meta, .fb-pcard-price { flex: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .fb-pcard-meta { height: 1rem; font-size: .75rem; line-height: 1rem; }
+  .fb-pcard-price { height: 1.25rem; font-size: .875rem; line-height: 1.25rem; }
+}
+
+/* ---------- درخت دسته‌بندی ---------- */
+@layer components {
+  .fb-cat { display: flex; flex-direction: column; gap: .5rem; }
+  .fb-cat-list { display: none; flex-direction: column; gap: .25rem; list-style: none; margin: 0; padding: 0; }
+  .fb-cat.is-expanded .fb-cat-list { display: flex; }
+  .fb-cat-head {
+    display: flex; align-items: center; gap: .25rem;
+    border: 1px solid var(--fb-line); border-radius: var(--radius-field); background: var(--color-base-100);
+  }
+  .fb-cat-link { display: block; flex: 1; padding: .375rem .75rem; font-size: .8125rem; border-radius: var(--radius-field); }
+  .fb-cat-list > li > .fb-cat-link { border: 1px solid var(--fb-line); background: var(--color-base-100); }
+  .fb-cat-link[aria-current="true"] { color: var(--color-primary); font-weight: 700; background: color-mix(in oklab, var(--color-primary) 10%, var(--color-base-100)); }
+  .fb-cat-more { display: grid; place-items: center; width: 2.5rem; min-height: 2.25rem; cursor: pointer; border-radius: var(--radius-field); }
+  .fb-cat-link:focus-visible, .fb-cat-more:focus-visible, .fb-cat-sub:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+  .fb-cat-panel { display: none; }
+  .fb-cat-panel > ul {
+    list-style: none; margin: 0; padding: .25rem; max-height: 60vh; overflow-y: auto;
+    background: var(--color-base-100); border: 1px solid var(--fb-line); border-radius: var(--radius-box);
+  }
+  .fb-cat-sub {
+    display: block; padding: .375rem .75rem; font-size: .8125rem; border-radius: var(--radius-field);
+    padding-inline-start: calc(.75rem + var(--depth, 0) * .875rem);
+  }
+  .fb-cat-sub:hover { background: var(--color-base-200); }
+  .fb-cat-item.is-open > .fb-cat-panel,
+  .fb-cat-item:has(:focus-visible) > .fb-cat-panel { display: block; }
+  @media (min-width: 40rem) {
+    .fb-cat-list { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    .fb-cat-item { position: relative; }
+    .fb-cat-panel { position: absolute; top: 100%; inset-inline-start: 0; z-index: 30; min-width: 14rem; padding-top: .25rem; }
+    .fb-cat-panel.is-flip { inset-inline-start: auto; inset-inline-end: 0; }
+    .fb-cat-panel > ul { box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+  }
+  @media (min-width: 40rem) and (hover: hover) {
+    .fb-cat-item:hover > .fb-cat-panel { display: block; }
+  }
+
+  .fb-cat-circles { display: flex; gap: .75rem; overflow-x: auto; padding-block: .25rem; }
+  .fb-cat-circle { display: flex; flex-direction: column; align-items: center; gap: .375rem; flex: none; width: 5.5rem; text-align: center; }
+  .fb-cat-circle-logo {
+    display: grid; place-items: center; width: 4.5rem; height: 4.5rem; overflow: hidden;
+    border-radius: 9999px; background: #fff; color: #64748b; border: 1px solid var(--fb-line);
+  }
+  .fb-cat-circle-logo img { width: 100%; height: 100%; object-fit: contain; padding: .5rem; }
+  .fb-cat-circle:hover .fb-cat-circle-logo { border-color: var(--color-primary); }
+  .fb-cat-circle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-field); }
+}
+
+/* ---------- سبد خرید ---------- */
+@layer components {
+  .fb-stepper {
+    display: inline-flex; align-items: center; gap: .25rem; flex: none; padding: .125rem;
+    border: 1px solid var(--fb-line); border-radius: var(--radius-field); background: var(--color-base-100);
+  }
+  .fb-stepper-qty { min-width: 2rem; text-align: center; font-size: .875rem; font-weight: 700; }
+  .fb-cart {
+    position: fixed; inset-inline: 0; bottom: max(.75rem, env(safe-area-inset-bottom)); z-index: 35;
+    display: flex; justify-content: center; padding-inline: .75rem; pointer-events: none;
+  }
+  .fb-cart-pill {
+    pointer-events: auto; display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 32rem;
+    padding: .5rem; padding-inline-start: 1.25rem; border-radius: 9999px; background: var(--color-base-100);
+    border: 1px solid color-mix(in oklab, var(--color-primary) 40%, transparent);
+  }
+  @media (min-width: 64rem) { .fb-shell .fb-cart { inset-inline-start: var(--fb-sidebar-w); } }
+  body.fb-has-cart { padding-bottom: 5.5rem; }
 }
 
 /* ------------------------------------------------------------

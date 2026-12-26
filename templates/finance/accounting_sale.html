@@ -12,6 +12,16 @@
             <p class="fb-page-sub">ثبت: <span class="font-technical">{{ sale.sold_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>{% if sale.delivered_at %} — تحویل: <span class="font-technical">{{ sale.delivered_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>{% endif %}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            {% if source_order and caps.orders_manage %}
+            <a href="{% nav_url 'finance:order_detail' source_order.pk %}" class="btn btn-ghost btn-sm">سفارش <span class="font-technical">{{ source_order.number|fa_digits }}</span></a>
+            {% endif %}
+            {% if caps.accounting_access and sale.status != 'cancelled' and sale.customer_phone %}
+            <form method="post" action="{% url 'finance:sale_sms' sale.id %}" data-fb-once data-fb-confirm="پیامک فاکتور برای مشتری فرستاده شود؟">
+                {% csrf_token %}
+                {% next_field %}
+                <button type="submit" class="btn btn-soft btn-sm">{% icon "send" "w-4 h-4" %} ارسال پیامک فاکتور</button>
+            </form>
+            {% endif %}
             {% if sale.status != 'cancelled' %}
             <a href="{% url 'finance:accounting_sale_pdf' sale.id %}" class="btn btn-soft btn-sm">{% icon "download" "w-4 h-4" %} دانلود پیش‌فاکتور</a>
             {% endif %}
@@ -127,6 +137,38 @@
         </form>
         {% endif %}
     </section>
+
+    {% if claims and caps.payments_review %}
+    <section class="fb-card fb-pad flex flex-col gap-3">
+        <h2 class="fb-section-title">پرداخت‌های منتظر بررسی (ثبت مشتری)</h2>
+        {% for c in claims %}
+        <div class="fb-inset flex flex-col gap-2 text-sm">
+            <div class="flex justify-between gap-2 flex-wrap">
+                <span>{{ c.get_method_display }}{% if c.reference_number %} — <span class="font-technical">{{ c.reference_number }}</span>{% endif %}{% if c.note %} — {{ c.note }}{% endif %}</span>
+                <span>اعلامی: <span class="font-technical font-bold">{{ c.claimed_amount|intcomma_fa }}</span> تومان</span>
+            </div>
+            {% if c.receipt_file %}<a href="{{ c.receipt_file.url }}" target="_blank" rel="noopener" class="btn btn-soft btn-xs self-start">{% icon "file-text" "w-4 h-4" %} دیدن رسید</a>{% endif %}
+            <form method="post" action="{% url 'finance:sale_claim_decide' c.pk %}" data-fb-once class="flex flex-wrap items-end gap-2">
+                {% csrf_token %}
+                {% next_field %}
+                <input type="hidden" name="action" value="approve">
+                <div class="fb-field flex-1 min-w-40">
+                    <label class="fb-label" for="claim-amount-{{ c.pk }}">مبلغ واقعی طبق رسید (تومان)</label>
+                    <input type="text" id="claim-amount-{{ c.pk }}" name="verified_amount" required data-money maxlength="12" dir="ltr" inputmode="numeric" autocomplete="off" class="input input-sm w-full font-technical">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">تأیید پرداخت</button>
+            </form>
+            <form method="post" action="{% url 'finance:sale_claim_decide' c.pk %}" data-fb-once class="flex flex-wrap items-end gap-2">
+                {% csrf_token %}
+                {% next_field %}
+                <input type="hidden" name="action" value="reject">
+                <input type="text" name="reason" required maxlength="300" placeholder="دلیل رد (اجباری)" aria-label="دلیل رد" class="input input-sm flex-1 min-w-40">
+                <button type="submit" class="btn btn-soft btn-error btn-sm">رد</button>
+            </form>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
 
     <section class="fb-card fb-pad flex flex-col gap-2 text-xs">
         <h2 class="fb-section-title">سابقه</h2>

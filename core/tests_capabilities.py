@@ -16,6 +16,7 @@ EXPECTED = {
     "accounting.access": MGR_ACC, "payments.review": MGR_ACC, "pricing.edit": MGR_ACC, "costs.manage": MGR_ACC,
     "final_review.view": MGR_ACC, "money.view": MGR_ACC, "periods.lock": MGR_ACC, "invoice.adjust": MGR_ACC,
     "people.view": MGR_ACC, "suspended.view": MGR_ACC, "tasks.manage": MGR_ACC, "sales.create": MGR_ACC,
+    "orders.manage": MGR_ACC | {"sales"},
     "bank_cards.manage": MGR_ACC,
     "purchases.edit": MGR_ACC,
     "tables.export": MGR_ACC,
@@ -27,9 +28,9 @@ EXPECTED = {
     "items.create": MGR | {"warehouse", "accountant"},
     "projects.create": MGR | {"reception", "accountant"},
     "broadcast.use": MGR | {"accountant", "reception"},
-    "messenger.use": MGR | {"accountant", "reception", "warehouse", "installer"},
+    "messenger.use": MGR | {"accountant", "reception", "warehouse", "installer", "sales"},
     "messenger.reach_all": MGR_ACC,
-    "staff.nav": MGR | {"accountant", "reception", "warehouse", "installer"},
+    "staff.nav": MGR | {"accountant", "reception", "warehouse", "installer", "sales"},
 }
 
 
@@ -48,6 +49,7 @@ class CapabilityMatrixTests(TestCase):
             "reception": _employee("cap_rec", "پذیرش"),
             "warehouse": _employee("cap_wh", "انباردار"),
             "installer": _employee("cap_ins", "نصاب"),
+            "sales": _employee("cap_sales", "فروش"),
             "client": User.objects.create_user(username="cap_cl", password="pw", role=User.Role.CLIENT),
             "anon": AnonymousUser(),
         }

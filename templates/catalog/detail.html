@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load custom_tags %}
-{% block header %}{% if request.user.is_authenticated %}{{ block.super }}{% else %}{% include "website/partials/public_header.html" %}{% endif %}{% endblock %}
+{% load static custom_tags %}
+{% block header %}{% if shell_staff %}{{ block.super }}{% else %}{% include "website/partials/site_header.html" %}{% endif %}{% endblock %}
 {% block title %}{{ obj.name }} | فرابخش تهویه{% endblock %}
 {% block content %}
 <div class="fb-page">
@@ -9,7 +9,7 @@
             <h1 class="fb-page-title">{{ obj.name }}</h1>
             <div class="flex items-center gap-2 flex-wrap mt-2">
                 <span class="fb-badge fb-badge-neutral">{% if kind == 'service' %}خدمات{% else %}محصولات{% endif %}</span>
-                {% if kind == 'item' and obj.category %}<span class="fb-badge fb-badge-neutral">{{ obj.category.name }}</span>{% endif %}
+                {% if kind == 'item' and obj.category %}<a href="{% url 'catalog:item_list' %}?cat={{ obj.category_id }}" class="fb-badge fb-badge-neutral">{{ obj.category.name }}</a>{% endif %}
                 {% if not obj.show_to_clients %}<span class="fb-badge fb-badge-warning">مخفی؛ فقط مدیر می‌بیند</span>{% endif %}
             </div>
         </div>
@@ -25,9 +25,21 @@
             <div class="fb-stat-label">{% if kind == 'service' %}قیمت خدمت{% else %}قیمت{% endif %}</div>
             <div class="fb-stat-value">{% if content.price %}<span class="font-technical">{{ content.price }}</span> تومان{% if content.unit %} <span class="text-xs fb-muted">/ {{ content.unit }}</span>{% endif %}{% else %}{{ content.price_note }}{% endif %}</div>
         </div>
-        <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-primary btn-sm">{% icon "phone" "w-4 h-4" %} تماس برای {% if kind == 'service' %}سفارش{% else %}خرید{% endif %}</a>
+        <div class="flex items-center gap-2 flex-wrap">
+            <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn {% if orderable %}btn-soft{% else %}btn-primary{% endif %} btn-sm">{% icon "phone" "w-4 h-4" %} تماس برای {% if kind == 'service' %}سفارش{% else %}خرید{% endif %}</a>
+            {% if orderable %}
+            <div data-cart-control data-cart-id="{{ obj.pk }}" data-name="{{ obj.name }}" data-price="{{ order_price }}" data-unit="{{ obj.get_unit_display }}">
+                <button type="button" class="btn btn-primary btn-sm" data-cart-add>{% icon "package" "w-4 h-4" %} ثبت سفارش</button>
+                <span class="fb-stepper hidden" data-cart-stepper dir="rtl">
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" data-cart-inc aria-label="افزودن یک واحد">+</button>
+                    <span class="fb-stepper-qty" data-cart-qty aria-live="polite">۰</span>
+                    <button type="button" class="btn btn-ghost btn-xs btn-square" data-cart-dec aria-label="کم‌کردن یک واحد">−</button>
+                </span>
+            </div>
+            {% endif %}
+        </div>
     </section>
-    <p class="fb-hint">{% if kind == 'service' %}سفارش فقط تلفنی است.{% else %}خرید فقط تلفنی است.{% if content.price %} قیمت راهنماست و قیمت نهایی در پیش‌فاکتور اعلام می‌شود.{% endif %}{% endif %} دفتر: <span dir="ltr" class="font-technical">{{ CONTACT.office_phone.display|fa_digits }}</span> — ساعت کاری {{ CONTACT.hours|fa_digits }}</p>
+    <p class="fb-hint">{% if kind == 'service' %}سفارش خدمت فقط تلفنی است.{% else %}تلفنی یا با «ثبت سفارش» خرید کنید.{% if content.price %} قیمت راهنماست و قیمت نهایی در فاکتور اعلام می‌شود.{% endif %}{% endif %} دفتر: <span dir="ltr" class="font-technical">{{ CONTACT.office_phone.display|fa_digits }}</span> — ساعت کاری {{ CONTACT.hours|fa_digits }}</p>
 
     {% if content.html %}
     <section class="fb-card fb-pad text-sm">{{ content.html }}</section>
@@ -54,4 +66,6 @@
 
     {% include "catalog/partials/slider.html" with title=related_title cards=related %}
 </div>
+{% if kind == 'item' %}{% include "catalog/partials/cart.html" %}{% endif %}
 {% endblock %}
+{% block extra_js %}{% if kind == 'item' %}<script src="{% static_v 'js/shop.js' %}"></script>{% endif %}{% endblock %}

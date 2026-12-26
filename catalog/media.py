@@ -10,7 +10,7 @@ from django.core.files.storage import default_storage
 from django.db import transaction
 
 from core.capabilities import can
-from utils.image_utils import optimize_named
+from utils.image_utils import optimize_named, optimize_upload
 from utils.utils import to_latin_digits
 from .models import CatalogMedia, Item, Service
 
@@ -20,6 +20,23 @@ MAX_DESCRIPTION = 20000
 THUMB_SIDE = 480
 IMAGE_EXTS = ("jpg", "jpeg", "png", "webp", "gif")
 VIDEO_EXTS = ("mp4", "webm", "mov", "m4v")
+LOGO_SIDE = 256
+
+
+def prepare_category_logo(uploaded):
+    """لوگوی دسته: اول optimize_upload (قانون ۵۷)، بعد ۲۵۶ پیکسل و WEBP. ایراد = ValueError فارسی."""
+    if uploaded.size > MAX_BYTES:
+        raise ValueError("حجم لوگو بیشتر از ۲۵ مگابایت است.")
+    optimized, _changed = optimize_upload(uploaded)
+    optimized.seek(0)
+    img = ImageOps.exif_transpose(Image.open(optimized))
+    img.thumbnail((LOGO_SIDE, LOGO_SIDE), Image.LANCZOS)
+    rgba = img.convert("RGBA")
+    flat = Image.new("RGB", rgba.size, (255, 255, 255))
+    flat.paste(rgba, mask=rgba.getchannel("A"))
+    buf = BytesIO()
+    flat.save(buf, format="WEBP", quality=85, method=6)
+    return ContentFile(buf.getvalue(), name=f"{uuid.uuid4().hex}.webp")
 
 
 def get_owner(kind, obj_id):

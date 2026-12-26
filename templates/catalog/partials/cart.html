@@ -1,0 +1,51 @@
+{% load custom_tags %}
+<div id="fb-cart" class="fb-cart hidden" aria-live="polite">
+    <div class="fb-cart-pill">
+        {% icon "package" "w-5 h-5 shrink-0 text-primary" %}
+        <div class="flex flex-col min-w-0 flex-1">
+            <span class="text-sm font-semibold truncate" data-cart-count></span>
+            <span class="text-xs fb-muted truncate" data-cart-total></span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm shrink-0" data-cart-checkout>تکمیل سفارش</button>
+    </div>
+</div>
+
+<dialog id="fb-cart-dialog" class="modal modal-bottom sm:modal-middle" aria-label="سبد خرید">
+    <div class="modal-box max-w-md">
+        <div data-cart-pane="form">
+            <div class="flex flex-col gap-3">
+                <h3 class="font-bold text-base">تکمیل سفارش</h3>
+                <div data-cart-lines class="flex flex-col gap-2 max-h-56 overflow-y-auto"></div>
+                <p class="text-sm font-semibold" data-cart-grand></p>
+                <p class="fb-hint">مبلغ برآوردی است؛ قیمت نهایی در فاکتور اعلام می‌شود.</p>
+                <form id="fb-cart-form" method="post" action="{% url 'finance:order_submit' %}" class="flex flex-col gap-3" novalidate>
+                    <div class="fb-field">
+                        <label class="fb-label" for="cart-name">نام و نام خانوادگی</label>
+                        <input type="text" id="cart-name" name="name" maxlength="150" required autocomplete="name" class="input w-full"
+                               value="{% if request.user.is_authenticated %}{{ request.user.get_full_name }}{% endif %}">
+                    </div>
+                    <div class="fb-field">
+                        <label class="fb-label" for="cart-phone">شماره‌ی موبایل</label>
+                        <input type="tel" id="cart-phone" name="phone" maxlength="20" required autocomplete="tel" inputmode="tel" dir="ltr" class="input w-full font-technical"
+                               value="{% if request.user.is_authenticated %}{{ request.user.phone_number|default_if_none:'' }}{% endif %}">
+                    </div>
+                    <input type="text" name="fb_hp" tabindex="-1" autocomplete="off" class="sr-only" aria-hidden="true">
+                    <p class="fb-error hidden" role="alert" data-cart-error></p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت سفارش</button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-cart-close>ادامه‌ی خرید</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div data-cart-pane="done" class="hidden">
+            <div class="flex flex-col items-center gap-3 text-center py-4">
+                {% icon "check-circle" "w-8 h-8 text-success" %}
+                <p class="text-sm font-semibold" role="status">سفارش شما ثبت شد. کارشناسان ما در کمتر از ۲ ساعت با شما تماس می‌گیرند.</p>
+                <p class="text-xs fb-muted">شماره‌ی سفارش: <span class="font-technical" data-cart-number></span></p>
+                <button type="button" class="btn btn-primary btn-sm" data-cart-close>باشه</button>
+            </div>
+        </div>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>

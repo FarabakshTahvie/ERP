@@ -67,6 +67,9 @@ PAGE_PARENTS = {
     "finance:accounting_supplier": ("finance:accounting_suppliers", [], {}),
     "finance:accounting_periods": ("finance:accounting_overview", [], {}),
     "finance:accounting_sales": ("finance:accounting_overview", [], {}),
+    "finance:orders_list": ("home", [], {}),
+    "finance:order_detail": ("finance:orders_list", [], {}),
+    "finance:portal_sale_detail": ("home", [], {}),
     "finance:accounting_sale_new": ("finance:accounting_sales", [], {}),
     "finance:accounting_sale": ("finance:accounting_sales", [], {}),
     "finance:accounting_sale_edit": ("finance:accounting_sale", ["sale_id"], {}),
@@ -101,6 +104,7 @@ MULTI_ENTRY = {
     "projects:final_review", "projects:portal_stage_approval", "notifications:broadcast_detail",
     "projects:proforma_editor",
     "finance:accounting_sale",
+    "finance:order_detail",
     "catalog:manage",
     "catalog:service_detail", "catalog:item_detail",
 }
@@ -132,6 +136,10 @@ NON_PAGE = {
     "finance:gateway_start", "finance:gateway_callback",
     "finance:payments_table", "finance:payments_pending_table", "finance:payments_cheques_table",
     "finance:portal_invoice_pdf",
+    "finance:order_submit", "finance:orders_table", "finance:order_status", "finance:order_sms",
+    "finance:sale_sms", "finance:sale_claim_decide",
+    "finance:portal_sale_pay", "finance:portal_sale_pdf",
+    "catalog:category_logo",
     "inventory:bulk_template", "inventory:item_quick_create", "inventory:item_toggle_active",
     "inventory:item_delete",
     "inventory:stock_table", "inventory:purchase_file_upload", "manifest", "najva_sw", "notifications:broadcast_detail_table",
@@ -296,6 +304,9 @@ PAGE_LABELS = {
     "finance:accounting_supplier": "تأمین‌کننده",
     "finance:accounting_periods": "قفل ماه‌ها",
     "finance:accounting_sales": "فروش کالا",
+    "finance:orders_list": "سفارش‌های محصول",
+    "finance:order_detail": "جزئیات سفارش",
+    "finance:portal_sale_detail": "فاکتور خرید",
     "finance:accounting_sale_new": "ثبت فروش",
     "finance:accounting_sale": "جزئیات فروش",
     "finance:accounting_sale_edit": "ویرایش فروش",
@@ -325,7 +336,7 @@ PAGE_LABELS = {
 MENU_ROOTS = {
     "home", "finance:accounting_overview", "projects:list",
     "dashboard:stages", "dashboard:suspended", "finance:payments_review", "people:customers",
-    "finance:accounting_sales", "finance:accounting_reports", "finance:accounting_periods",
+    "finance:accounting_sales", "finance:orders_list", "finance:accounting_reports", "finance:accounting_periods",
     "finance:accounting_inventory", "finance:accounting_purchases", "tasks:list", "people:staff",
     "messenger:inbox", "notifications:broadcast_form", "finance:bank_cards", "locations:list",
     "filemanager:list", "catalog:service_list", "catalog:item_list", "dashboard:notifications",
@@ -334,6 +345,7 @@ MENU_ROOTS = {
 PORTAL_PAGES = {
     "projects:portal_stage_approval", "projects:portal_project_progress", "projects:portal_stage_confirmation",
     "finance:portal_invoice_detail", "finance:portal_add_payment", "finance:portal_statement",
+    "finance:portal_sale_detail",
 }
 
 # قابلیت لازم برای دیدن یک والد؛ همان گیت ویوی آن
@@ -358,6 +370,7 @@ PARENT_CAPS = {
     "finance:accounting_purchase": "accounting.access",
     "finance:accounting_suppliers": "accounting.access",
     "finance:accounting_sales": "accounting.access",
+    "finance:orders_list": "orders.manage",
     "finance:accounting_sale": "accounting.access",
     "finance:payments_review": "payments.review",
 }

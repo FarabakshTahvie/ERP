@@ -26,6 +26,12 @@
 |---|---|---|
 | `visit_scheduled` | ثبت پروژه با تاریخ بازدید و هر تغییر آن؛ مستقیم به شماره‌ی طرف‌حساب | name، date |
 | `invoice_updated` | ویرایش فاکتور (بازتولید پیش‌فاکتور یا ردیف دستی حسابدار)؛ به مشتری دارای حساب | name، number، total، LINK |
+| `sale_invoice_issued` | تبدیل سفارش به فاکتور فروش، یا دکمه‌ی «ارسال پیامک فاکتور» | number، username، password، LINK |
+
+`sale_invoice_issued`: پترن در سامانه آماده است. بعد از تأیید قالب فقط کد عددی را در `pattern_code` داخل
+`notifications/sms_patterns.py` بگذارید و برنامه را ری‌استارت کنید. نام پارامترها عیناً همین‌ها باشد.
+تا آن زمان پیامک نمی‌رود و رمزی ساخته نمی‌شود؛ مشتری با «ورود با کد» وارد می‌شود. پیامک‌های قبلی خودکار
+فرستاده نمی‌شوند و از دکمه‌ی «ارسال پیامک فاکتور» ارسال می‌شوند.
 
 نقطه‌های اتصال با `TODO(پیامک invoice_updated)` در `projects/proforma.py::save_proforma`، `projects/services.py::update_project_from_technician_edit` و `finance/accounting.py::add_invoice_adjustment` علامت خورده‌اند. متن پیشنهادی: `invoice_updated` ← «سلام %name% / فاکتور %number% شما اصلاح شد؛ مبلغ جدید: %total% تومان. / لینک: farabakhshtahvieh.com/%LINK% / فرابخش تهویه».
 

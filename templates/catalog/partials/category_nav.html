@@ -1,0 +1,30 @@
+{% load custom_tags %}
+{% if cats.roots %}
+<nav class="fb-cat" aria-label="دسته‌بندی محصولات" data-cat-nav>
+    <button type="button" class="btn btn-soft btn-sm w-full sm:hidden" data-cat-toggle aria-expanded="false" aria-controls="fb-cat-list">
+        دسته‌بندی‌ها {% icon "chevron-down" "w-4 h-4" %}
+    </button>
+    <ul class="fb-cat-list" id="fb-cat-list">
+        <li><a href="?{{ keep_qs }}" class="fb-cat-link"{% if not cats.selected %} aria-current="true"{% endif %}>همه</a></li>
+        {% for c in cats.roots %}
+        <li class="fb-cat-item" data-cat-item>
+            <div class="fb-cat-head">
+                <a href="?{{ keep_qs }}cat={{ c.id }}" class="fb-cat-link"{% if cats.path.0.id == c.id %} aria-current="true"{% endif %}>{{ c.name }}</a>
+                {% if c.flat %}
+                <button type="button" class="fb-cat-more" data-cat-open aria-expanded="false" aria-label="زیردسته‌های {{ c.name }}">{% icon "chevron-down" "w-4 h-4" %}</button>
+                {% endif %}
+            </div>
+            {% if c.flat %}
+            <div class="fb-cat-panel">
+                <ul>
+                    {% for s in c.flat %}
+                    <li><a href="?{{ keep_qs }}cat={{ s.id }}" class="fb-cat-sub" style="--depth: {{ s.depth }}">{{ s.name }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}

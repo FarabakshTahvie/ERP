@@ -54,6 +54,21 @@
     </div>
     {% endif %}
 
+    {% if caps.orders_manage %}
+    <div class="fb-card fb-pad flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm min-w-0">
+            {% if new_orders_nav_count %}
+            <span class="font-technical font-semibold">{{ new_orders_nav_count|fa_digits }}</span> سفارش جدید منتظر تماس
+            {% else %}
+            سفارش جدیدی نیست
+            {% endif %}
+        </p>
+        <a href="{% url 'finance:orders_list' %}" class="btn {% if can_access_accounting %}btn-soft{% else %}btn-primary{% endif %} btn-sm">
+            {% icon "file-text" "w-4 h-4" %} سفارش‌های محصول
+        </a>
+    </div>
+    {% endif %}
+
     {% if can_manage_inventory %}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="fb-card fb-pad min-w-0">

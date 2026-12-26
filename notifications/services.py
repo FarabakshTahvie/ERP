@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 SMS_TEMPLATE_TYPES = {NotificationType.INVOICE_ISSUED, NotificationType.PAYMENT_CONFIRMED,
                       NotificationType.PAYMENT_REJECTED, NotificationType.SHIPMENT_SENT,
                       NotificationType.INSTALL_DONE, NotificationType.INVOICE_FINALIZED,
-                      NotificationType.INVOICE_EXPIRED}   # فقط نوعی که قالب تاییدشده‌ی sms.ir دارد
+                      NotificationType.INVOICE_EXPIRED, NotificationType.SALE_INVOICE_ISSUED}   # فقط نوعی که قالب تاییدشده‌ی sms.ir دارد
 
 
 def create_notification(*, notification_type, user, title, body, real_target_url="",
@@ -31,6 +31,8 @@ def dispatch_notification(notification):
     try:
         policy = NotificationPolicy.objects.filter(notification_type=notification.notification_type).first()
         cp = policy.channel_policy if policy else ChannelPolicy.PUSH_ONLY
+        if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
+            cp = ChannelPolicy.SMS_ONLY   # رمز دارد؛ هرگز پوش نمی‌شود
         if cp == ChannelPolicy.SMS_ONLY:
             send_sms_channel(notification)
         elif cp == ChannelPolicy.PUSH_ONLY:
@@ -91,6 +93,10 @@ def _call_sms_template(notification, phone):
     if notification.notification_type == NotificationType.INVOICE_FINALIZED:
         return sms.send_invoice_finalized(mobile=phone, project=fit_param(data.get("project_name")),
                                           link=notification.short_path)
+    if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
+        return sms.send_sale_invoice_issued(
+            mobile=phone, number=number, username=data.get("username", ""),
+            password=data.get("password") or "رمز فعلی شما", link=notification.short_path)
     return sms.send_invoice_issued(
         mobile=phone, number=number, username=data.get("username", ""),
         password=data.get("password") or "رمز فعلی شما", link=notification.short_path)   # فقط مسیر، مثل s/abcde
@@ -107,6 +113,7 @@ def send_sms_channel(notification) -> bool:
         notification.save(update_fields=["status"])
         return False
 
+    raw_password = (notification.extra_data or {}).get("password")
     result = _call_sms_template(notification, phone)
 
     # رمز خام نباید در دیتابیس بماند
@@ -119,6 +126,10 @@ def send_sms_channel(notification) -> bool:
     notification.status = Notification.Status.SMS_SENT if ok else Notification.Status.FAILED
     notification.sms_sent_at = timezone.now() if ok else None
     notification.save(update_fields=["status", "sms_sent_at", "extra_data"])
+    # رمز تازه‌ای که به دست مشتری نرسیده باطل می‌شود تا ارسال بعدی رمز نو بسازد
+    if not ok and raw_password and notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
+        notification.user.set_unusable_password()
+        notification.user.save(update_fields=["password"])
     return ok
 
 
@@ -163,6 +174,8 @@ def resend_notification(notification, *, actor):
         raise ValueError("فقط اطلاع‌رسانی ناموفق دوباره فرستاده می‌شود.")
     if notification.notification_type == NotificationType.INVOICE_ISSUED:
         raise ValueError("پیامک پیش‌فاکتور حاوی رمز است و دوباره فرستاده نمی‌شود؛ از «بازنشانی رمز» در بخش افراد استفاده کنید.")
+    if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
+        raise ValueError("پیامک فاکتور فروش حاوی رمز است؛ از «ارسال پیامک فاکتور» در صفحه‌ی فروش یا سفارش اقدام کنید.")
     if notification.notification_type == NotificationType.BROADCAST:
         raise ValueError("ارسال دوباره‌ی پیام همگانی از این بخش مجاز نیست؛ از صفحه‌ی جزئیات پیام همگانی اقدام کنید.")
     Notification.objects.filter(pk=notification.pk).update(status=Notification.Status.PENDING)

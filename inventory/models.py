@@ -1,4 +1,5 @@
 import os
+import uuid
 from decimal import Decimal
 from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
@@ -145,6 +146,9 @@ class Sale(TimeStampedModel):
                                      related_name="+", verbose_name="تحویل‌دهنده")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                                    related_name="+", verbose_name="ثبت‌کننده")
+    customer_user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                      related_name="goods_sales", verbose_name="حساب ورود مشتری")
+    public_id = models.UUIDField(null=True, blank=True, unique=True, editable=False, verbose_name="شناسه‌ی پرتال")
 
     class Meta:
         verbose_name = "فروش کالا"
@@ -211,3 +215,105 @@ class SaleEvent(models.Model):
         verbose_name = "رویداد فروش"
         verbose_name_plural = "رویدادهای فروش"
         ordering = ["-created_at", "-id"]
+
+
+class SaleOrder(TimeStampedModel):
+    """درخواست خرید از ویترین. سند مالی نیست؛ با «تبدیل» یک Sale ساخته می‌شود (inventory/orders.py)."""
+
+    class Status(models.TextChoices):
+        NEW = "new", "جدید"
+        CONTACTED = "contacted", "تماس گرفته شد"
+        CONFIRMED = "confirmed", "تأیید مشتری"
+        CONVERTED = "converted", "تبدیل به فاکتور"
+        CANCELLED = "cancelled", "لغوشده"
+
+    number = models.CharField(max_length=20, unique=True, verbose_name="شماره سفارش")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.NEW,
+                              db_index=True, verbose_name="وضعیت")
+    customer_name = models.CharField(max_length=150, verbose_name="نام مشتری")
+    customer_phone = models.CharField(max_length=11, db_index=True, verbose_name="موبایل مشتری")
+    staff_note = models.CharField(max_length=500, blank=True, verbose_name="یادداشت داخلی")
+    sale = models.OneToOneField(Sale, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="source_order", verbose_name="فروش ساخته‌شده")
+    ip_address = models.GenericIPAddressField(null=True, blank=True, verbose_name="آی‌پی ثبت‌کننده")
+    handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+", verbose_name="آخرین رسیدگی‌کننده")
+
+    class Meta:
+        verbose_name = "سفارش محصول"
+        verbose_name_plural = "سفارش‌های محصول"
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return self.number
+
+
+class SaleOrderLine(models.Model):
+    order = models.ForeignKey(SaleOrder, on_delete=models.CASCADE, related_name="lines", verbose_name="سفارش")
+    # SET_NULL: حذف کالا در انبار نباید به‌خاطر یک درخواست خرید شکست بخورد
+    item = models.ForeignKey('catalog.Item', null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="order_lines", verbose_name="کالا")
+    item_name = models.CharField(max_length=255, verbose_name="نام کالا (در لحظه‌ی ثبت)")
+    unit_label = models.CharField(max_length=30, blank=True, verbose_name="واحد")
+    qty = models.DecimalField(max_digits=12, decimal_places=4, verbose_name="مقدار")
+    unit_price = models.DecimalField(max_digits=18, decimal_places=0, null=True, blank=True, verbose_name="قیمت واحد")
+    warehouse = models.ForeignKey(Warehouse, null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="+", verbose_name="انبار پیشنهادی")
+
+    class Meta:
+        verbose_name = "قلم سفارش"
+        verbose_name_plural = "اقلام سفارش"
+        ordering = ["pk"]
+
+
+class SaleOrderEvent(models.Model):
+    """سابقه‌ی سفارش (append-only)."""
+    order = models.ForeignKey(SaleOrder, on_delete=models.CASCADE, related_name="events", verbose_name="سفارش")
+    text = models.CharField(max_length=500, verbose_name="شرح")
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                              related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "رویداد سفارش"
+        verbose_name_plural = "رویدادهای سفارش"
+        ordering = ["-created_at", "-id"]
+
+
+class SaleClaim(TimeStampedModel):
+    """پرداخت اعلامی مشتری برای فروش کالا. پول واقعی فقط SalePayment است که بعد از تأیید ساخته می‌شود."""
+
+    class Method(models.TextChoices):
+        CARD_TO_CARD = "card_to_card", "کارت به کارت"
+        TRANSFER = "transfer", "واریز بانکی"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "در انتظار تایید"
+        APPROVED = "approved", "تاییدشده"
+        REJECTED = "rejected", "رد شده"
+
+    sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name="claims", verbose_name="فروش")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             related_name="+", verbose_name="ثبت‌کننده")
+    method = models.CharField(max_length=20, choices=Method.choices, verbose_name="روش")
+    claimed_amount = models.DecimalField(max_digits=18, decimal_places=0, verbose_name="مبلغ اعلامی (تومان)")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING,
+                              db_index=True, verbose_name="وضعیت")
+    reference_number = models.CharField(max_length=100, blank=True, verbose_name="شماره پیگیری")
+    receipt_file = models.FileField(upload_to="sale-receipts/", null=True, blank=True, verbose_name="رسید")
+    note = models.CharField(max_length=255, blank=True, verbose_name="توضیح مشتری")
+    reject_reason = models.CharField(max_length=300, blank=True, verbose_name="دلیل رد")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+", verbose_name="بررسی‌کننده")
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بررسی")
+    payment = models.OneToOneField(SalePayment, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="claim", verbose_name="پرداخت ثبت‌شده")
+
+    class Meta:
+        verbose_name = "پرداخت اعلامی فروش"
+        verbose_name_plural = "پرداخت‌های اعلامی فروش"
+        ordering = ["-created_at", "-id"]
+
+    @property
+    def status_variant(self):
+        return {"pending": "warning", "approved": "success", "rejected": "error"}.get(self.status, "neutral")

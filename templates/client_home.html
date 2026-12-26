@@ -56,6 +56,27 @@
         {% endif %}
     </div>
 
+    {% if goods_sales %}
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">خریدهای کالای شما</h2>
+        {% for s in goods_sales %}
+        <div class="fb-card fb-pad flex items-center justify-between gap-3 flex-wrap">
+            <div class="min-w-0">
+                <p class="font-semibold">فاکتور <span class="font-technical">{{ s.number|fa_digits }}</span></p>
+                <p class="text-xs fb-muted">
+                    <span class="font-technical">{{ s.sold_at|to_jalali:"%Y/%m/%d" }}</span>
+                    · مبلغ <span class="font-technical">{{ s.total|intcomma_fa }}</span> تومان
+                    · مانده <span class="font-technical">{{ s.remaining|intcomma_fa }}</span> تومان
+                </p>
+            </div>
+            <a href="{% url 'finance:portal_sale_detail' s.public_id %}" class="btn btn-soft btn-sm">
+                {% icon "receipt" "w-4 h-4" %} مشاهده و پرداخت
+            </a>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
         <div class="lg:col-span-8 flex flex-col gap-4">

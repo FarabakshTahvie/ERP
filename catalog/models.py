@@ -7,6 +7,7 @@ from core.models import TimeStampedModel
 class ItemCategory(models.Model):
     name = models.CharField(max_length=100, unique=True, verbose_name="نام دسته")
     parent = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='children', verbose_name="دسته والد")
+    logo = models.ImageField(upload_to="catalog/categories/", null=True, blank=True, verbose_name="لوگوی دسته")
 
     class Meta:
         verbose_name = "دسته‌بندی کالا"

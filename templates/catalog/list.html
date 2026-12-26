@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load custom_tags %}
-{% block header %}{% if request.user.is_authenticated %}{{ block.super }}{% else %}{% include "website/partials/public_header.html" %}{% endif %}{% endblock %}
+{% load static custom_tags %}
+{% block header %}{% if shell_staff %}{{ block.super }}{% else %}{% include "website/partials/site_header.html" %}{% endif %}{% endblock %}
 {% block title %}{{ title }} | فرابخش تهویه{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
@@ -11,6 +11,8 @@
         </div>
         <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-soft btn-sm">{% icon "phone" "w-4 h-4" %} تماس با دفتر</a>
     </div>
+
+    {% if kind == 'item' %}{% include "catalog/partials/category_nav.html" %}{% endif %}
 
     {% if review_count and not filters.review %}
     <div role="alert" class="alert alert-soft alert-warning">
@@ -29,7 +31,7 @@
             {% if kind == 'item' %}
             <select name="cat" aria-label="دسته‌بندی" class="select select-sm w-full">
                 <option value="">همه‌ی دسته‌ها</option>
-                {% for c in categories %}<option value="{{ c.id }}" {% if filters.cat == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+                {% for c in cats.options %}<option value="{{ c.id }}" {% if filters.cat == c.id %}selected{% endif %}>{{ c.indent }}{{ c.name }}</option>{% endfor %}
             </select>
             <select name="price" aria-label="قیمت" class="select select-sm w-full">
                 <option value="">قیمت: همه</option>
@@ -54,8 +56,12 @@
         </div>
     </form>
 
+    {% if kind == 'item' and cats.selected %}{% include "catalog/partials/category_circles.html" %}{% endif %}
+
     <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {% include "catalog/partials/grid_page.html" %}
     </div>
 </div>
+{% if kind == 'item' %}{% include "catalog/partials/cart.html" %}{% endif %}
 {% endblock %}
+{% block extra_js %}{% if kind == 'item' %}<script src="{% static_v 'js/shop.js' %}"></script>{% endif %}{% endblock %}

@@ -34,6 +34,9 @@ class NotificationType(models.TextChoices):
     SHIPMENT_NOT_RECEIVED = "shipment_not_received", "اقلام دریافت نشد"
     CHEQUE_DUE = "cheque_due", "سررسید چک"
     GATEWAY_PAYMENT = "gateway_payment", "پرداخت آنلاین مشتری"
+    SALE_ORDER_NEW = "sale_order_new", "سفارش جدید محصول"
+    SALE_INVOICE_ISSUED = "sale_invoice_issued", "صدور فاکتور فروش"
+    SALE_PAYMENT_SUBMITTED = "sale_payment_submitted", "پرداخت فروش منتظر بررسی"
 
 
 class ChannelPolicy(models.TextChoices):

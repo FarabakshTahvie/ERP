@@ -14,6 +14,8 @@ from projects.services import stage_approval_action
 from finance.models import Invoice
 from finance.deadline import deadline_info
 from catalog import showcase
+from inventory import sales as sales_svc
+from inventory.models import Sale
 from notifications.models import Notification
 
 
@@ -94,6 +96,9 @@ def home_view(request):
         'party': party,
         'showcase_services': showcase.slider("service", "pub"),
         'showcase_items': showcase.slider("item", "pub"),
+        'goods_sales': list(sales_svc.sales_queryset()
+                            .filter(customer_user=user, public_id__isnull=False)
+                            .exclude(status=Sale.Status.CANCELLED)[:20]),
     }
     return render(request, "client_home.html", context)
 

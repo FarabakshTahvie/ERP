@@ -64,4 +64,14 @@ SMS_PATTERNS = {
         # در پنل sms.ir تا تایید «در حال بررسی» است؛ reference_text را عیناً از پنل بگذار.
         "reference_text": "مهلت تایید پیش‌فاکتور %INVOICE% تمام شد.\nجزییات : farabakhshtahvieh.com/%LINK%",
     },
+    # قالب فاکتور فروش کالا هنوز در sms.ir ساخته نشده. فقط کد عددی را در pattern_code بگذارید.
+    "sale_invoice_issued": {
+        "pattern_code": "",
+        "parameters": ["number", "username", "password", "LINK"],
+        "reference_text": (
+            "فاکتور خرید شما به شماره %number% ثبت شد.\n"
+            "یوزرنیم: %username%\nپسورد: %password%\n"
+            "لینک: farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
+        ),
+    },
 }

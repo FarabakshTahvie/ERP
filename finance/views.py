@@ -328,7 +328,13 @@ def payments_review(request):
         panel("cheques", "چک‌ها"),
         panel("all", "همه"),
     ])
-    return render(request, "finance/payments_review.html", {"tabs": tabs, "pending_count": pending_count})
+    from inventory.models import SaleClaim
+    waiting_claims = SaleClaim.objects.filter(status=SaleClaim.Status.PENDING)
+    return render(request, "finance/payments_review.html", {
+        "tabs": tabs,
+        "sale_claims": list(waiting_claims.select_related("sale").order_by("created_at")[:50]),
+        "pending_count": pending_count + waiting_claims.count(),   # کادر هشدار: پروژه + فروش کالا
+    })
 
 
 @login_required
