@@ -57,6 +57,11 @@
   var dialog = document.getElementById('fb-cart-dialog');
   var form = document.getElementById('fb-cart-form');
   if (!bar || !dialog || !form) return;
+  var panel = bar.querySelector('[data-cart-panel]');
+  var panelLines = bar.querySelector('[data-cart-panel-lines]');
+  var expandBtn = bar.querySelector('[data-cart-expand]');
+  var expandIcon = expandBtn ? expandBtn.querySelector('svg') : null;
+  var productsUrl = bar.getAttribute('data-products-url') || '';
 
   var KEY = 'fb_cart_v1', MAX_QTY = 999, MAX_LINES = 50;
   var storage = null, memory = [];
@@ -126,13 +131,33 @@
     b.setAttribute('aria-label', aria);
     return b;
   }
-  function renderLines(items) {
-    var box = dialog.querySelector('[data-cart-lines]');
+  function nextParam() {
+    var params = new URLSearchParams(window.location.search);
+    params.delete('next');
+    var q = params.toString();
+    return encodeURIComponent(window.location.pathname + (q ? '?' + q : ''));
+  }
+  function setPanelOpen(open) {
+    if (!panel || !expandBtn) return;
+    panel.classList.toggle('hidden', !open);
+    expandBtn.setAttribute('aria-expanded', String(open));
+    expandBtn.setAttribute('aria-label', open ? 'بستن محصولات سبد' : 'دیدن محصولات سبد');
+    if (expandIcon) expandIcon.classList.toggle('rotate-180', !open);
+  }
+  function renderLines(box, items, linkNames) {
+    if (!box) return;
+    var next = linkNames && productsUrl ? nextParam() : '';
     box.textContent = '';
     items.forEach(function (x) {
       var row = el('div', 'fb-inset flex items-center justify-between gap-2');
       var info = el('div', 'flex flex-col min-w-0');
-      info.appendChild(el('span', 'text-sm font-semibold break-words', x.name));
+      if (linkNames && productsUrl) {
+        var link = el('a', 'text-sm font-semibold break-words link link-hover', x.name);
+        link.href = productsUrl + x.id + '/?next=' + next;
+        info.appendChild(link);
+      } else {
+        info.appendChild(el('span', 'text-sm font-semibold break-words', x.name));
+      }
       info.appendChild(el('span', 'text-xs fb-muted',
         x.price ? money(x.price) + ' تومان' + (x.unit ? ' / ' + x.unit : '') : 'قیمت پس از تماس'));
       var step = el('span', 'fb-stepper');
@@ -159,10 +184,36 @@
       c.querySelector('[data-cart-qty]').textContent = nf.format(i === -1 ? 0 : items[i].qty);
     });
     bar.classList.toggle('hidden', !items.length);
+    if (!items.length) setPanelOpen(false);
     bar.querySelector('[data-cart-count]').textContent = nf.format(items.length) + ' قلم · ' + nf.format(units) + ' واحد';
     bar.querySelector('[data-cart-total]').textContent = totalText(total, unpriced);
     dialog.querySelector('[data-cart-grand]').textContent = items.length ? totalText(total, unpriced) : 'سبد خالی است.';
-    renderLines(items);
+
+    var panelScroll = panel ? panel.scrollTop : 0;
+    var active = document.activeElement;
+    var focusLine = null, focusAttr = null;
+    if (panel && active && panel.contains(active)) {
+      var lineHost = active.closest && active.closest('[data-cart-line]');
+      if (lineHost) {
+        focusLine = lineHost.getAttribute('data-cart-line');
+        focusAttr = active.hasAttribute('data-cart-inc') ? 'data-cart-inc'
+          : (active.hasAttribute('data-cart-dec') ? 'data-cart-dec' : null);
+      }
+    }
+    renderLines(dialog.querySelector('[data-cart-lines]'), items, false);
+    renderLines(panelLines, items, true);
+    if (panel) {
+      panel.scrollTop = panelScroll;
+      if (focusLine && focusAttr) {
+        var targetLine = panel.querySelector('[data-cart-line="' + focusLine + '"]');
+        var targetBtn = targetLine ? targetLine.querySelector('[' + focusAttr + ']') : null;
+        if (targetBtn) {
+          targetBtn.focus({ preventScroll: true });
+        } else if (expandBtn && !panel.classList.contains('hidden')) {
+          expandBtn.focus({ preventScroll: true });
+        }
+      }
+    }
   }
   function pane(name) {
     dialog.querySelectorAll('[data-cart-pane]').forEach(function (p) {
@@ -193,13 +244,24 @@
       setQty(id, (i === -1 ? 0 : items[i].qty) + delta, control ? fromControl(host) : null);
       return;
     }
+    if (e.target.closest('[data-cart-expand]')) {
+      setPanelOpen(panel.classList.contains('hidden'));
+      return;
+    }
     if (e.target.closest('[data-cart-checkout]')) {
+      setPanelOpen(false);
       fail('');
       pane('form');
       if (!dialog.open) dialog.showModal();
       return;
     }
     if (e.target.closest('[data-cart-close]')) dialog.close();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !panel || panel.classList.contains('hidden')) return;
+    setPanelOpen(false);
+    if (expandBtn) expandBtn.focus();
   });
 
   form.addEventListener('submit', function (e) {

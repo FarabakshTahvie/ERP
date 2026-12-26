@@ -1,12 +1,21 @@
 {% load custom_tags %}
-<div id="fb-cart" class="fb-cart hidden" aria-live="polite">
-    <div class="fb-cart-pill">
-        {% icon "package" "w-5 h-5 shrink-0 text-primary" %}
-        <div class="flex flex-col min-w-0 flex-1">
-            <span class="text-sm font-semibold truncate" data-cart-count></span>
-            <span class="text-xs fb-muted truncate" data-cart-total></span>
+<div id="fb-cart" class="fb-cart hidden" data-products-url="{% url 'catalog:item_list' %}">
+    <div class="fb-cart-box">
+        <div id="fb-cart-panel" class="fb-cart-panel hidden" data-cart-panel role="region" aria-label="محصولات سبد">
+            <div class="flex flex-col gap-2" data-cart-panel-lines></div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm shrink-0" data-cart-checkout>تکمیل سفارش</button>
+        <div class="fb-cart-pill">
+            {% icon "package" "w-5 h-5 shrink-0 text-primary" %}
+            <div class="flex flex-col min-w-0 flex-1" aria-live="polite">
+                <span class="text-sm font-semibold truncate" data-cart-count></span>
+                <span class="text-xs fb-muted truncate" data-cart-total></span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm btn-square shrink-0" data-cart-expand
+                    aria-expanded="false" aria-controls="fb-cart-panel" aria-label="دیدن محصولات سبد">
+                {% icon "chevron-down" "w-4 h-4 rotate-180" %}
+            </button>
+            <button type="button" class="btn btn-primary btn-sm shrink-0" data-cart-checkout>تکمیل سفارش</button>
+        </div>
     </div>
 </div>
 
