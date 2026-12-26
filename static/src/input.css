@@ -600,16 +600,15 @@
   }
   .fb-stepper-qty { min-width: 2rem; text-align: center; font-size: .875rem; font-weight: 700; }
   .fb-cart {
-    position: fixed; inset-inline: 0; bottom: max(.75rem, env(safe-area-inset-bottom)); z-index: 35;
-    display: flex; justify-content: center; padding-inline: .75rem; pointer-events: none;
+    position: sticky; bottom: 0; z-index: 35; margin-top: auto;
+    display: flex; justify-content: center; pointer-events: none;
+    padding: .75rem; padding-bottom: max(.75rem, env(safe-area-inset-bottom));
   }
   .fb-cart-pill {
     pointer-events: auto; display: flex; align-items: center; gap: .75rem; width: 100%; max-width: 32rem;
     padding: .5rem; padding-inline-start: 1.25rem; border-radius: 9999px; background: var(--color-base-100);
     border: 1px solid color-mix(in oklab, var(--color-primary) 40%, transparent);
   }
-  @media (min-width: 64rem) { .fb-shell .fb-cart { inset-inline-start: var(--fb-sidebar-w); } }
-  body.fb-has-cart { padding-bottom: 5.5rem; }
 }
 
 /* ------------------------------------------------------------

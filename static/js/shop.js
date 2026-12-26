@@ -159,7 +159,6 @@
       c.querySelector('[data-cart-qty]').textContent = nf.format(i === -1 ? 0 : items[i].qty);
     });
     bar.classList.toggle('hidden', !items.length);
-    document.body.classList.toggle('fb-has-cart', !!items.length);
     bar.querySelector('[data-cart-count]').textContent = nf.format(items.length) + ' قلم · ' + nf.format(units) + ' واحد';
     bar.querySelector('[data-cart-total]').textContent = totalText(total, unpriced);
     dialog.querySelector('[data-cart-grand]').textContent = items.length ? totalText(total, unpriced) : 'سبد خالی است.';
