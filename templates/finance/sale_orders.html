@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}سفارش‌های محصول | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div>
+        <h1 class="fb-page-title">سفارش‌های محصول</h1>
+        <p class="fb-page-sub">سفارش‌های ثبت‌شده از سایت. برای تماس، ویرایش و تبدیل به فاکتور فروش روی هر ردیف بزنید.</p>
+    </div>
+    {% include "utils/partials/generic_table.html" %}
+</div>
+{% endblock %}

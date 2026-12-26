@@ -14,7 +14,14 @@ def _unread_notifications_count(user):
 
 def _pending_payments_count():
     from finance.models import Payment
-    return Payment.objects.filter(status=Payment.Status.PENDING).exclude(method=Payment.Method.GATEWAY).count()
+    from inventory.models import SaleClaim
+    return (Payment.objects.filter(status=Payment.Status.PENDING).exclude(method=Payment.Method.GATEWAY).count()
+            + SaleClaim.objects.filter(status=SaleClaim.Status.PENDING).count())
+
+
+def _new_orders_count():
+    from inventory.models import SaleOrder
+    return SaleOrder.objects.filter(status=SaleOrder.Status.NEW).count()
 
 
 def _messenger_unread(user):
@@ -56,6 +63,8 @@ def site_info(request):
         ctx["can_access_accounting"] = caps["accounting_access"]
         if caps["accounting_access"]:
             ctx["pending_payments_nav_count"] = SimpleLazyObject(_pending_payments_count)
+        if caps["orders_manage"]:
+            ctx["new_orders_nav_count"] = SimpleLazyObject(_new_orders_count)
         ctx["unread_notifications_count"] = SimpleLazyObject(lambda: _unread_notifications_count(user))
         ctx["GATEWAY_ENABLED"] = SimpleLazyObject(_gateway_enabled)
         if caps.get("messenger_use"):

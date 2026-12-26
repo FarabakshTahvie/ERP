@@ -16,6 +16,8 @@
                     <span class="fb-nav-label">{{ link.label }}</span>
                     {% if link.badge == "payments" and pending_payments_nav_count %}
                     <span class="fb-badge fb-badge-warning">{{ pending_payments_nav_count|fa_digits }}</span>
+                    {% elif link.badge == "orders" and new_orders_nav_count %}
+                    <span class="fb-badge fb-badge-warning">{{ new_orders_nav_count|fa_digits }}</span>
                     {% endif %}
                 </a>
             </li>

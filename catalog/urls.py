@@ -11,6 +11,7 @@ urlpatterns = [
     path("products/", views_public.item_list, name="item_list"),
     path("products/more/", views_public.item_list_more, name="item_list_more"),
     path("products/<int:pk>/", views_public.item_detail, name="item_detail"),
+    path("products/category-logo/<int:pk>/", views_public.category_logo, name="category_logo"),
     path("catalog/manage/<str:kind>/<int:obj_id>/", views_manage.manage, name="manage"),
     path("catalog/manage/<str:kind>/<int:obj_id>/save/", views_manage.manage_save, name="manage_save"),
     path("catalog/manage/<str:kind>/<int:obj_id>/cover/", views_manage.manage_cover, name="manage_cover"),

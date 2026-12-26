@@ -19,6 +19,11 @@ def fit_param(value, limit=SMS_PARAM_MAX):
     return cut.strip()
 
 
+def sms_template_ready(pattern_key):
+    """آیا کد عددی قالب ثبت شده است؟"""
+    return str(SMS_PATTERNS.get(pattern_key, {}).get("pattern_code") or "").strip().isdigit()
+
+
 class SMSService:
     BASE = "https://api.sms.ir/v1"
 
@@ -70,6 +75,9 @@ class SMSService:
         missing = set(pattern["parameters"]) - set(params)
         if missing:
             raise ValueError(f"پارامتر ناقص برای {pattern_key}: {missing}")
+        if not sms_template_ready(pattern_key):
+            logger.warning("sms.ir template pending: %s", pattern_key)
+            return {"success": False, "error": "template_pending", "message_id": None}
         return self._post("send/verify", {
             "mobile": str(mobile),
             "templateId": int(pattern["pattern_code"]),
@@ -112,3 +120,7 @@ class SMSService:
 
     def send_proforma_expired(self, mobile, invoice, link):
         return self.send_pattern(mobile, "proforma_expired", INVOICE=invoice, LINK=link)
+
+    def send_sale_invoice_issued(self, mobile, number, username, password, link):
+        return self.send_pattern(mobile, "sale_invoice_issued",
+                                 number=number, username=username, password=password, LINK=link)

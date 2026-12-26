@@ -51,6 +51,12 @@ def _allowed(user, rel):
         return can(user, "locations.manage")
     if head == "catalog":      # عکس و ویدیوی ویترین؛ برای هر کاربر واردشده (نام فایل‌ها تصادفی است)
         return True
+    if head == "sale-receipts":   # رسید فروش کالا: حسابدار/مدیر یا خود مشتری همان فروش
+        from inventory.models import SaleClaim
+        claim = SaleClaim.objects.filter(receipt_file=rel).select_related("sale").first()
+        if claim is None:
+            return False
+        return can(user, "accounting.access") or claim.sale.customer_user_id == user.id
     return False
 
 
@@ -84,7 +90,7 @@ def _stream(path, start, length, chunk=64 * 1024):
 
 @login_required
 def protected_media(request, path):
-    if not _allowed(request.user, path):
+    if ".." in path.split("/") or "\\" in path or not _allowed(request.user, path):
         raise Http404
     full = _safe_path(path)
     size = full.stat().st_size

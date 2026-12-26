@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from core.capabilities import can
 from utils.utils import monthly_prefix, next_monthly_code, normalize_phone, separate_digits, to_latin_digits
-from .models import Sale, SaleEvent, SaleLine, SalePayment, StockMovement, Warehouse
+from .models import Sale, SaleClaim, SaleEvent, SaleLine, SalePayment, StockMovement, Warehouse
 from .services import assert_stockable, consume_stock, get_active_item, parse_decimal_input
 
 BAD_LINES = "کالاهای فروش درست ارسال نشد؛ صفحه را دوباره باز کنید."
@@ -229,6 +229,33 @@ def period_numbers(start=None, end=None):
 
 
 # ---------- ثبت، ویرایش، تحویل، لغو ----------
+def _insert_sale(*, actor, lines, name, phone, notes):
+    for attempt in range(5):
+        try:
+            with transaction.atomic():
+                sale = Sale.objects.create(number=_new_number(), sold_at=timezone.now(),
+                                           customer_name=name, customer_phone=phone, notes=notes,
+                                           created_by=actor)
+            break
+        except IntegrityError:
+            if attempt == 4:
+                raise
+    _save_lines(sale, lines)
+    _log(sale, actor, f"ثبت شد: {len(lines)} قلم؛ بعد از تحویل از انبارِ هر ردیف کم می‌شود",
+         sum((l["total"] for l in lines), ZERO))
+    return sale
+
+
+@transaction.atomic
+def create_sale_from_order(*, actor, lines_raw, customer_name, customer_phone, notes=""):
+    """تنها راه ساخت فروش برای دارنده‌ی orders.manage؛ بدون دریافتی. فقط از inventory/orders.py."""
+    if not can(actor, "orders.manage"):
+        raise ValueError("اجازه‌ی تبدیل سفارش به فروش را ندارید.")
+    lines = _clean_lines(lines_raw)
+    name, phone = clean_customer(customer_name, customer_phone)
+    return _insert_sale(actor=actor, lines=lines, name=name, phone=phone, notes=_clean_notes(notes))
+
+
 @transaction.atomic
 def create_sale(*, actor, lines_raw, customer_name="", customer_phone="", notes="",
                 pay_amount_raw="", pay_method=""):
@@ -245,18 +272,7 @@ def create_sale(*, actor, lines_raw, customer_name="", customer_phone="", notes=
         if amount > total:
             raise ValueError("مبلغ دریافتی از جمع فروش بیشتر است.")
         method = _check_method(pay_method or SalePayment.Method.CASH)
-    for attempt in range(5):
-        try:
-            with transaction.atomic():
-                sale = Sale.objects.create(number=_new_number(), sold_at=timezone.now(),
-                                           customer_name=name, customer_phone=phone, notes=notes,
-                                           created_by=actor)
-            break
-        except IntegrityError:
-            if attempt == 4:
-                raise
-    _save_lines(sale, lines)
-    _log(sale, actor, f"ثبت شد: {len(lines)} قلم؛ بعد از تحویل از انبارِ هر ردیف کم می‌شود", total)
+    sale = _insert_sale(actor=actor, lines=lines, name=name, phone=phone, notes=notes)
     if paying:
         SalePayment.objects.create(sale=sale, method=method, amount=amount, paid_date=timezone.localdate(),
                                    created_by=actor)
@@ -286,6 +302,8 @@ def update_sale(sale, *, actor, customer_name, customer_phone, notes, lines_raw=
         _save_lines(sale, lines)
         changes.append("اقلام و انبار ردیف‌ها")
     if (name, phone) != (sale.customer_name, sale.customer_phone):
+        if phone != sale.customer_phone:     # شماره عوض شد ← دسترسی حساب قبلی پس گرفته می‌شود
+            sale.customer_user, sale.public_id = None, None
         sale.customer_name, sale.customer_phone = name, phone
         changes.append("مشتری")
     if notes != sale.notes:
@@ -332,6 +350,8 @@ def cancel_sale(sale, *, actor, reason):
         raise ValueError("فقط فروش «ثبت‌شده» لغو می‌شود؛ فروش تحویل‌شده حرکت انبار دارد.")
     if sale.payments.exists():
         raise ValueError("این فروش پرداخت دارد؛ ابتدا پرداخت‌ها را (با دلیل) حذف کنید.")
+    if sale.claims.filter(status=SaleClaim.Status.PENDING).exists():
+        raise ValueError("مشتری پرداختی اعلام کرده که منتظر بررسی است؛ اول آن را تأیید یا رد کنید.")
     sale.status = Sale.Status.CANCELLED
     sale.save(update_fields=["status", "updated_at"])
     _log(sale, actor, f"لغو شد — {reason}")
@@ -415,7 +435,10 @@ def update_customer(*, actor, sale_id, name, phone):
     ids = list(Sale.objects.select_for_update().filter(customer_q(base)).values_list("pk", flat=True))
     old = f"{base.customer_name or '—'} / {base.customer_phone or '—'}"
     new = f"{new_name or '—'} / {new_phone or '—'}"
-    Sale.objects.filter(pk__in=ids).update(customer_name=new_name, customer_phone=new_phone)
+    changes = {"customer_name": new_name, "customer_phone": new_phone}
+    if new_phone != base.customer_phone:
+        changes.update(customer_user=None, public_id=None)
+    Sale.objects.filter(pk__in=ids).update(**changes)
     SaleEvent.objects.bulk_create([SaleEvent(sale_id=i, actor=actor, text=f"اصلاح مشتری: {old} ← {new}")
                                    for i in ids])
     return len(ids)

@@ -10,6 +10,7 @@ from utils.jalali import to_fa_digits
 from utils.markdown_lite import render_markdown
 from utils.utils import separate_digits, to_latin_digits
 from . import cache as catalog_cache
+from . import categories as catalog_categories
 from . import media as catalog_media
 from .models import Item, Service
 
@@ -94,7 +95,7 @@ def _qs(kind, scope, f=None):
                 cond |= Q(category__name__icontains=v)
         qs = qs.filter(cond)
     if f.get("cat"):
-        qs = qs.filter(category_id=f["cat"])
+        qs = qs.filter(category_id__in=catalog_categories.subtree_ids(f["cat"]))
     if f.get("price") == "set":
         qs = qs.filter(showcase_price__gt=0)
     elif f.get("price") == "none":

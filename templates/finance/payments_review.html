@@ -26,6 +26,21 @@
         </details>
     </div>
 
+    {% if sale_claims %}
+    <section class="fb-card fb-pad flex flex-col gap-2">
+        <h2 class="fb-section-title">پرداخت‌های فروش کالا منتظر بررسی</h2>
+        {% for c in sale_claims %}
+        <a href="{% nav_url 'finance:accounting_sale' c.sale_id %}" class="fb-desk-row">
+            <span class="fb-desk-main">
+                <span class="fb-desk-title">فروش <span class="font-technical">{{ c.sale.number|fa_digits }}</span> — {{ c.sale.customer_name|default:"بدون نام" }}</span>
+                <span class="fb-desk-meta">{{ c.get_method_display }} · <span class="font-technical">{{ c.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></span>
+            </span>
+            <span class="fb-desk-side"><span class="font-technical">{{ c.claimed_amount|intcomma_fa }}</span> تومان</span>
+        </a>
+        {% endfor %}
+    </section>
+    {% endif %}
+
     {% include "utils/partials/tab_panels.html" %}
 </div>
 {% endblock %}

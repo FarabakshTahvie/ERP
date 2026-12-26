@@ -20,7 +20,7 @@ class Link(NamedTuple):
     cap: str
     icon: str
     url: str = ""
-    badge: str = ""           # "payments" ← شمارنده‌ی پرداخت‌های منتظر
+    badge: str = ""           # "payments" یا "orders" ← شمارنده‌ی منتظرها
     manager_label: str = ""   # برچسب برای دارنده‌ی dashboard.manager
 
 
@@ -42,6 +42,7 @@ NAV_GROUPS = (
         Link("معلق و لغوشده", "dashboard:suspended", "suspended.view", "alert-triangle"),
     )),
     Group("finance", "مالی", (
+        Link("سفارش‌های محصول", "finance:orders_list", "orders.manage", "file-text", badge="orders"),
         Link("پرداخت‌ها و چک‌ها", "finance:payments_review", "payments.review", "credit-card", badge="payments"),
         Link("مشتریان", "people:customers", "people.view", "briefcase"),
         Link("فروش کالا", "finance:accounting_sales", "accounting.access", "tag"),

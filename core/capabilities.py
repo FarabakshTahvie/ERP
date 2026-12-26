@@ -11,6 +11,7 @@ from django.http import Http404
 SPECIALTY_ACCOUNTANT = "حسابدار"
 SPECIALTY_WAREHOUSE = "انباردار"
 SPECIALTY_INTAKE = "پذیرش"
+SPECIALTY_SALES = "فروش"
 
 
 class _Facts:
@@ -61,6 +62,8 @@ CAPABILITIES = {
     "people.view": _manager_or_accountant,
     "tasks.manage": _manager_or_accountant,
     "sales.create": _manager_or_accountant,   # ثبت، ویرایش، تحویل و لغو فروش کالا
+    # سفارش آنلاین محصول: بررسی، تغییر وضعیت و تبدیل به فاکتور فروش (نه تحویل، لغو یا پرداخت فروش)
+    "orders.manage": lambda f: f.manager or f.accountant or (f.employee and SPECIALTY_SALES in f.names),
     "bank_cards.manage": _manager_or_accountant,   # دیدن CVV2 و انقضا، افزودن، ویرایش و حذف کارت؛ خودِ صفحه برای هر کاربر واردشده باز است
     "tables.export": _manager_or_accountant,   # خروجی CSV از جدول‌ها (generic_table)
     "locations.manage": _manager_or_accountant,   # موقعیت‌های ذخیره‌شده‌ی دلخواه و لینک عمومی‌شان

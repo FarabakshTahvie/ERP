@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_accounting, views_sales
+from . import views, views_accounting, views_orders, views_sales
 
 app_name = "finance"
 
@@ -73,4 +73,15 @@ urlpatterns = [
     path("payments/<int:payment_id>/decide/", views.payment_decide, name="payment_decide"),
     path("payments/<int:payment_id>/cheque-status/", views.payment_cheque_status, name="payment_cheque_status"),
     path("payments/<int:payment_id>/cheque-info/", views.payment_cheque_info, name="payment_cheque_info"),
+    path("orders/submit/", views_orders.order_submit, name="order_submit"),
+    path("sales-orders/", views_orders.orders_list, name="orders_list"),
+    path("sales-orders/table/", views_orders.orders_table, name="orders_table"),
+    path("sales-orders/<int:order_id>/", views_orders.order_detail, name="order_detail"),
+    path("sales-orders/<int:order_id>/status/", views_orders.order_status, name="order_status"),
+    path("sales-orders/<int:order_id>/sms/", views_orders.order_sms, name="order_sms"),
+    path("accounting/sales/<int:sale_id>/sms/", views_orders.sale_sms, name="sale_sms"),
+    path("accounting/sales/claims/<int:claim_id>/decide/", views_orders.sale_claim_decide, name="sale_claim_decide"),
+    path("portal/sales/<uuid:public_id>/", views_orders.portal_sale_detail, name="portal_sale_detail"),
+    path("portal/sales/<uuid:public_id>/pay/", views_orders.portal_sale_pay, name="portal_sale_pay"),
+    path("portal/sales/<uuid:public_id>/pdf/", views_orders.portal_sale_pdf, name="portal_sale_pdf"),
 ]

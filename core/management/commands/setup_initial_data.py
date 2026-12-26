@@ -10,7 +10,7 @@ from core.models import Specialty
 from inventory.models import Warehouse
 
 SPECIALTIES = ["بازدیدکننده", "کانال‌کش", "طراح اتوکد", "اپراتور CNC", "مونتاژکار",
-               "پذیرش", "نصاب", "راننده", "انباردار", "حسابدار"]
+               "پذیرش", "نصاب", "راننده", "انباردار", "حسابدار", "فروش"]
 
 
 class Command(BaseCommand):

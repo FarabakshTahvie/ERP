@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from core.capabilities import cap_required
 from inventory import sales as sales_svc
-from inventory.models import Sale, SalePayment, Warehouse
+from inventory.models import Sale, SaleClaim, SaleOrder, SalePayment, Warehouse
 from inventory.services import stock_by_warehouse, stockable_items
 from utils.generic_table import render_table
 from utils.jalali import to_fa_digits
@@ -121,6 +121,8 @@ def sale_detail(request, sale_id):
         "status_variant": sales_svc.STATUS_VARIANT.get(sale.status, "neutral"),
         "lines": lines, "short_count": sum(1 for l in lines if l.short),
         "payments": payments, "events": list(sale.events.select_related("actor")[:50]),
+        "claims": list(sale.claims.filter(status=SaleClaim.Status.PENDING).order_by("created_at")),
+        "source_order": SaleOrder.objects.filter(sale=sale).first(),
         "can_cancel": sale.status == Sale.Status.REGISTERED and not payments,
         "methods": SalePayment.Method.choices,
     })

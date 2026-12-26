@@ -1,0 +1,23 @@
+{% load custom_tags %}
+<nav aria-label="زیردسته‌ها" class="flex flex-col gap-2">
+    <div class="flex flex-wrap items-center gap-1 text-xs fb-muted">
+        <a href="?{{ keep_qs }}" class="link link-hover">همه‌ی محصولات</a>
+        {% for p in cats.path %}
+        {% icon "chevron-left" "w-4 h-4" %}
+        {% if forloop.last %}<span class="font-semibold text-base-content">{{ p.name }}</span>
+        {% else %}<a href="?{{ keep_qs }}cat={{ p.id }}" class="link link-hover">{{ p.name }}</a>{% endif %}
+        {% endfor %}
+    </div>
+    {% if cats.children %}
+    <div class="fb-cat-circles">
+        {% for s in cats.children %}
+        <a href="?{{ keep_qs }}cat={{ s.id }}" class="fb-cat-circle">
+            <span class="fb-cat-circle-logo">
+                {% if s.logo_url %}<img src="{{ s.logo_url }}" alt="" loading="lazy">{% else %}{% icon "package" "w-5 h-5" %}{% endif %}
+            </span>
+            <span class="text-xs line-clamp-2">{{ s.name }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% endif %}
+</nav>
