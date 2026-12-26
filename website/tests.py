@@ -442,3 +442,69 @@ class SeoFilesTests(TestCase):
         self.assertEqual(resp.status_code, 404)
         self.assertContains(resp, "fb-site-header", status_code=404)
         self.assertContains(resp, "fb-site-footer", status_code=404)
+
+
+class ArticleSyncFixTests(TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="fb_art_"))
+        self.override = override_settings(
+            CONTENT_SYNC_TOKEN=TOKEN, PUBLIC_MEDIA_ROOT=self.tmp, USE_X_ACCEL=False
+        )
+        self.override.enable()
+
+    def tearDown(self):
+        self.override.disable()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _article(self, external_id, color, extra_html=""):
+        data = _webp_bytes(color=color)
+        sha = _sha(data)
+        put = self.client.put(
+            f"/api/content/media/{sha}.webp", data=data, content_type="image/webp", **AUTH
+        )
+        self.assertEqual(put.status_code, 200)
+        payload = {
+            "external_id": external_id,
+            "content_sha": "d" * 64,
+            "title": external_id,
+            "excerpt": "x",
+            "body_html": f'<figure><img src="media/{sha}.webp" alt="a"></figure>{extra_html}',
+            "word_count": 10,
+            "cover": {"alt": "c", "w": 64, "h": 48,
+                      "variants": [{"w": 64, "sha256": sha, "ext": "webp"}]},
+            "media": [{"sha256": sha, "ext": "webp"}],
+        }
+        r = self.client.post(
+            "/api/content/articles/", data=json.dumps(payload),
+            content_type="application/json", **AUTH,
+        )
+        self.assertEqual(r.status_code, 200)
+        return sha, r.json()["slug"]
+
+    def test_list_start_table_alignment_and_tel_links_survive(self):
+        _, slug = self._article(
+            "fix00001", (200, 0, 0),
+            '<ol start="3"><li>x</li></ol>'
+            '<table><tbody><tr><td style="text-align:right;position:fixed">y</td></tr></tbody></table>'
+            '<p><a href="tel:05133873734">t</a></p>',
+        )
+        body = Article.objects.get(slug=slug).body_html
+        self.assertIn('<ol start="3">', body)
+        self.assertIn('style="text-align:right"', body)
+        self.assertNotIn("position", body)
+        self.assertIn('href="tel:05133873734"', body)
+
+    def test_cover_is_not_shown_twice(self):
+        sha, slug = self._article("fix00002", (0, 200, 0))
+        resp = self.client.get(f"/articles/{slug}/")
+        self.assertContains(resp, f'src="/pub/{sha[:2]}/{sha}.webp"', count=1)
+        self.assertNotContains(resp, 'fb-article" dir="auto"')
+
+    def test_prune_removes_media_of_unpublished_articles_only(self):
+        kept, _ = self._article("fix00003", (0, 0, 200))
+        dropped, _ = self._article("fix00004", (200, 200, 0))
+        self.client.post("/api/content/articles/fix00004/unpublish/", **AUTH)
+        PublicMedia.objects.update(created_at=timezone.now() - timedelta(days=30))
+        call_command("prune_public_media", days=14, stdout=io.StringIO())
+        self.assertTrue(PublicMedia.objects.filter(sha256=kept).exists())
+        self.assertFalse(PublicMedia.objects.filter(sha256=dropped).exists())

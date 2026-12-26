@@ -19,8 +19,9 @@ ARTICLE_ATTRS = {
     "img": {"src", "alt", "title", "width", "height"},
     "video": {"controls", "preload", "poster", "src", "playsinline"},
     "source": {"src", "type"},
-    "th": {"scope"},
-    "td": {"colspan", "rowspan"},
+    "ol": {"start"},
+    "th": {"scope", "style"},
+    "td": {"colspan", "rowspan", "style"},
 }
 
 INLINE_TAGS = {"p", "br", "strong", "em", "a", "ul", "ol", "li", "blockquote", "h3"}
@@ -33,7 +34,8 @@ def clean_article_html(html: str) -> str:
         html or "",
         tags=ARTICLE_TAGS,
         attributes=ARTICLE_ATTRS,
-        url_schemes={"http", "https", "mailto"},
+        url_schemes={"http", "https", "mailto", "tel"},
+        filter_style_properties={"text-align"},  # فقط تراز ستون جدول
     )
 
 
