@@ -1,6 +1,7 @@
 # قالب در انتظار ساخت در پنل sms.ir (پیشنهاد در docs/SMS_TEMPLATES.md):
 # visit_scheduled(name,date)
 # invoice_updated(name,number,total,LINK)
+# delivery_schedule_request(PROJECT,LINK) — در رجیستری هست؛ فقط pattern_code خالی است.
 """
 رجیستری تمپلیت‌های تاییدشده در پنل sms.ir. هر تمپلیت جدید فقط یک ورودی
 به این دیکشنری اضافه می‌شه. پارامترها باید دقیقاً با چیزی که در پنل sms.ir
@@ -72,6 +73,16 @@ SMS_PATTERNS = {
             "فاکتور خرید شما به شماره %number% ثبت شد.\n"
             "یوزرنیم: %username%\nپسورد: %password%\n"
             "لینک: farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
+        ),
+    },
+    # قالب هنوز در sms.ir ساخته نشده. فقط کد عددی را در pattern_code بگذارید.
+    "delivery_schedule_request": {
+        "pattern_code": "",
+        "parameters": ["PROJECT", "LINK"],
+        "reference_text": (
+            "مونتاژ پروژه %PROJECT% تمام شد.\n"
+            "زمان ارسال را تعیین کنید:\n"
+            "farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
         ),
     },
 }

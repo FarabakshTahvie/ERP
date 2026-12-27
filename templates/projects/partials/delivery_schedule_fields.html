@@ -1,0 +1,14 @@
+<div class="fb-field">
+    <label class="fb-label" for="{{ id_prefix }}-date">تاریخ ارسال</label>
+    <input type="text" id="{{ id_prefix }}-date" name="delivery_date" value="{{ date_value }}"
+           data-jalali-date required autocomplete="off" inputmode="none" class="input w-full">
+</div>
+<div class="fb-field">
+    <label class="fb-label" for="{{ id_prefix }}-time">ساعت ارسال</label>
+    <select id="{{ id_prefix }}-time" name="delivery_time" required class="select w-full">
+        <option value="">انتخاب کنید...</option>
+        {% for slot_value, slot_label in time_choices %}
+        <option value="{{ slot_value }}"{% if slot_value == time_value %} selected{% endif %}>{{ slot_label }}</option>
+        {% endfor %}
+    </select>
+</div>

@@ -1,3 +1,4 @@
+from datetime import timedelta
 from io import StringIO
 from unittest import mock
 
@@ -10,7 +11,7 @@ from accounts.models import User
 from catalog.models import Item, Service
 from core.models import Party, Specialty
 from inventory.models import Warehouse
-from projects import shipping_slip, usage
+from projects import delivery_schedule, shipping_slip, usage
 from projects.models import (
     ProjectStage, StageConfirmation, StageEvent, StageKind, StageUsage,
 )
@@ -20,6 +21,7 @@ from projects.services import (
 from projects.stage_move import move_options, move_to_stage
 from projects.stage_ops import add_stage_file, complete_stage, report_delivery
 from projects.workflow_v3 import build_workflow_v3
+from utils.jalali import jalali_str
 from utils.test_helpers import make_image_file
 
 
@@ -62,6 +64,12 @@ class DeliveryGuardTests(TestCase):
             st = self.project.stages.get(order=order)
             st.refresh_from_db()
             advance_stage(st, actor=self.manager, new_status=ProjectStage.Status.DONE, comment=f"تکمیل {order}")
+        sched = self.project.stages.get(kind=StageKind.SHIP_SCHEDULE)
+        delivery_schedule.set_schedule(
+            stage_id=sched.pk,
+            date_raw=jalali_str(timezone.localdate() + timedelta(days=2), fmt="%Y/%m/%d"),
+            time_raw="10:00", actor=self.manager, reason="هماهنگی تست",
+        )
 
     def _finish_shipping(self, *, carrier_user=None, carrier_name="", with_item=True):
         ship = self.project.stages.get(kind=StageKind.SHIPPING)

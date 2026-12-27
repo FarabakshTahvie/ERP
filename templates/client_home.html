@@ -19,6 +19,14 @@
         </div>
     </div>
 
+    {% for s in schedule_requests %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "calendar" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">مونتاژ پروژه «{{ s.project.name }}» تمام شده است. تاریخ و ساعت ارسال را تعیین کنید.</span>
+        <a href="{% nav_url 'projects:portal_delivery_schedule' s.id %}" class="btn btn-primary btn-sm">تعیین زمان ارسال</a>
+    </div>
+    {% endfor %}
+
     {% for project in projects %}{% if project.action_url %}
     {% if project.deadline.state == 'expired' %}
     <div role="alert" class="alert alert-soft alert-error">

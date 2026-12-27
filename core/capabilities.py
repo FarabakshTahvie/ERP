@@ -59,6 +59,7 @@ CAPABILITIES = {
     "money.view": _manager_or_accountant,
     "periods.lock": _manager_or_accountant,
     "invoice.adjust": _manager_or_accountant,
+    "delivery.schedule": _manager_or_accountant,   # ثبت و ویرایش تاریخ و ساعت ارسال پروژه از سمت دفتر
     "people.view": _manager_or_accountant,
     "tasks.manage": _manager_or_accountant,
     "sales.create": _manager_or_accountant,   # ثبت، ویرایش، تحویل و لغو فروش کالا

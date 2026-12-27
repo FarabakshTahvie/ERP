@@ -124,3 +124,6 @@ class SMSService:
     def send_sale_invoice_issued(self, mobile, number, username, password, link):
         return self.send_pattern(mobile, "sale_invoice_issued",
                                  number=number, username=username, password=password, LINK=link)
+
+    def send_delivery_schedule_request(self, mobile, project, link):
+        return self.send_pattern(mobile, "delivery_schedule_request", PROJECT=project, LINK=link)

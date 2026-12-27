@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}تعیین زمان ارسال | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--sm">
+    <div>
+        <h1 class="fb-page-title">تعیین زمان ارسال</h1>
+        <p class="fb-page-sub">{{ project.name }}</p>
+    </div>
+
+    {% if readonly %}
+    <div role="alert" class="alert alert-soft alert-info">
+        {% icon "info" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">این صفحه برای شما فقط نمایشی است.</span>
+    </div>
+    {% endif %}
+
+    {% if schedule_label %}
+    <div role="alert" class="alert alert-soft alert-success">
+        {% icon "check-circle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">زمان ارسال ثبت‌شده: {{ schedule_label }}</span>
+    </div>
+    {% endif %}
+
+    {% if can_set %}
+    <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
+        {% csrf_token %}
+        <p class="text-sm">مونتاژ پروژه تمام شده است. تاریخ و ساعت دریافت اقلام را انتخاب کنید.</p>
+        {% include "projects/partials/delivery_schedule_fields.html" with id_prefix="portal-schedule" %}
+        <button type="submit" class="btn btn-primary w-full">{% icon "check-circle" "w-4 h-4" %} ثبت زمان ارسال</button>
+    </form>
+    {% elif cancelled %}
+    <div role="alert" class="alert alert-soft alert-error">
+        {% icon "alert-circle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">این پروژه لغو شده است.</span>
+    </div>
+    {% elif not readonly %}
+    <div role="alert" class="alert alert-soft alert-info">
+        {% icon "info" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">{% if schedule_label %}برای تغییر زمان با دفتر تماس بگیرید:{% else %}الان امکان ثبت زمان ارسال نیست. برای هماهنگی با دفتر تماس بگیرید:{% endif %}
+            <a href="tel:{{ CONTACT.office_phone.tel }}" dir="ltr" class="font-technical link link-primary">{{ CONTACT.office_phone.display|fa_digits }}</a></span>
+    </div>
+    {% endif %}
+
+    {% if not readonly %}
+    <a href="{% url 'projects:portal_project_progress' project.id %}" class="btn btn-soft btn-sm self-start">مشاهده‌ی مراحل پروژه</a>
+    {% endif %}
+</div>
+{% endblock %}

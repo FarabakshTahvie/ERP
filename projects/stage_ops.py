@@ -269,6 +269,8 @@ def complete_stage(*, stage, actor, comment, show_to_client=False, via_review=Fa
         raise ValueError("بازبینی نهایی فقط از صفحه‌ی «بازبینی نهایی» تایید می‌شود.")
     if stage.kind == StageKind.DELIVERY and not via_delivery:
         raise ValueError("این مرحله فقط از صفحه‌ی تحویل (دکمه‌ی «تحویل داده شد») تکمیل می‌شود.")
+    if stage.kind == StageKind.SHIP_SCHEDULE:
+        raise ValueError("این مرحله فقط با ثبت تاریخ و ساعت ارسال تکمیل می‌شود.")
     if stage.status != ProjectStage.Status.IN_PROGRESS:
         raise ValueError("این مرحله در حال انجام نیست.")
     if (actor.role == User.Role.EMPLOYEE and stage.assigned_to_id != actor.id

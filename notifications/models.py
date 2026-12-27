@@ -37,6 +37,7 @@ class NotificationType(models.TextChoices):
     SALE_ORDER_NEW = "sale_order_new", "سفارش جدید محصول"
     SALE_INVOICE_ISSUED = "sale_invoice_issued", "صدور فاکتور فروش"
     SALE_PAYMENT_SUBMITTED = "sale_payment_submitted", "پرداخت فروش منتظر بررسی"
+    DELIVERY_SCHEDULE_REQUEST = "delivery_schedule_request", "تعیین زمان ارسال"
 
 
 class ChannelPolicy(models.TextChoices):

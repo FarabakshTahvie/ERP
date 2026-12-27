@@ -19,6 +19,7 @@ class StageKind(models.TextChoices):
     CUTTING = "cutting", "برش‌کاری"
     SHIPPING = "shipping", "ارسال"
     ASSEMBLY = "assembly", "مونتاژ"
+    SHIP_SCHEDULE = "ship_schedule", "تعیین زمان ارسال"
     DELIVERY = "delivery", "ارسال به مشتری"
     INSTALL = "install", "نصب"
     FINAL_REVIEW = "final_review", "بازبینی نهایی"
@@ -284,6 +285,11 @@ class ProjectStage(TimeStampedModel):
     carrier_name = models.CharField(max_length=100, blank=True, verbose_name="تحویل‌دهنده‌ی بیرونی")
     warehouse = models.ForeignKey('inventory.Warehouse', null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name="+", verbose_name="انبار (فقط برای حواله)")
+    delivery_date = models.DateField(null=True, blank=True, verbose_name="تاریخ ارسال")
+    delivery_time = models.TimeField(null=True, blank=True, verbose_name="ساعت ارسال")
+    delivery_set_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="+", verbose_name="ثبت‌کننده‌ی زمان ارسال")
+    delivery_set_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان ثبت زمان ارسال")
 
     class Meta:
         verbose_name = "مرحله پروژه"
@@ -293,7 +299,8 @@ class ProjectStage(TimeStampedModel):
     @property
     def needs_manual_assignment(self):
         return (
-            self.status == self.Status.IN_PROGRESS
+            self.kind != StageKind.SHIP_SCHEDULE   # منتظر مشتری است؛ مسئول اجرایی ندارد
+            and self.status == self.Status.IN_PROGRESS
             and self.assigned_to_id is None
             and not self.candidate_users.exists()
         )

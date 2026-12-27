@@ -15,6 +15,7 @@ EXPECTED = {
     "catalog.edit": MGR_ACC,
     "accounting.access": MGR_ACC, "payments.review": MGR_ACC, "pricing.edit": MGR_ACC, "costs.manage": MGR_ACC,
     "final_review.view": MGR_ACC, "money.view": MGR_ACC, "periods.lock": MGR_ACC, "invoice.adjust": MGR_ACC,
+    "delivery.schedule": MGR_ACC,
     "people.view": MGR_ACC, "suspended.view": MGR_ACC, "tasks.manage": MGR_ACC, "sales.create": MGR_ACC,
     "orders.manage": MGR_ACC | {"sales"},
     "bank_cards.manage": MGR_ACC,

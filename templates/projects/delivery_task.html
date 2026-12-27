@@ -17,6 +17,7 @@
         </div>
         {% endif %}
         {% if slip %}<div><span class="fb-muted">آدرس:</span> <span class="break-words whitespace-pre-line">{{ slip.address }}</span></div>{% endif %}
+        {% if schedule_label %}<div class="flex justify-between gap-2"><span class="fb-muted">زمان ارسال</span><span class="font-semibold">{{ schedule_label }}</span></div>{% endif %}
         {% if project.location.has_exact_coordinates %}{% include "projects/partials/map_actions.html" with location=project.location %}{% endif %}
     </section>
 

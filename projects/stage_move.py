@@ -40,6 +40,16 @@ def _delivery_block(stages, stage):
     return ""
 
 
+def _schedule_block(stages, stage):
+    """«تعیین زمان ارسال» پیامک «مونتاژ تمام شد» می‌فرستد؛ پیش از پایان مونتاژ باز نمی‌شود."""
+    if stage.kind != StageKind.SHIP_SCHEDULE:
+        return ""
+    assembly = next((s for s in stages if s.kind == StageKind.ASSEMBLY), None)
+    if assembly is not None and assembly.status != ProjectStage.Status.DONE:
+        return "اول مونتاژ باید تمام شود"
+    return ""
+
+
 def move_options(project):
     """(مرحله‌ی فعلی، [{stage, allowed}]) برای مودال و اعتبارسنجی سرور."""
     stages = list(project.stages.select_related("step_template").order_by("order"))
@@ -47,7 +57,7 @@ def move_options(project):
     current = next((s for s in stages if s.status in _ACTIVE), None)
     options = []
     for s in stages:
-        reason = _delivery_block(stages, s)
+        reason = _delivery_block(stages, s) or _schedule_block(stages, s)
         options.append({
             "stage": s, "reason": reason,
             "allowed": bool(current) and s.pk != current.pk and s.pk not in parked
