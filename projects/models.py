@@ -1,4 +1,5 @@
 import os
+import uuid
 from django.conf import settings
 from django.db import models, transaction, IntegrityError
 from django.utils import timezone
@@ -513,3 +514,101 @@ class ProjectCost(models.Model):
     class Meta:
         verbose_name = "هزینه‌ی ثبت‌شده"
         verbose_name_plural = "هزینه‌های ثبت‌شده"
+
+
+# ----------------- ناظر پروژه -----------------
+
+class PartySupervisor(TimeStampedModel):
+    """ناظر ذخیره‌شده‌ی یک طرف‌حساب؛ در پروژه‌های بعدی همان طرف‌حساب دوباره انتخاب می‌شود."""
+    party = models.ForeignKey('core.Party', on_delete=models.CASCADE, related_name="supervisors", verbose_name="طرف‌حساب")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="supervisor_profiles", verbose_name="حساب ورود")
+    full_name = models.CharField(max_length=120, verbose_name="نام")
+    phone_number = models.CharField(max_length=11, verbose_name="شماره موبایل")
+
+    class Meta:
+        verbose_name = "ناظر طرف‌حساب"
+        verbose_name_plural = "ناظرهای طرف‌حساب"
+        ordering = ["full_name", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["party", "phone_number"], name="unique_supervisor_phone_per_party"),
+            models.UniqueConstraint(fields=["party", "user"], name="unique_supervisor_user_per_party"),
+        ]
+
+    def __str__(self):
+        return f"{self.full_name} ({self.phone_number})"
+
+
+class ProjectSupervisor(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="supervisor_links", verbose_name="پروژه")
+    supervisor = models.ForeignKey(PartySupervisor, on_delete=models.CASCADE, related_name="project_links", verbose_name="ناظر")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                 related_name="+", verbose_name="ثبت‌کننده")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان")
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "ناظر پروژه"
+        verbose_name_plural = "ناظرهای پروژه"
+        ordering = ["created_at", "pk"]
+        constraints = [models.UniqueConstraint(fields=["project", "supervisor"], name="unique_project_supervisor")]
+
+
+# ----------------- درخواست بازدید -----------------
+
+def visit_request_file_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower()
+    return f"visit-requests/{instance.visit_request_id}/{uuid.uuid4().hex[:16]}{ext}"
+
+
+class VisitRequest(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "در انتظار بررسی"
+        CONVERTED = "converted", "به پروژه تبدیل شد"
+        REJECTED = "rejected", "رد شد"
+
+    party = models.ForeignKey('core.Party', on_delete=models.PROTECT, related_name="visit_requests", verbose_name="طرف‌حساب")
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                     related_name="+", verbose_name="ثبت‌کننده")
+    project_name = models.CharField(max_length=255, verbose_name="نام پروژه")
+    address_text = models.TextField(blank=True, verbose_name="آدرس")
+    city = models.CharField(max_length=100, blank=True, verbose_name="شهر")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, verbose_name="عرض جغرافیایی")
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, verbose_name="طول جغرافیایی")
+    visit_date = models.DateField(verbose_name="تاریخ بازدید")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, verbose_name="وضعیت")
+    reject_reason = models.CharField(max_length=500, blank=True, verbose_name="دلیل رد")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                    related_name="+", verbose_name="بررسی‌کننده")
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بررسی")
+    project = models.OneToOneField(Project, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="source_visit_request", verbose_name="پروژه")
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "درخواست بازدید"
+        verbose_name_plural = "درخواست‌های بازدید"
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "visit_date"])]
+
+    def __str__(self):
+        return self.project_name
+
+    @property
+    def variant(self):
+        return {"pending": "warning", "converted": "success", "rejected": "error"}.get(self.status, "neutral")
+
+    @property
+    def has_coordinates(self):
+        return self.latitude is not None and self.longitude is not None
+
+
+class VisitRequestFile(models.Model):
+    visit_request = models.ForeignKey(VisitRequest, on_delete=models.CASCADE, related_name="files", verbose_name="درخواست")
+    file = models.FileField(upload_to=visit_request_file_path, verbose_name="فایل")
+    original_name = models.CharField(max_length=255, verbose_name="نام اصلی")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "پیوست درخواست بازدید"
+        verbose_name_plural = "پیوست‌های درخواست بازدید"
+        ordering = ["pk"]

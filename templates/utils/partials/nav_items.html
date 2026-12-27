@@ -18,6 +18,8 @@
                     <span class="fb-badge fb-badge-warning">{{ pending_payments_nav_count|fa_digits }}</span>
                     {% elif link.badge == "orders" and new_orders_nav_count %}
                     <span class="fb-badge fb-badge-warning">{{ new_orders_nav_count|fa_digits }}</span>
+                    {% elif link.badge == "visits" and new_visit_requests_nav_count %}
+                    <span class="fb-badge fb-badge-warning">{{ new_visit_requests_nav_count|fa_digits }}</span>
                     {% endif %}
                 </a>
             </li>

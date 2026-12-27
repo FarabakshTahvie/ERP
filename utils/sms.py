@@ -127,3 +127,7 @@ class SMSService:
 
     def send_delivery_schedule_request(self, mobile, project, link):
         return self.send_pattern(mobile, "delivery_schedule_request", PROJECT=project, LINK=link)
+
+    def send_supervisor_invite(self, mobile, project, username, password, link):
+        return self.send_pattern(mobile, "project_supervisor_invite",
+                                 PROJECT=project, username=username, password=password, LINK=link)

@@ -24,6 +24,7 @@ EXPECTED = {
     "locations.manage": MGR_ACC,
     "files.manage": MGR_ACC,
     "projects.view_all": MGR_ACC,
+    "visit_requests.manage": MGR | {"reception", "accountant"},
     "inventory.manage": {"warehouse", "accountant"},
     "purchases.create": MGR | {"warehouse", "accountant"},
     "items.create": MGR | {"warehouse", "accountant"},

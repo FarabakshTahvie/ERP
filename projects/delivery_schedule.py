@@ -14,6 +14,7 @@ from utils.jalali_forms import JalaliDateField
 from utils.utils import to_latin_digits
 
 from .confirmations import is_recipient_party
+from . import supervisors
 from .models import Project, ProjectStage, StageEvent, StageKind
 from .services import advance_stage, resolve_billing_party
 
@@ -50,7 +51,12 @@ def is_waiting(project, stage):
 
 
 def customer_can_set(user, stage):
-    return is_waiting(stage.project, stage) and is_recipient_party(user, stage.project)
+    return is_waiting(stage.project, stage) and supervisors.can_act_for_customer(user, stage.project)
+
+
+def pending_for_supervisor(user):
+    ids = supervisors.supervised_project_ids(user)
+    return list(awaiting_qs().filter(project_id__in=ids)) if ids else []
 
 
 def awaiting_qs():
@@ -139,7 +145,8 @@ def set_schedule(*, stage_id, date_raw, time_raw, actor, as_customer=False, reas
     if stage is None:
         raise ValueError("این مرحله پیدا نشد.")
     project = stage.project
-    allowed = is_recipient_party(actor, project) if as_customer else can(actor, "delivery.schedule")
+    allowed = (supervisors.can_act_for_customer(actor, project) if as_customer
+               else can(actor, "delivery.schedule"))
     if not allowed:
         raise ValueError("اجازه‌ی ثبت زمان ارسال این پروژه را ندارید.")
     if project.status != Project.Status.IN_PROGRESS:
@@ -165,8 +172,11 @@ def set_schedule(*, stage_id, date_raw, time_raw, actor, as_customer=False, reas
     stage.delivery_date, stage.delivery_time = day, at
     stage.delivery_set_by, stage.delivery_set_at = actor, timezone.now()
     new = label(stage)
-    if as_customer:
+    if as_customer and is_recipient_party(actor, project):
         text = f"زمان ارسال توسط مشتری ثبت شد: {new}"
+    elif as_customer:
+        who = actor.get_full_name() or actor.username
+        text = f"زمان ارسال توسط ناظر ({who}) ثبت شد: {new}"
     elif old:
         text = f"زمان ارسال از «{old}» به «{new}» تغییر کرد — دلیل: {reason}"
     else:
@@ -189,6 +199,11 @@ def request_schedule(stage):
     project = stage.project
     if not is_waiting(project, stage):
         return
+    supervisors.notify_supervisors(
+        project, event=f"schedule:{stage.pk}", since=stage.delivery_set_at,
+        title="زمان ارسال را تعیین کنید",
+        body=f"مونتاژ پروژه «{project.name}» تمام شد. تاریخ و ساعت ارسال را تعیین کنید.",
+        url=path(stage.pk))
     party = resolve_billing_party(project)
     user = party.users.filter(is_active=True).first() if party else None
     if user is None:

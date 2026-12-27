@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static custom_tags %}
+{% block title %}درخواست بازدید | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--sm">
+    <div>
+        <a href="{% url 'home' %}" class="link link-hover text-sm fb-muted">بازگشت به خانه</a>
+        <h1 class="fb-page-title mt-2">درخواست بازدید</h1>
+        <p class="fb-page-sub">دفتر درخواست را بررسی می‌کند و نتیجه در صفحه‌ی اصلی شما دیده می‌شود.</p>
+    </div>
+    <form method="post" action="{% url 'projects:portal_visit_request' %}" enctype="multipart/form-data"
+          data-fb-dialog-form data-upload-progress class="flex flex-col gap-5">
+        {% csrf_token %}
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <div class="fb-field">
+                <label class="fb-label" for="vr-name">نام پروژه (اجباری)</label>
+                <input id="vr-name" type="text" name="project_name" required maxlength="255" autocomplete="off"
+                       placeholder="مثلاً: برج مسکونی نگین" class="input w-full">
+            </div>
+        </section>
+
+        {% include "projects/partials/location_picker.html" %}
+        <p class="fb-hint">دست‌کم یکی از «آدرس» یا «نقطه روی نقشه» لازم است.</p>
+
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <div class="fb-field">
+                <label class="fb-label" for="vr-date">تاریخ بازدید (اجباری)</label>
+                <input id="vr-date" type="text" name="visit_date" required dir="ltr" inputmode="none" autocomplete="off"
+                       data-jalali-date class="input w-full font-technical">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="vr-files">عکس یا فایل (اختیاری)</label>
+                <input id="vr-files" type="file" name="files" multiple class="file-input w-full"
+                       accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif,.pdf,.dwg,.dxf">
+                <span class="fb-hint">حداکثر ۱۰ فایل و مجموعاً ۲۴ مگابایت.</span>
+            </div>
+        </section>
+
+        <p class="fb-error hidden" role="alert" data-fb-dialog-error></p>
+        <div class="fb-sticky-bar">
+            <div></div>
+            <button type="submit" class="btn btn-primary">ثبت درخواست</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/my_location.js' %}"></script>
+<script src="{% static_v 'js/reverse_address.js' %}"></script>
+{% endblock %}

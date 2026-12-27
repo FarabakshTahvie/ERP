@@ -9,7 +9,7 @@ from core.capabilities import can, cap_required
 from utils import form_response
 from utils.navigation import keep_next, redirect_next
 
-from . import confirmations, delivery_schedule
+from . import delivery_schedule, supervisors
 from .models import Project, ProjectStage, StageKind
 
 
@@ -24,7 +24,7 @@ def _stage_or_404(stage_id):
 def portal_delivery_schedule(request, stage_id):
     stage = _stage_or_404(stage_id)
     project = stage.project
-    is_owner = confirmations.is_recipient_party(request.user, project)
+    is_owner = supervisors.can_act_for_customer(request.user, project)
     if not (is_owner or can(request.user, "accounting.access")):
         raise Http404
 

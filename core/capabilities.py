@@ -70,6 +70,8 @@ CAPABILITIES = {
     "locations.manage": _manager_or_accountant,   # موقعیت‌های ذخیره‌شده‌ی دلخواه و لینک عمومی‌شان
     "files.manage": _manager_or_accountant,   # فایل‌منیجر: آپلود، لینک عمومی و حذف فایل در ابر آروان
     "projects.view_all": _manager_or_accountant,   # صفحه‌ی «همه‌ی پروژه‌ها»
+    # درخواست بازدید مشتریان: دیدن، تبدیل به پروژه و رد
+    "visit_requests.manage": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_INTAKE, SPECIALTY_ACCOUNTANT})),
     # --- تکنسین با تخصص (مدیر عمداً نه؛ مدیر از ادمین استفاده می‌کند) ---
     "inventory.manage": lambda f: f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT}),
     # ثبت خرید: برخلاف inventory.manage مدیر هم می‌تواند. ویرایش کالا و تغییر موجودی همان inventory.manage است
@@ -121,6 +123,12 @@ def is_manager(user):
 
 def is_accountant(user):
     return _Facts(user).accountant
+
+
+def is_customer_account(user):
+    """حساب مشتری (کارفرما یا شریک)، نه کارکنان؛ برای ناظر پروژه و درخواست بازدید."""
+    return bool(user is not None and user.is_authenticated and not user.is_superuser
+                and user.role in ("client", "partner"))
 
 
 def cap_required(capability):

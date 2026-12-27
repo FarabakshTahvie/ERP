@@ -15,7 +15,7 @@ from finance.work_queue import OVERDUE_INVOICE_DAYS, days_since, overdue_invoice
 from inventory.services import low_stock_items_count
 from notifications.models import Notification
 from projects.delivery_schedule import awaiting_qs as awaiting_schedule_qs
-from projects.models import Project, ProjectStage, StageApproval, StageEvent, StageKind
+from projects.models import Project, ProjectStage, StageApproval, StageEvent, StageKind, VisitRequest
 from utils.jalali import to_fa_digits
 from utils.utils import separate_digits
 
@@ -150,6 +150,15 @@ def attention_items(stats, now=None):
         rows=[{**_stage_row(s, now), "url": _project_url(s.project_id) + "#delivery-schedule"}
               for s in waiting[:LIST_LIMIT]],
         oldest_days=days_since(waiting[0].started_at, now=now) if waiting else None)
+
+    visits = (VisitRequest.objects.filter(status=VisitRequest.Status.PENDING)
+              .select_related("party").order_by("created_at"))
+    first = visits.first()
+    add("visit_requests", "درخواست بازدید منتظر بررسی", visits.count(), group="project",
+        url=reverse("projects:visit_requests"), hint="به پروژه تبدیل یا با دلیل رد کنید.",
+        rows=[{"title": f"{v.project_name} — {v.party.name}", "sub": _fa(f"{_since(v.created_at, now)} روز"),
+               "url": reverse("projects:visit_request_detail", args=[v.pk])} for v in visits[:LIST_LIMIT]],
+        oldest_days=days_since(first.created_at, now=now) if first else None)
 
     pending = work_queue.pending_payments_qs()
     oldest = pending.values_list("created_at", flat=True).first()

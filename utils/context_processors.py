@@ -24,6 +24,11 @@ def _new_orders_count():
     return SaleOrder.objects.filter(status=SaleOrder.Status.NEW).count()
 
 
+def _pending_visit_requests_count():
+    from projects.models import VisitRequest
+    return VisitRequest.objects.filter(status=VisitRequest.Status.PENDING).count()
+
+
 def _messenger_unread(user):
     from messenger.services import unread_total
     return unread_total(user)
@@ -65,6 +70,8 @@ def site_info(request):
             ctx["pending_payments_nav_count"] = SimpleLazyObject(_pending_payments_count)
         if caps["orders_manage"]:
             ctx["new_orders_nav_count"] = SimpleLazyObject(_new_orders_count)
+        if caps["visit_requests_manage"]:
+            ctx["new_visit_requests_nav_count"] = SimpleLazyObject(_pending_visit_requests_count)
         ctx["unread_notifications_count"] = SimpleLazyObject(lambda: _unread_notifications_count(user))
         ctx["GATEWAY_ENABLED"] = SimpleLazyObject(_gateway_enabled)
         if caps.get("messenger_use"):

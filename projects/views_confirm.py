@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from core.capabilities import can
-from . import confirmations, delivery_schedule, shipping_slip
+from . import confirmations, delivery_schedule, shipping_slip, supervisors
 from .models import Project, ProjectFile, ProjectStage, StageConfirmation, StageKind
 
 D = StageConfirmation.Decision
@@ -26,7 +26,7 @@ def _conf_or_404(stage_id):
 def stage_confirmation(request, stage_id):
     conf = _conf_or_404(stage_id)
     stage, project = conf.stage, conf.stage.project
-    is_owner = confirmations.is_recipient_party(request.user, project)
+    is_owner = supervisors.can_act_for_customer(request.user, project)
     if not (is_owner or can(request.user, "accounting.access")):
         raise Http404
 
@@ -67,7 +67,7 @@ def stage_confirmation(request, stage_id):
 def confirmation_image(request, stage_id, file_id):
     conf = get_object_or_404(StageConfirmation.objects.select_related("stage__project"),
                              stage_id=stage_id, stage__kind__in=(StageKind.INSTALL, StageKind.DELIVERY))
-    if not (confirmations.is_recipient_party(request.user, conf.stage.project)
+    if not (supervisors.can_act_for_customer(request.user, conf.stage.project)
             or can(request.user, "accounting.access")):
         raise Http404
     f = get_object_or_404(ProjectFile, pk=file_id, stage_id=stage_id, kind=ProjectFile.Kind.IMAGE)

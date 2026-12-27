@@ -38,6 +38,10 @@ class NotificationType(models.TextChoices):
     SALE_INVOICE_ISSUED = "sale_invoice_issued", "صدور فاکتور فروش"
     SALE_PAYMENT_SUBMITTED = "sale_payment_submitted", "پرداخت فروش منتظر بررسی"
     DELIVERY_SCHEDULE_REQUEST = "delivery_schedule_request", "تعیین زمان ارسال"
+    SUPERVISOR_INVITED = "supervisor_invited", "معرفی ناظر پروژه"
+    SUPERVISOR_UPDATE = "supervisor_update", "رویداد پروژه برای ناظر"
+    VISIT_REQUEST_NEW = "visit_request_new", "درخواست بازدید جدید"
+    VISIT_REQUEST_REVIEWED = "visit_request_reviewed", "نتیجه‌ی درخواست بازدید"
 
 
 class ChannelPolicy(models.TextChoices):

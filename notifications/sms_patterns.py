@@ -85,4 +85,14 @@ SMS_PATTERNS = {
             "farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
         ),
     },
+    # قالب هنوز در sms.ir ساخته نشده. فقط کد عددی را در pattern_code بگذارید.
+    "project_supervisor_invite": {
+        "pattern_code": "",
+        "parameters": ["PROJECT", "username", "password", "LINK"],
+        "reference_text": (
+            "شما ناظر پروژه %PROJECT% شدید.\n"
+            "یوزرنیم: %username%\nپسورد: %password%\n"
+            "لینک: farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
+        ),
+    },
 }
