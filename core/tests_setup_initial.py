@@ -21,9 +21,9 @@ class SetupInitialDataTests(TestCase):
         self.assertEqual(Conversation.objects.filter(is_main=True).count(), 1)
         self.assertEqual(Warehouse.objects.filter(is_default=True).count(), 1)
         self.assertEqual(Party.objects.filter(is_internal=True).count(), 1)
-        self.assertEqual(NotificationPolicy.objects.count(), 12)
+        self.assertEqual(NotificationPolicy.objects.count(), 20)
         tpl = WorkflowTemplate.objects.get(is_default=True)
-        self.assertEqual((tpl.name, tpl.steps.count()), ("گردش‌کار v3", 12))
+        self.assertEqual((tpl.name, tpl.steps.count()), ("گردش‌کار v3", 13))
         self.assertTrue(Specialty.objects.filter(name__in=["حسابدار", "انباردار", "پذیرش"]).count() == 3)
         self.assertEqual(MarginRule.objects.count(), 0)
 
