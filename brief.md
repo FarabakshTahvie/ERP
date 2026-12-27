@@ -1,1082 +1,2144 @@
-# نقشه‌ی راه اجرایی: بازطراحی UX پنل مدیر و حسابدار «فرابخش تهویه»
+# بریف اجرایی: مرحله‌ی «تعیین زمان ارسال» در پروژه‌ی FaraBakhsh
 
-**مخاطب:** دستیار کدنویس (Claude Code) با دسترسی کامل به ریپو.
+## ۰) هدف و تصمیم‌های این فاز
 
-**منبع:** این سند از روی خواندن کد و مستندات پروژه نوشته شده و هیچ کدی اجرا نشده است. هر جا کد واقعی با این سند فرق داشت، کد معتبر است: **توقف و گزارش کن، حدس نزن.**
+**هدف:** بعد از «مونتاژ» و پیش از «حواله انبار» مرحله‌ی «تعیین زمان ارسال» اضافه شود. با فعال‌شدن آن، طرف‌حسابِ صورت‌حساب پیامک و لینک می‌گیرد. تاریخ و ساعت ارسال را خود او، مدیر یا حسابدار ثبت می‌کند و پروژه به «حواله انبار» می‌رود.
 
----
+**تصمیم‌های قطعی (Claude Code حق تغییرشان را ندارد):**
 
-## ۰. شیوه‌ی اجرا
-
-- فازها به ترتیب ۰ تا ۹ اجرا می‌شوند. هر فاز شاخه‌ی خودش (`ux/p<N>-<name>`) را از `main` تازه می‌گیرد و PR جدا دارد.
-- هر push یا merge به `main` یعنی deploy روی سایت زنده. بدون اجازه‌ی صریح کاربر push و merge به `main` ممنوع است.
-- گام صفر هر فاز این است:
-  1. `git status --short` و `git log --oneline -5`.
-  2. اجرای تست‌ها و ثبت تعداد پایه.
-  3. خواندن فایل‌های «اول بخوان» و grep‌های خواسته‌شده.
-  4. گزارش کوتاه یافته‌ها و تعارض‌ها، پیش از هر تغییر.
-- بعد از هر فاز متوقف شو و منتظر تأیید کاربر بمان.
-- امضای تابع، ساختار داده و رفتار فایلی را که نخوانده‌ای فرض نکن.
+1. داده روی خود `ProjectStage` ذخیره می‌شود (مثل `carrier_user` و `warehouse`). مدل جدیدی ساخته نمی‌شود.
+2. وضعیت مرحله‌ی منتظر `IN_PROGRESS` است و مسئول و کاندیدا ندارد. از `WAITING_APPROVAL` استفاده نمی‌شود، چون به `StageApproval` گره خورده است.
+3. پروژه‌های موجود مرحله‌ی جدید نمی‌گیرند. فقط پروژه‌هایی که بعد از اجرای `setup_workflow_v3` ساخته می‌شوند آن را دارند.
+4. طرف‌حساب فقط یک‌بار ثبت می‌کند. تغییر بعدی فقط از دفتر است.
+5. ساعت از ۰۸:۰۰ تا ۱۷:۰۰ در بازه‌های نیم‌ساعته انتخاب می‌شود (ساعت کاری `COMPANY_CONTACT`). تاریخ از امروز تا ۹۰ روز بعد مجاز است. محدودیتی برای جمعه و تعطیلات نیست.
+6. ثبت و ویرایش از سمت دفتر دلیل اجباری دارد (قانون ۴۶ دیزاین سیستم).
+7. دفتر تا پیش از تکمیل «ارسال به مشتری» می‌تواند زمان را ویرایش کند.
+8. تا وقتی کد قالب پیامک خالی است، اعلان «فقط داخل برنامه» ثبت می‌شود و «ناموفق» حساب نمی‌شود. بعد از ثبت کد، برای پروژه‌هایی که از قبل منتظرند پیامک خودکار فرستاده نمی‌شود.
+9. PDF حواله انبار تغییر نمی‌کند.
 
 ---
 
-## ۱. قوانین ثابت و خط قرمزها
+## ۱) شاخه‌ی پیشنهادی
 
-### ۱.۱ بخش‌هایی که تغییر اساسی نمی‌کنند
+```
+feature/delivery-schedule
+```
 
-| بخش | تنها تغییر مجاز |
+ساخت شاخه با `git switch -c feature/delivery-schedule` فقط وقتی مجاز است که working tree تمیز باشد. بدون اجازه‌ی صریح کاربر commit نکن.
+
+---
+
+## ۲) قوانین سختگیرانه برای Claude Code
+
+1. **Read Whitelist:** فقط فایل‌های جدول بخش ۳ را باز کن. خروجی `grep`های گام صفر هم مجاز است. برای باز کردن هر فایل دیگر اول اجازه بگیر. فایل `.env` را هرگز نخوان و چاپ نکن.
+2. **Edit Whitelist:** فقط فایل‌های جدول بخش ۴ را بساز یا ویرایش کن. هیچ فایلی حذف نمی‌شود. refactor، تمیزکاری، مرتب‌سازی import و فرمت‌کردن خارج از تغییرات بریف ممنوع است.
+3. **قفل محدوده:** فقط همین کار انجام شود. این‌ها نباید نقض شوند:
+   - قوانین طلایی `README.md`
+   - `docs/DESIGN_SYSTEM.md`
+   - قانون قابلیت‌ها: مقایسه‌ی مستقیم `role` یا `is_staff` در کد تازه ممنوع است.
+   - قانون `utils/navigation.py`: هر URL تازه باید طبقه‌بندی شود.
+   - ترتیب وابستگی اپ‌ها: import از اپ بالادست به پایین‌دست فقط داخل تابع، مطابق الگوی موجود.
+4. **عدم حدس:** اگر کد واقعی با مفروضات گام صفر یا با بلوک‌های «پیدا کن» فرق داشت، متوقف شو و تعارض را با مسیر فایل، شماره‌ی خط و متن واقعی گزارش بده.
+5. **کنترل Git:** هیچ `push`، `merge`، `rebase`، `pull`، `reset`، `stash`، `checkout -- <file>` یا `clean` اجرا نکن. `push` روی `main` دیپلوی خودکار سرور را راه می‌اندازد.
+6. **بدون پکیج جدید:** `pip install`، `pnpm install` و `pnpm add` بدون اجازه ممنوع است.
+7. **فقط دیتابیس لوکال:** `migrate` و دستورهای `setup_*` فقط روی دیتابیس لوکال اجرا شوند.
+
+---
+
+## ۳) Read Whitelist
+
+علاوه بر همه‌ی فایل‌های Edit Whitelist:
+
+| فایل | دلیل |
 |---|---|
-| وب‌سایت عمومی (`website`) | هیچ |
-| فرم ثبت و ویرایش پروژه، فرم‌های کارگاهی مراحل، تحویل راننده | جایگزینی لینک بازگشت دستی با Breadcrumb، و افزودن کنترل‌های مدیریتی مرحله (فاز ۵) |
-| `client_home` و همه‌ی `portal_*` | هیچ. هدر و منوی حساب مشتری هم مثل امروز می‌ماند |
-| `technician_home` | فقط مرتب‌کردن دکمه‌ها (فاز ۲) |
-| ورود و بازیابی رمز | هیچ |
-| `/admin/` | هیچ |
-| `messenger` و `filemanager` | فقط در دسترس ماندن لینک آن‌ها در ناوبری |
+| `README.md`، `docs/DESIGN_SYSTEM.md`، `docs/ICONS.md`، `docs/SMS_TEMPLATES.md` | قوانین |
+| `projects/confirmations.py`، `projects/shipping_slip.py`، `projects/ops.py` | الگوی سرویس |
+| `projects/usage.py`، `projects/proforma.py`، `projects/signals.py`، `projects/admin.py` | بررسی تداخل با نوع مرحله‌ی جدید |
+| `projects/tests.py` | تست موجود |
+| `dashboard/views.py`، `dashboard/tests.py`، `templates/dashboard/overview.html` | ساختار «منتظر اقدام» |
+| `notifications/views.py` | رفتار لینک `/s/<code>` |
+| `finance/services.py` (فقط grep) | ساخت حساب طرف‌حساب |
+| `utils/generic_table.py`، `utils/context_processors.py` | نام پارامتر فیلتر و `caps` |
+| `utils/tests.py`، `utils/test_helpers.py`، `utils/form_response.py`، `utils/jalali.py`، `utils/jalali_forms.py` | تست‌ها و ابزار مشترک |
+| `static/icons/sprite.svg` (فقط grep) | وجود آیکون‌ها |
+| `static/js/dialog_form.js`، `static/js/dialog_open.js`، `static/js/jalali_picker.js` | رفتار پنجره و تقویم |
+| `templates/base.html` | اسکریپت‌های سراسری |
+| `templates/projects/shipping_slip_pdf.html`، `templates/projects/partials/shipping_slip_form.html`، `templates/projects/partials/stage_carrier.html` | فقط اطمینان از عدم تداخل |
+| `core/tests*.py` | تست ماتریسی قابلیت‌ها |
+| `core/management/commands/seed_demo_data.py` | تکمیل خودکار مراحل |
+| `projects/migrations/`، `notifications/migrations/` | آخرین مایگریشن |
+| `package.json` | نام اسکریپت build |
+| فایل‌های تستی که `grep`های گام صفر برمی‌گردانند | اثر مرحله‌ی تازه |
 
-`base.html`، `generic_table` و `input.css` مشترک‌اند. بعد از تغییر هر کدام، صفحه‌های جدول بالا را هم بسنج.
+---
 
-### ۱.۲ حفظ داده، فیلدها و هشدارها
+## ۴) Edit Whitelist
 
-- **جابه‌جایی مجاز است، حذف ممنوع.** هیچ ستون، فیلد، گزینه، آمار، فیلتر، خروجی، لینک اقدام یا هشداری حذف یا کوتاه نمی‌شود.
-- پیش از بازنویسی هر تمپلیت یک **سیاهه‌ی داده** بساز: همه‌ی متغیرهای نمایشی، `name=`های فرم، لینک‌ها، دکمه‌ها و هشدارها. بعد از بازنویسی تک‌تک تطبیق بده و سیاهه را در گزارش بیاور.
-- فقط **فرم‌های اقدام** به `<dialog>` می‌روند. داده‌ها روی خود صفحه می‌مانند.
-- این هشدارها همیشه می‌مانند. متن بلند می‌تواند به «یک خط دقیق + `<details>`» تبدیل شود:
-  - ماهیت پرداخت اعتباری.
-  - قانون ۴۲ (بدون بج، رنگ یا واژه‌ی سود و زیان روی نتیجه‌ی مالی).
-  - سه راه حل کسری در تسویه.
-  - «مبلغ را از روی رسید بنویسید».
-  - معلق‌ها و لغوشده‌ها در آمار عملکرد نیستند.
-  - عدم هم‌خوانی انبار (`integrity`). این هشدار هرگز داخل بخش جمع‌شده نمی‌رود.
-  - عبور از سقف اعتبار.
-  - اثر لغو فاکتور.
+**فایل‌های جدید:**
 
-### ۱.۳ دیزاین و رابط
+| فایل | محتوا |
+|---|---|
+| `projects/delivery_schedule.py` | قوانین زمان ارسال |
+| `projects/views_schedule.py` | دو ویو |
+| `projects/tests_delivery_schedule.py` | تست‌ها |
+| `templates/projects/portal_delivery_schedule.html` | صفحه‌ی طرف‌حساب |
+| `templates/projects/partials/delivery_schedule_card.html` | کارت صفحه‌ی پروژه‌ی کارکنان |
+| `templates/projects/partials/delivery_schedule_fields.html` | فیلدهای مشترک |
+| `projects/migrations/NNNN_stage_delivery_schedule.py` | خروجی `makemigrations` |
+| `notifications/migrations/NNNN_delivery_schedule_request.py` | خروجی `makemigrations` |
 
-- مرجع `docs/DESIGN_SYSTEM.md` و `static/src/input.css` است. پالت و فونت تازه نساز.
-- از `skills/unslop/` فقط حالت **Polish** استفاده می‌شود. امضای محصول: هر کار منتظر «سن» خودش را نشان می‌دهد («۴ روز»).
-- کارت `fb-card fb-pad` است و روی `fb-*` هیچ `rounded-*` یا `shadow-*` نمی‌آید.
-- در هر ناحیه یک `btn-primary`. رد و حذف `btn-soft btn-error`. «افزودن ردیف» `btn btn-dash btn-primary` تمام‌عرض.
-- کلاس‌های حذف‌شده‌ی daisyUI 5 و Tailwind v4 ممنوع‌اند.
-- کادر مبلغ `data-money maxlength="12"`، اعشاری `data-decimal`، کد رقمی `data-digits`. `type="number"` برای مبلغ ممنوع.
-- فرم داخل فرم ممنوع است.
-- روی تب‌های radio از `flex-nowrap` استفاده نکن.
-- واژه‌های ممنوع در UI: «اختیاری»، «فعلاً»، «FIFO»، «اسنپ‌شات»، «اتمیک»، «Claim»، «سود/زیان».
-- کلاس‌های سفارشی تازه با پیشوند `fb-` و داخل `@layer components`.
-- هر فایل JS تازه با `@source` در `input.css` ثبت شود.
-- آیکون فقط از `sprite.svg`. آیکون تازه هم به sprite و هم به `docs/ICONS.md` اضافه شود.
+**ویرایش:**
 
-### ۱.۴ دسترسی، ناوبری و امنیت
+| گروه | فایل‌ها |
+|---|---|
+| projects | `models.py`، `workflow_v3.py`، `management/commands/setup_workflow_v3.py`، `services.py`، `stage_ops.py`، `stage_move.py`، `list_views.py`، `urls.py`، `views.py`، `views_ops.py`، `views_confirm.py` |
+| سایر Python | `core/capabilities.py`، `dashboard/services.py`، `notifications/models.py`، `notifications/services.py`، `notifications/sms_patterns.py`، `notifications/management/commands/setup_notification_policies.py`، `utils/sms.py`، `utils/views.py`، `utils/navigation.py` |
+| templates | `client_home.html`، `projects/portal_progress.html`، `projects/staff_project_overview.html`، `projects/delivery_task.html`، `projects/final_review.html`، `projects/portal_stage_confirmation.html` |
+| مستندات | `docs/SMS_TEMPLATES.md`، `README.md` |
 
-- هر تصمیم دسترسی فقط از `core/capabilities.py` است (`can`، `cap_required`، `caps.*`). مقایسه‌ی `role` یا `is_staff` برای دسترسی ممنوع، در تمپلیت هم.
-- قابلیت‌های تازه، هر کدام با ردیفی در `EXPECTED` تست ماتریسی:
+**ویرایش مشروط (فقط با شرط ذکرشده):**
 
-| قابلیت | چه کسی | فاز |
+| فایل | شرط |
+|---|---|
+| فایل تست ماتریسی قابلیت‌ها در `core/` | اگر وجود دارد: فقط یک ردیف `delivery.schedule` |
+| `core/management/commands/seed_demo_data.py` | فقط اگر در حلقه همه‌ی مراحل را تکمیل می‌کند (گام ۱۵) |
+| تست‌های موجود | فقط اگر شکستشان صرفاً از مرحله‌ی تازه است (تعداد مراحل، ترتیب، یا نیاز به ثبت زمان). سست‌کردن یا حذف assertion ممنوع است. |
+
+---
+
+## ۵) گام صفر: پیش‌نیازها و راستی‌آزمایی (پیش از هر ویرایش)
+
+### ۵٫۱ وضعیت مخزن
+
+```bash
+git status --porcelain
+git branch --show-current
+git log --oneline -3
+```
+
+اگر working tree تمیز نیست، متوقف شو.
+
+### ۵٫۲ محیط لوکال
+
+```bash
+python manage.py shell -c "from django.conf import settings; print(settings.DEBUG, settings.DATABASES['default'].get('HOST'), settings.DATABASES['default']['NAME'])"
+```
+
+انتظار: `DEBUG=True` و HOST برابر `127.0.0.1` یا `localhost`. در غیر این صورت متوقف شو.
+
+### ۵٫۳ تست و مایگریشن پایه
+
+```bash
+python manage.py makemigrations --check --dry-run
+ls projects/migrations notifications/migrations
+git ls-files projects/migrations notifications/migrations
+python manage.py showmigrations projects notifications
+python manage.py test
+```
+
+تعداد تست‌ها را یادداشت کن. در این موارد متوقف شو:
+- تست پایه قرمز است.
+- مایگریشنِ ساخته‌نشده وجود دارد.
+- پوشه‌ی مایگریشن در git نیست. ساختار ارسالی این دو پوشه را فهرست نکرده بود.
+
+### ۵٫۴ گردش‌کار فعلی دیتابیس
+
+```bash
+python manage.py shell -c "
+from projects.models import WorkflowTemplate as T
+for t in T.objects.all():
+    print(t.pk, t.name, t.is_default, list(t.steps.order_by('order').values_list('order','kind','title')))
+"
+```
+
+انتظار برای «گردش‌کار v3» (اگر وجود دارد): ۱۲ مرحله، `assembly` در ترتیب ۸ و `shipping` در ترتیب ۹. اگر فرق داشت، متوقف شو.
+
+### ۵٫۵ مصرف‌کننده‌های احتمالی
+
+```bash
+grep -rnE "StageKind\.|needs_manual_assignment|assigned_to__isnull|active_stages_qs|unassigned_stages|stale_stages" --include=*.py --include=*.html . | grep -vE "node_modules|venv|/migrations/"
+grep -rnE "build_workflow_v3|setup_workflow_v3|step_template__order|steps\.count|GCODE|ASSEMBLY" --include=*.py . | grep -vE "venv|/migrations/"
+grep -rnE "notify_stage_responsible|advance_stage\(|complete_stage\(" --include=*.py . | grep -vE "venv|/migrations/"
+grep -rn "CAPABILITIES" --include=*.py . | grep -v venv
+grep -rn "notification_type" --include=*.py --include=*.html notifications templates dashboard
+grep -n "def ensure_billed_party_account" -A40 finance/services.py
+```
+
+اگر جایی پیدا شد که با مرحله‌ی بدون مسئول غلط رفتار می‌کند و این بریف آن را پوشش نداده، متوقف شو.
+
+### ۵٫۶ آیکون‌ها
+
+```bash
+for i in calendar clock check-circle alert-circle info phone pencil; do
+  grep -q "id=\"$i\"" static/icons/sprite.svg && echo "OK $i" || echo "MISSING $i"
+done
+```
+
+اگر `MISSING` دیدی متوقف شو. sprite را ویرایش نکن.
+
+### ۵٫۷ مفروضاتی که باید تأیید شوند
+
+| # | فرض | محل بررسی |
 |---|---|---|
-| `staff.nav` | مدیر یا هر کارمند | ۲ |
-| `projects.view_all` | مدیر یا حسابدار | ۴ |
-| `tasks.view_all` | فقط مدیر | ۹ |
+| ۱ | `caps` در تمپلیت نام قابلیت را با `_` می‌دهد (`caps.stages_assign`) | `utils/context_processors.py` |
+| ۲ | پارامتر فیلتر جدول `<prefix>f_<filter_key>` است و فیلتر `select` روی فیلد annotate‌شده (با `filter_field`) کار می‌کند؛ مثل `ds_f_no_owner=1` | `utils/generic_table.py`، `dashboard/views.py` |
+| ۳ | `overview.html` کارت‌های «منتظر اقدام» را عمومی و از روی `attention` می‌سازد و شاخه‌ی وابسته به `key` ندارد که کلید ناشناخته را خراب کند | `templates/dashboard/overview.html` |
+| ۴ | `notifications:track_click` به `real_target_url` ریدایرکت می‌کند و مسیر `/portal/...` را رد نمی‌کند | `notifications/views.py` |
+| ۵ | `usage_context`، `install_context` و `carrier_context` برای نوع ناشناخته `None` می‌دهند | `projects/usage.py` |
+| ۶ | `dialog_open.js`، `dialog_form.js` و `jalali_picker.js` همان رفتار ارسالی را دارند | همان فایل‌ها |
 
-- هر نام URL تازه دقیقاً در یکی از `PAGE_PARENTS`، `TOP_LEVEL` یا `NON_PAGE` بیاید.
-- `next` فقط با `safe_internal_path` پذیرفته شود.
-- URL قدیمی صفحه‌ها حذف نشود (ممکن است در اعلان‌ها ذخیره شده باشد). به‌جایش ریدایرکت کن.
-- در JS از `innerHTML`، `outerHTML`، `insertAdjacentHTML`، `document.write` و `eval` برای داده استفاده نکن. فقط `createElement` و `textContent`.
-- شنونده‌ها تفویضی باشند تا بعد از swap در htmx کار کنند.
+**تعارضِ از پیش معلوم (دلیل توقف نیست):** docstring فایل `core/capabilities.py` از `core/tests_capabilities.py` نام می‌برد، ولی این فایل در ساختار ارسالی نیست. اگر تست ماتریسی جای دیگری در `core/` بود یک ردیف به آن اضافه کن. اگر اصلاً نبود فقط در گزارش بنویس.
 
-### ۱.۵ منطق کسب‌وکار (دست نخورد)
+---
 
-- قیمت فاکتور snapshot است.
-- `StockMovement` فقط افزوده می‌شود.
-- تعریف بدهی فقط `debt_invoices` است.
-- قوانین پرداخت فقط در `finance/services.py`.
-- مهلت فقط در `finance/deadline.py`.
-- `select_for_update` همراه `select_related` فقط با `of=("self",)`.
-- اعلان خودکار فقط با `notify_users`.
+## ۶) گام‌های اجرایی
 
-این سند مجوز تغییر منطق مالی یا انبار نمی‌دهد، مگر آن‌چه صریح نوشته شده است.
+### سیاهه‌ی داده
 
-### ۱.۶ قاعده‌ی تست
+| مورد | مقدار |
+|---|---|
+| نوع مرحله | `StageKind.SHIP_SCHEDULE = "ship_schedule"`، «تعیین زمان ارسال» |
+| فیلدها | `delivery_date`، `delivery_time`، `delivery_set_by`، `delivery_set_at` |
+| قابلیت | `delivery.schedule` (مدیر یا حسابدار) |
+| نوع اعلان | `NotificationType.DELIVERY_SCHEDULE_REQUEST = "delivery_schedule_request"` |
+| کلید پترن | `delivery_schedule_request`، پارامترها: `PROJECT`، `LINK` |
+| URL طرف‌حساب | `projects:portal_delivery_schedule` ← `/portal/delivery-schedule/<stage_id>/` |
+| URL دفتر | `projects:delivery_schedule_set` ← `/staff/stages/<stage_id>/delivery-schedule/` |
+| نام فیلدهای فرم | `delivery_date`، `delivery_time`، `reason` (فقط دفتر)، `next` |
+| کلید «منتظر اقدام» | `ship_schedule`، گروه `project`، سطح `warning` |
+| فیلتر فهرست پروژه‌ها | `?pj_f_ship_wait=1` |
+| لنگر صفحه | `#delivery-schedule` |
+| آیکون‌ها | `calendar`، `check-circle`، `info`، `alert-circle` |
 
-- **تست لازم:** دسترسی و امنیت (۴۰۴/۳۰۲ برای هر نقش)، صحت اعداد، جریان داده (ارسال و حفظ فرم) و بازگشت‌نخوردن باگ واقعی.
-- **تست ممنوع:** متن دکمه، کلاس CSS، چیدمان.
-- تست قدیمیِ وابسته به ساختار قبلی **بازنویسی** شود، نه حذفِ بی‌دلیل. تعداد تست بی‌دلیل کم نشود.
-- برای هر قانون دسترسی یا مالی تازه یک mutation دستی بزن: شرط را بشکن، قرمز شدن تست را ببین، برگردان.
-- هیچ رکوردی در دیتابیس واقعی برای آزمایش نساز.
+---
 
-### ۱.۷ بررسی و گزارش پایان هر فاز
+### گام ۱: `projects/models.py`
 
-با پایتون ۳.۱۲ محیط `.venv` پروژه:
+در `StageKind` **پیدا کن:**
+
+```python
+    ASSEMBLY = "assembly", "مونتاژ"
+```
+
+**جایگزین کن:**
+
+```python
+    ASSEMBLY = "assembly", "مونتاژ"
+    SHIP_SCHEDULE = "ship_schedule", "تعیین زمان ارسال"
+```
+
+در `ProjectStage`، **بعد از** این بلوک:
+
+```python
+    warehouse = models.ForeignKey('inventory.Warehouse', null=True, blank=True, on_delete=models.SET_NULL,
+                                  related_name="+", verbose_name="انبار (فقط برای حواله)")
+```
+
+**اضافه کن:**
+
+```python
+    delivery_date = models.DateField(null=True, blank=True, verbose_name="تاریخ ارسال")
+    delivery_time = models.TimeField(null=True, blank=True, verbose_name="ساعت ارسال")
+    delivery_set_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="+", verbose_name="ثبت‌کننده‌ی زمان ارسال")
+    delivery_set_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان ثبت زمان ارسال")
+```
+
+**پیدا کن:**
+
+```python
+    @property
+    def needs_manual_assignment(self):
+        return (
+            self.status == self.Status.IN_PROGRESS
+            and self.assigned_to_id is None
+```
+
+**جایگزین کن:**
+
+```python
+    @property
+    def needs_manual_assignment(self):
+        return (
+            self.kind != StageKind.SHIP_SCHEDULE   # منتظر مشتری است؛ مسئول اجرایی ندارد
+            and self.status == self.Status.IN_PROGRESS
+            and self.assigned_to_id is None
+```
+
+---
+
+### گام ۲: `projects/workflow_v3.py` (جایگزینی کامل فایل)
+
+نکته: `update_or_create` بر اساس `order` است. درج ساده‌ی مرحله، ردیف «حواله انبار» را بازنویسی می‌کرد و `ProjectStage.step_template`های موجود به مرحله‌ی اشتباه اشاره می‌کردند. به همین دلیل ردیف‌ها اول از آخر به اول جابه‌جا می‌شوند تا PKها حفظ شوند.
+
+```python
+from django.db import transaction
+
+from core.models import Specialty
+from .models import ProjectStage, StageKind, WorkflowStepTemplate, WorkflowTemplate
+
+TEMPLATE_NAME = "گردش‌کار v3"
+LEGACY_V2_NAME = "گردش‌کار v2"
+VISITOR_SPECIALTY_NAME = "بازدیدکننده"
+ACCOUNTANT_SPECIALTY_NAME = "حسابدار"
+A = WorkflowStepTemplate.ApprovalBy
+
+STEPS = [
+    dict(title="بازدید کارگاهی", client_label="بازدید و اندازه‌گیری", kind=StageKind.VISIT,
+         specialty=VISITOR_SPECIALTY_NAME, estimated_duration_hours=4),
+    dict(title="صدور پیش‌فاکتور", client_label="صدور پیش‌فاکتور", kind=StageKind.PROFORMA,
+         specialty=ACCOUNTANT_SPECIALTY_NAME, estimated_duration_hours=4),
+    dict(title="تایید پیش‌فاکتور و انتخاب روش پرداخت", client_label="تایید پیش‌فاکتور",
+         approval_by=A.CHOOSE_AT_RUNTIME, requires_payment_selection=True),
+    dict(title="طراحی اولیه اتوکد", client_label="طراحی اولیه", kind=StageKind.DESIGN_INITIAL,
+         specialty="طراح اتوکد", allows_file_upload=True, estimated_duration_hours=8),
+    dict(title="تکمیل طراحی", client_label="طراحی نهایی", specialty="طراح اتوکد",
+         allows_file_upload=True, estimated_duration_hours=8),
+    dict(title="جی‌کدگیری", client_label="آماده‌سازی برش (جی‌کدگیری)", kind=StageKind.GCODE,
+         specialty="اپراتور CNC", allows_file_upload=True, estimated_duration_hours=8),
+    dict(title="برش‌کاری", client_label="برش", kind=StageKind.CUTTING, specialty="کانال‌کش",
+         estimated_duration_hours=8),
+    dict(title="مونتاژ", client_label="مونتاژ", kind=StageKind.ASSEMBLY, specialty="مونتاژکار",
+         estimated_duration_hours=8),
+    dict(title="تعیین زمان ارسال", client_label="تعیین زمان ارسال", kind=StageKind.SHIP_SCHEDULE),
+    dict(title="حواله انبار", kind=StageKind.SHIPPING, specialty="انباردار", client_visible=False,
+         estimated_duration_hours=2),
+    dict(title="ارسال به مشتری", client_label="ارسال به محل نصب", kind=StageKind.DELIVERY, specialty="راننده",
+         estimated_duration_hours=4),
+    dict(title="نصب", client_label="نصب نهایی", kind=StageKind.INSTALL, specialty="نصاب",
+         estimated_duration_hours=8),
+    dict(title="بازبینی نهایی", client_label="بازبینی نهایی", kind=StageKind.FINAL_REVIEW,
+         specialty=ACCOUNTANT_SPECIALTY_NAME, client_visible=False),
+]
+
+BASE = dict(kind=StageKind.GENERIC, assign_to_project_creator=False, approval_by=A.NONE,
+            requires_payment_selection=False, allows_file_upload=False, client_visible=True,
+            estimated_duration_hours=None, client_label="", on_reject_go_to=None)
+
+
+def _make_room_for_schedule(template):
+    """در قالب قدیمی، جای مرحله‌ی «تعیین زمان ارسال» را با جابه‌جایی ترتیب باز می‌کند.
+    خود ردیف‌ها (و PKها) می‌مانند تا ProjectStage.step_template پروژه‌های موجود درست بماند."""
+    position = next((i for i, s in enumerate(STEPS, start=1) if s.get("kind") == StageKind.SHIP_SCHEDULE), None)
+    if position is None or template.steps.filter(kind=StageKind.SHIP_SCHEDULE).exists():
+        return
+    steps = list(template.steps.order_by("order"))
+    if not steps:
+        return
+    orders = {s.kind: s.order for s in steps}
+    if orders.get(StageKind.ASSEMBLY) != position - 1 or orders.get(StageKind.SHIPPING) != position:
+        raise ValueError("ساختار قالب «گردش‌کار v3» با نسخه‌ی مورد انتظار یکی نیست؛ "
+                         "برای جلوگیری از خراب‌شدن مراحل هیچ تغییری انجام نشد.")
+    for step in reversed(steps):   # از آخر به اول تا unique(template, order) نقض نشود
+        if step.order >= position:
+            step.order += 1
+            step.save(update_fields=["order"])
+
+
+@transaction.atomic
+def build_workflow_v3(*, make_default=False):
+    """idempotent: اجرای دوباره، مراحل قالب را طبق STEPS به‌روز می‌کند. خروجی: (template, created)"""
+    template, created = WorkflowTemplate.objects.get_or_create(name=TEMPLATE_NAME)
+    _make_room_for_schedule(template)
+    for order, spec in enumerate(STEPS, start=1):
+        spec = dict(spec)
+        name = spec.pop("specialty", None)
+        specialty = Specialty.objects.get_or_create(name=name)[0] if name else None
+        WorkflowStepTemplate.objects.update_or_create(
+            template=template, order=order, defaults={**BASE, "responsible_specialty": specialty, **spec})
+    if make_default:
+        WorkflowTemplate.objects.exclude(pk=template.pk).update(is_default=False)
+        template.is_default = True
+        template.save(update_fields=["is_default"])
+    return template, created
+
+
+def drop_unused_v2():
+    """قالب v2 را فقط وقتی هیچ پروژه یا مرحله‌ای به آن وصل نیست پاک می‌کند. خروجی: True اگر پاک شد."""
+    old = WorkflowTemplate.objects.filter(name=LEGACY_V2_NAME).first()
+    if old is None:
+        return False
+    if old.projects.exists() or ProjectStage.objects.filter(step_template__template=old).exists():
+        return False
+    old.delete()
+    return True
+```
+
+### گام ۳: `projects/management/commands/setup_workflow_v3.py`
+
+**پیدا کن:**
+
+```python
+from django.core.management.base import BaseCommand
+```
+
+**جایگزین کن:**
+
+```python
+from django.core.management.base import BaseCommand, CommandError
+```
+
+**پیدا کن:**
+
+```python
+        template, created = build_workflow_v3(make_default=options["make_default"])
+```
+
+**جایگزین کن:**
+
+```python
+        try:
+            template, created = build_workflow_v3(make_default=options["make_default"])
+        except ValueError as e:
+            raise CommandError(str(e))
+```
+
+---
+
+### گام ۴: `core/capabilities.py`
+
+**بعد از** خط `"invoice.adjust": _manager_or_accountant,` **اضافه کن:**
+
+```python
+    "delivery.schedule": _manager_or_accountant,   # ثبت و ویرایش تاریخ و ساعت ارسال پروژه از سمت دفتر
+```
+
+---
+
+### گام ۵: `projects/delivery_schedule.py` (فایل جدید)
+
+```python
+"""
+زمان ارسال پروژه: تنها جای قوانین ثبت و ویرایش تاریخ و ساعت ارسال و درخواست آن از مشتری.
+داده روی مرحله‌ی «تعیین زمان ارسال» (kind = ship_schedule) می‌ماند.
+"""
+from datetime import time, timedelta
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from core.capabilities import can
+from utils.jalali import jalali_str, to_fa_digits
+from utils.jalali_forms import JalaliDateField
+from utils.utils import to_latin_digits
+
+from .confirmations import is_recipient_party
+from .models import Project, ProjectStage, StageEvent, StageKind
+from .services import advance_stage, resolve_billing_party
+
+S = ProjectStage.Status
+SLOTS = tuple(time(h, m) for h in range(8, 17) for m in (0, 30)) + (time(17, 0),)
+TIME_CHOICES = tuple((t.strftime("%H:%M"), to_fa_digits(t.strftime("%H:%M"))) for t in SLOTS)
+MAX_DAYS_AHEAD = 90
+REASON_MAX = 500
+
+
+def path(stage_id):
+    """مسیر صفحه‌ی مشتری؛ با URL «portal_delivery_schedule» یکی است (تست نگهبان دارد)."""
+    return f"/portal/delivery-schedule/{stage_id}/"
+
+
+def schedule_stage(project):
+    return project.stages.filter(kind=StageKind.SHIP_SCHEDULE).first()
+
+
+def label(stage):
+    if stage is None or not (stage.delivery_date and stage.delivery_time):
+        return ""
+    return (f"{jalali_str(stage.delivery_date, fmt='%Y/%m/%d')} "
+            f"ساعت {to_fa_digits(stage.delivery_time.strftime('%H:%M'))}")
+
+
+def project_label(project):
+    return label(schedule_stage(project))
+
+
+def is_waiting(project, stage):
+    return (stage is not None and stage.status == S.IN_PROGRESS
+            and project.status == Project.Status.IN_PROGRESS)
+
+
+def customer_can_set(user, stage):
+    return is_waiting(stage.project, stage) and is_recipient_party(user, stage.project)
+
+
+def awaiting_qs():
+    """مرحله‌های منتظر تعیین زمان ارسال در پروژه‌های در حال اجرا."""
+    return (ProjectStage.objects
+            .filter(kind=StageKind.SHIP_SCHEDULE, status=S.IN_PROGRESS,
+                    project__status=Project.Status.IN_PROGRESS)
+            .select_related("project").order_by("started_at", "pk"))
+
+
+def pending_for_party(party):
+    """درخواست‌های باز برای داشبورد طرف‌حساب (مستقل از سقف ۶ پروژه‌ی صفحه‌ی خانه)."""
+    if party is None:
+        return []
+    from django.db.models import Q
+    qs = (awaiting_qs().filter(Q(project__partner=party) | Q(project__owner=party))
+          .select_related("project__partner", "project__owner"))
+    result = []
+    for stage in qs:
+        billing = resolve_billing_party(stage.project)
+        if billing and billing.pk == party.pk:
+            result.append(stage)
+    return result
+
+
+def _delivered(project):
+    return project.stages.filter(kind=StageKind.DELIVERY, status=S.DONE).exists()
+
+
+def _staff_window(project, stage, delivered):
+    """دفتر: هنگام انتظار، یا بعد از تکمیل تا وقتی «ارسال به مشتری» تمام نشده."""
+    if project.status != Project.Status.IN_PROGRESS:
+        return False
+    return stage.status == S.IN_PROGRESS or (stage.status == S.DONE and not delivered)
+
+
+def staff_context(user, project, stages):
+    """برای صفحه‌ی پروژه‌ی کارکنان؛ None یعنی این پروژه مرحله‌ی زمان ارسال ندارد."""
+    stage = next((s for s in stages if s.kind == StageKind.SHIP_SCHEDULE), None)
+    if stage is None:
+        return None
+    delivered = any(s.kind == StageKind.DELIVERY and s.status == S.DONE for s in stages)
+    return {
+        "stage": stage,
+        "label": label(stage),
+        "waiting": is_waiting(project, stage),
+        "can_set": can(user, "delivery.schedule") and _staff_window(project, stage, delivered),
+        "set_by": stage.delivery_set_by,
+        "date_value": jalali_str(stage.delivery_date, fmt="%Y/%m/%d") if stage.delivery_date else "",
+        "time_value": stage.delivery_time.strftime("%H:%M") if stage.delivery_time else "",
+        "time_choices": TIME_CHOICES,
+    }
+
+
+def _parse_date(raw):
+    try:
+        value = JalaliDateField().clean((raw or "").strip())
+    except ValidationError as e:
+        raise ValueError(" ".join(e.messages))
+    if value is None:
+        raise ValueError("تاریخ ارسال را انتخاب کنید.")
+    return value
+
+
+def _parse_time(raw):
+    text = to_latin_digits(raw).strip()
+    for slot in SLOTS:
+        if slot.strftime("%H:%M") == text:
+            return slot
+    raise ValueError("ساعت ارسال را از فهرست انتخاب کنید.")
+
+
+def _check_range(day, at):
+    now = timezone.localtime()
+    if day < now.date() or (day == now.date() and at <= now.time()):
+        raise ValueError("زمان ارسال باید در آینده باشد.")
+    if day > now.date() + timedelta(days=MAX_DAYS_AHEAD):
+        raise ValueError(to_fa_digits(f"تاریخ ارسال حداکثر تا {MAX_DAYS_AHEAD} روز آینده قابل انتخاب است."))
+
+
+@transaction.atomic
+def set_schedule(*, stage_id, date_raw, time_raw, actor, as_customer=False, reason=""):
+    """ثبت یا ویرایش. اگر مرحله در حال انجام باشد تکمیل می‌شود و پروژه جلو می‌رود."""
+    stage = (ProjectStage.objects.select_for_update(of=("self",)).select_related("project")
+             .filter(pk=stage_id, kind=StageKind.SHIP_SCHEDULE).first())
+    if stage is None:
+        raise ValueError("این مرحله پیدا نشد.")
+    project = stage.project
+    allowed = is_recipient_party(actor, project) if as_customer else can(actor, "delivery.schedule")
+    if not allowed:
+        raise ValueError("اجازه‌ی ثبت زمان ارسال این پروژه را ندارید.")
+    if project.status != Project.Status.IN_PROGRESS:
+        raise ValueError("پروژه در حال اجرا نیست.")
+
+    day, at = _parse_date(date_raw), _parse_time(time_raw)
+    if stage.status == S.DONE and (stage.delivery_date, stage.delivery_time) == (day, at):
+        return stage   # ارسال دوباره‌ی همان فرم
+    if as_customer and stage.status != S.IN_PROGRESS:
+        raise ValueError("زمان ارسال دیگر از این صفحه قابل تغییر نیست؛ با دفتر تماس بگیرید.")
+    if not as_customer and not _staff_window(project, stage, _delivered(project)):
+        raise ValueError("در وضعیت فعلی پروژه زمان ارسال قابل ثبت یا ویرایش نیست.")
+    _check_range(day, at)
+
+    reason = " ".join((reason or "").split())
+    if not as_customer:
+        if not reason:
+            raise ValueError("نوشتن دلیل ثبت یا تغییر زمان ارسال اجباری است.")
+        if len(reason) > REASON_MAX:
+            raise ValueError("دلیل بیش از حد طولانی است.")
+
+    old = label(stage)
+    stage.delivery_date, stage.delivery_time = day, at
+    stage.delivery_set_by, stage.delivery_set_at = actor, timezone.now()
+    new = label(stage)
+    if as_customer:
+        text = f"زمان ارسال توسط مشتری ثبت شد: {new}"
+    elif old:
+        text = f"زمان ارسال از «{old}» به «{new}» تغییر کرد — دلیل: {reason}"
+    else:
+        text = f"زمان ارسال توسط دفتر ثبت شد: {new} — دلیل: {reason}"
+
+    if stage.status == S.IN_PROGRESS:
+        return advance_stage(stage, actor=actor, new_status=S.DONE, comment=text)
+    stage.save(update_fields=["delivery_date", "delivery_time", "delivery_set_by",
+                              "delivery_set_at", "updated_at"])
+    StageEvent.objects.create(stage=stage, actor=actor, from_status=stage.status,
+                              to_status=stage.status, comment=text)
+    return stage
+
+
+def request_schedule(stage):
+    """وقتی مرحله فعال می‌شود: اعلان (پیامک) به طرف‌حساب. برای فعال‌شدن دوباره پیامک تکراری نمی‌رود."""
+    from notifications.models import Notification, NotificationType
+    from notifications.services import notify_users
+
+    project = stage.project
+    if not is_waiting(project, stage):
+        return
+    party = resolve_billing_party(project)
+    user = party.users.filter(is_active=True).first() if party else None
+    if user is None:
+        StageEvent.objects.create(
+            stage=stage, actor=None, from_status=stage.status, to_status=stage.status,
+            comment="پیامک تعیین زمان ارسال نرفت؛ طرف‌حساب حساب ورود فعال ندارد.")
+        return
+    previous = Notification.objects.filter(
+        notification_type=NotificationType.DELIVERY_SCHEDULE_REQUEST, user=user,
+        extra_data__stage_id=stage.pk)
+    if stage.delivery_set_at:   # مرحله دوباره باز شده؛ اعلان‌های قبل از آن ثبت حساب نمی‌شوند
+        previous = previous.filter(created_at__gt=stage.delivery_set_at)
+    if previous.exclude(status__in=(Notification.Status.FAILED, Notification.Status.IN_APP)).exists():
+        return
+    notify_users(
+        [user], notification_type=NotificationType.DELIVERY_SCHEDULE_REQUEST,
+        title="زمان ارسال را تعیین کنید",
+        body=f"مونتاژ پروژه «{project.name}» تمام شد. تاریخ و ساعت ارسال را تعیین کنید.",
+        real_target_url=path(stage.pk),
+        extra_data={"project_name": project.name, "stage_id": stage.pk})
+```
+
+---
+
+### گام ۶: `projects/services.py` (شش تغییر)
+
+**۶٫۱** در `advance_stage`، **بعد از** این بلوک:
+
+```python
+    if (stage.kind == StageKind.PROFORMA and new_status == ProjectStage.Status.DONE
+            and not hasattr(stage.project, "invoice")):
+        raise ValueError("پیش‌فاکتور هنوز صادر نشده است.")
+```
+
+**اضافه کن:**
+
+```python
+    if (stage.kind == StageKind.SHIP_SCHEDULE and new_status == ProjectStage.Status.DONE
+            and not (stage.delivery_date and stage.delivery_time)):
+        raise ValueError("ابتدا تاریخ و ساعت ارسال را ثبت کنید.")
+```
+
+**۶٫۲** در `_assign_stage_responsible`، **پیدا کن:**
+
+```python
+    from accounts.models import User
+    template = stage.step_template
+    if stage.kind == StageKind.DELIVERY:
+```
+
+**جایگزین کن:**
+
+```python
+    from accounts.models import User
+    template = stage.step_template
+    if stage.kind == StageKind.SHIP_SCHEDULE:   # منتظر مشتری؛ حتی مسئول ثابت قالب هم نمی‌گیرد
+        return []
+    if stage.kind == StageKind.DELIVERY:
+```
+
+**۶٫۳** در `notify_stage_responsible`، **بعد از** خط:
+
+```python
+    stage = ProjectStage.objects.select_related("project", "assigned_to").get(pk=stage.pk)
+```
+
+**اضافه کن:**
+
+```python
+    if stage.kind == StageKind.SHIP_SCHEDULE:   # به‌جای کارکنان، مشتری خبردار می‌شود
+        from .delivery_schedule import request_schedule
+        request_schedule(stage)
+        return
+```
+
+همه‌ی مسیرهای فعال‌سازی (پیشروی عادی، برگشت از انتقال، رفع تعلیق، برگشت از لغو، انتقال دستی) از همین تابع می‌گذرند.
+
+**۶٫۴** در `_activate_next_stage`، **بعد از** این بلوک:
+
+```python
+    if next_stage.kind == StageKind.DELIVERY and stage.kind == StageKind.SHIPPING and not stage.carrier_user_id:
+        _skip_external_delivery(next_stage, stage)
+        return
+```
+
+**اضافه کن:**
+
+```python
+    if next_stage.kind == StageKind.DELIVERY and stage.kind == StageKind.SHIP_SCHEDULE:
+        # حواله ممکن است با انتقال دستی زودتر از زمان‌بندی تمام شده باشد
+        ship = stage.project.stages.filter(kind=StageKind.SHIPPING).first()
+        if ship is not None and ship.status == ProjectStage.Status.DONE and not ship.carrier_user_id:
+            _skip_external_delivery(next_stage, ship)
+            return
+```
+
+**۶٫۵** داخل `claim_stage`، **بعد از** بررسی لغو پروژه (`raise ValueError("این پروژه لغو شده است.")`) **اضافه کن:**
+
+```python
+    if stage.kind == StageKind.SHIP_SCHEDULE:
+        raise ValueError("این مرحله مسئول اجرایی ندارد؛ منتظر تعیین زمان ارسال است.")
+```
+
+**۶٫۶** داخل `assign_stage`، **بعد از** این بلوک:
+
+```python
+    stage = (ProjectStage.objects.select_for_update(of=("self",))
+             .select_related("project", "step_template", "assigned_to").get(pk=stage.pk))
+```
+
+**اضافه کن:**
+
+```python
+    if stage.kind == StageKind.SHIP_SCHEDULE:
+        raise ValueError("این مرحله مسئول اجرایی ندارد؛ منتظر تعیین زمان ارسال است.")
+```
+
+---
+
+### گام ۷: `projects/stage_ops.py`
+
+در `complete_stage`، **بعد از** این بلوک:
+
+```python
+    if stage.kind == StageKind.DELIVERY and not via_delivery:
+        raise ValueError("این مرحله فقط از صفحه‌ی تحویل (دکمه‌ی «تحویل داده شد») تکمیل می‌شود.")
+```
+
+**اضافه کن:**
+
+```python
+    if stage.kind == StageKind.SHIP_SCHEDULE:
+        raise ValueError("این مرحله فقط با ثبت تاریخ و ساعت ارسال تکمیل می‌شود.")
+```
+
+### گام ۸: `projects/stage_move.py`
+
+**بعد از** تابع `_delivery_block` **اضافه کن:**
+
+```python
+def _schedule_block(stages, stage):
+    """«تعیین زمان ارسال» پیامک «مونتاژ تمام شد» می‌فرستد؛ پیش از پایان مونتاژ باز نمی‌شود."""
+    if stage.kind != StageKind.SHIP_SCHEDULE:
+        return ""
+    assembly = next((s for s in stages if s.kind == StageKind.ASSEMBLY), None)
+    if assembly is not None and assembly.status != ProjectStage.Status.DONE:
+        return "اول مونتاژ باید تمام شود"
+    return ""
+```
+
+**پیدا کن:**
+
+```python
+        reason = _delivery_block(stages, s)
+```
+
+**جایگزین کن:**
+
+```python
+        reason = _delivery_block(stages, s) or _schedule_block(stages, s)
+```
+
+---
+
+### گام ۹: `projects/views_schedule.py` (فایل جدید)
+
+```python
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import Http404
+from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_POST
+
+from core.capabilities import can, cap_required
+from utils import form_response
+from utils.navigation import keep_next, redirect_next
+
+from . import confirmations, delivery_schedule
+from .models import Project, ProjectStage, StageKind
+
+
+def _stage_or_404(stage_id):
+    return get_object_or_404(
+        ProjectStage.objects.select_related("project__partner", "project__owner"),
+        pk=stage_id, kind=StageKind.SHIP_SCHEDULE)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def portal_delivery_schedule(request, stage_id):
+    stage = _stage_or_404(stage_id)
+    project = stage.project
+    is_owner = confirmations.is_recipient_party(request.user, project)
+    if not (is_owner or can(request.user, "accounting.access")):
+        raise Http404
+
+    date_value = time_value = ""
+    if request.method == "POST":
+        if not is_owner:
+            raise Http404
+        date_value = request.POST.get("delivery_date", "")
+        time_value = request.POST.get("delivery_time", "")
+        try:
+            delivery_schedule.set_schedule(stage_id=stage.pk, date_raw=date_value, time_raw=time_value,
+                                           actor=request.user, as_customer=True)
+        except ValueError as e:
+            messages.error(request, str(e))
+        else:
+            messages.success(request, "زمان ارسال ثبت شد. ممنون.")
+            return redirect_next(request, reverse("projects:portal_project_progress", args=[project.pk]))
+
+    return render(request, "projects/portal_delivery_schedule.html", {
+        "project": project, "stage": stage,
+        "readonly": not is_owner,
+        "can_set": delivery_schedule.customer_can_set(request.user, stage),
+        "cancelled": project.status == Project.Status.CANCELLED,
+        "schedule_label": delivery_schedule.label(stage),
+        "date_value": date_value, "time_value": time_value,
+        "time_choices": delivery_schedule.TIME_CHOICES,
+    })
+
+
+@cap_required("delivery.schedule")
+@require_POST
+def delivery_schedule_set(request, stage_id):
+    stage = _stage_or_404(stage_id)
+    url = keep_next(request, reverse("projects:staff_project_overview", args=[stage.project_id]))
+    url += "#delivery-schedule"
+    try:
+        delivery_schedule.set_schedule(
+            stage_id=stage.pk, date_raw=request.POST.get("delivery_date"),
+            time_raw=request.POST.get("delivery_time"), reason=request.POST.get("reason"),
+            actor=request.user)
+    except ValueError as e:
+        return form_response.fail(request, url, e)
+    return form_response.done(request, url, "زمان ارسال ثبت شد.")
+```
+
+### گام ۱۰: `projects/urls.py`
+
+**پیدا کن:**
+
+```python
+from . import views, views_ops, views_confirm, views_proforma, views_location, list_views
+```
+
+**جایگزین کن:**
+
+```python
+from . import views, views_ops, views_confirm, views_proforma, views_location, views_schedule, list_views
+```
+
+**بعد از** مسیر `portal/stage-confirmations/<int:stage_id>/images/<int:file_id>/` **اضافه کن:**
+
+```python
+    path("portal/delivery-schedule/<int:stage_id>/", views_schedule.portal_delivery_schedule, name="portal_delivery_schedule"),
+    path("staff/stages/<int:stage_id>/delivery-schedule/", views_schedule.delivery_schedule_set, name="delivery_schedule_set"),
+```
+
+---
+
+### گام ۱۱: `projects/views.py`
+
+**۱۱٫۱** کنار importهای ماژول (بعد از `from utils import form_response`):
+
+```python
+from . import delivery_schedule
+```
+
+**۱۱٫۲** در `_render_staff_project_view`، **پیدا کن:**
+
+```python
+        s.can_claim = (s.status == ProjectStage.Status.IN_PROGRESS and not s.assigned_to_id
+                       and project.status == Project.Status.IN_PROGRESS
+                       and (s.is_candidate or can_claim_any))
+```
+
+**جایگزین کن:**
+
+```python
+        s.can_claim = (s.status == ProjectStage.Status.IN_PROGRESS and not s.assigned_to_id
+                       and s.kind != StageKind.SHIP_SCHEDULE
+                       and project.status == Project.Status.IN_PROGRESS
+                       and (s.is_candidate or can_claim_any))
+```
+
+**۱۱٫۳** در context همان تابع، **بعد از** `"can_move": can_move,` **اضافه کن:**
+
+```python
+        "schedule": delivery_schedule.staff_context(user, project, stages),
+```
+
+**۱۱٫۴** در `_render_delivery_page`، **بعد از** `"can_report": open_now,` **اضافه کن:**
+
+```python
+        "schedule_label": delivery_schedule.project_label(project),
+```
+
+**۱۱٫۵** تابع `project_progress` را کامل جایگزین کن:
+
+```python
+@login_required
+def project_progress(request, project_id):
+    project = get_object_or_404(Project, id=project_id)
+    party = getattr(request.user, "party", None)
+    if not party or party.id not in (project.partner_id, project.owner_id):
+        raise Http404
+
+    invoice = getattr(project, "invoice", None)
+    schedule = delivery_schedule.schedule_stage(project)
+    stages = []
+    for s in project.stages.filter(client_visible=True).select_related("step_template").order_by("order"):
+        action_url, action_label = stage_approval_action(s, invoice)
+        stages.append({
+            "title": s.client_label or s.title,
+            "status": s.status,
+            "waiting_schedule": (s.kind == StageKind.SHIP_SCHEDULE
+                                 and delivery_schedule.is_waiting(project, s)),
+            "hint": _duration_hint(s.step_template.estimated_duration_hours),
+            "action_url": action_url,
+            "action_label": action_label,
+            "files": [{
+                "name": f.display_name, "kind": f.kind, "inline": f.kind in ("pdf", "image"),
+                "url": reverse("projects:portal_project_file", args=[project.id, f.id]),
+            } for f in client_preview_files(s)],
+        })
+    return render(request, "projects/portal_progress.html", {
+        "project": project, "stages": stages,
+        "schedule_stage": schedule,
+        "schedule_label": delivery_schedule.label(schedule),
+        "can_schedule": bool(schedule and delivery_schedule.customer_can_set(request.user, schedule)),
+    })
+```
+
+### گام ۱۲: `projects/views_ops.py` و `projects/views_confirm.py`
+
+در `views_ops.py` importِ `from . import ops, shipping_slip, usage` را به این تبدیل کن:
+
+```python
+from . import delivery_schedule, ops, shipping_slip, usage
+```
+
+در `_final_review_context`، **بعد از** `"project": project, "stage": stage,` **اضافه کن:**
+
+```python
+        "schedule_label": delivery_schedule.project_label(project),
+```
+
+در `views_confirm.py` import را به این تبدیل کن:
+
+```python
+from . import confirmations, delivery_schedule, shipping_slip
+```
+
+در context تابع `stage_confirmation`، **بعد از** `"show_buttons": can_decide and not install_done,` **اضافه کن:**
+
+```python
+        "schedule_label": delivery_schedule.project_label(project) if shipping else "",
+```
+
+---
+
+### گام ۱۳: `projects/list_views.py`
+
+**پیدا کن:**
+
+```python
+from django.db.models import Case, IntegerField, Prefetch, Value, When
+```
+
+**جایگزین کن:**
+
+```python
+from django.db.models import Case, Exists, IntegerField, OuterRef, Prefetch, Value, When
+```
+
+**پیدا کن:**
+
+```python
+from .models import Project, ProjectStage
+```
+
+**جایگزین کن:**
+
+```python
+from .models import Project, ProjectStage, StageKind
+```
+
+**پیدا کن:**
+
+```python
+          .order_by("run_rank", "-created_at", "-pk"))
+```
+
+**جایگزین کن:**
+
+```python
+          .annotate(has_ship_wait=Exists(ProjectStage.objects.filter(
+              project=OuterRef("pk"), kind=StageKind.SHIP_SCHEDULE, status=S.IN_PROGRESS)))
+          .annotate(ship_wait=Case(When(has_ship_wait=True, status=Project.Status.IN_PROGRESS, then=Value(1)),
+                                   default=Value(0), output_field=IntegerField()))
+          .order_by("run_rank", "-created_at", "-pk"))
+```
+
+**پیدا کن:**
+
+```python
+            stage_cell = {"type": "text", "value": cur.title}
+            badge = {"type": "badge", "value": cur.get_status_display(), "variant": variant}
+```
+
+**جایگزین کن:**
+
+```python
+            stage_cell = {"type": "text", "value": cur.title}
+            badge_text = cur.get_status_display()
+            if cur.kind == StageKind.SHIP_SCHEDULE:
+                who, variant = "منتظر مشتری", STAGE_VARIANT[cur.status]
+                if cur.status == S.IN_PROGRESS and p.status == Project.Status.IN_PROGRESS:
+                    badge_text, variant = "منتظر زمان ارسال", "warning"
+            badge = {"type": "badge", "value": badge_text, "variant": variant}
+```
+
+**پیدا کن:**
+
+```python
+            {"label": "مرحله‌ی فعلی"},
+```
+
+**جایگزین کن:**
+
+```python
+            {"label": "مرحله‌ی فعلی", "filter_key": "ship_wait", "filter_field": "ship_wait",
+             "filter_type": "select", "choices": [("1", "منتظر تعیین زمان ارسال")]},
+```
+
+---
+
+### گام ۱۴: `dashboard/services.py`
+
+**۱۴٫۱** importها. **پیدا کن:**
+
+```python
+from projects.models import Project, ProjectStage, StageApproval, StageEvent
+```
+
+**جایگزین کن:**
+
+```python
+from projects.delivery_schedule import awaiting_qs as awaiting_schedule_qs
+from projects.models import Project, ProjectStage, StageApproval, StageEvent, StageKind
+```
+
+**۱۴٫۲** در هر سه تابع زیر، `.exclude(kind=StageKind.SHIP_SCHEDULE)` را بلافاصله بعد از `.filter(...)` اول اضافه کن.
+
+در `unassigned_stages`:
+
+```python
+    return (ProjectStage.objects
+            .filter(status=ProjectStage.Status.IN_PROGRESS, assigned_to__isnull=True, **_LIVE)
+            .exclude(kind=StageKind.SHIP_SCHEDULE)
+            .annotate(cand=Count("candidate_users")).filter(cand=0)
+            .select_related("project").order_by("started_at"))
+```
+
+در `stale_stages`:
+
+```python
+    return (ProjectStage.objects
+            .filter(status=ProjectStage.Status.IN_PROGRESS, **_LIVE)
+            .exclude(kind=StageKind.SHIP_SCHEDULE)
+            .annotate(last_move=Coalesce(Subquery(last_event), F("started_at")))
+            .filter(last_move__lt=now - timedelta(days=STALE_STAGE_DAYS))
+            .exclude(pk__in=list(skip_ids))
+            .select_related("project", "assigned_to").order_by("last_move"))
+```
+
+در `active_stages_qs` (جدول ارجاع؛ این مرحله قابل ارجاع نیست):
+
+```python
+    return (ProjectStage.objects
+            .filter(status=ProjectStage.Status.IN_PROGRESS, **_LIVE)
+            .exclude(kind=StageKind.SHIP_SCHEDULE)
+            .annotate(has_pool=Exists(pool), last_move=Coalesce(Subquery(last_event), F("started_at")))
+            .annotate(no_owner=Case(When(assigned_to__isnull=True, has_pool=False, then=Value(1)),
+                                    default=Value(0), output_field=IntegerField()))
+            .select_related("project", "assigned_to").prefetch_related("candidate_users")
+            .order_by("last_move"))
+```
+
+**۱۴٫۳** در `attention_items`، **بعد از** بلوک `add("slow_approval", ...)` و پیش از `pending = work_queue.pending_payments_qs()` **اضافه کن:**
+
+```python
+    waiting = list(awaiting_schedule_qs())
+    add("ship_schedule", "منتظر تعیین زمان ارسال", len(waiting), group="project",
+        url=reverse("projects:list") + "?pj_f_ship_wait=1",
+        hint="مشتری باید تاریخ و ساعت ارسال را تعیین کند؛ دفتر هم می‌تواند ثبت کند.",
+        rows=[{**_stage_row(s, now), "url": _project_url(s.project_id) + "#delivery-schedule"}
+              for s in waiting[:LIST_LIMIT]],
+        oldest_days=days_since(waiting[0].started_at, now=now) if waiting else None)
+```
+
+---
+
+### گام ۱۵: `seed_demo_data.py` (مشروط)
+
+اگر این دستور مراحل را در حلقه با `advance_stage` یا `complete_stage` تکمیل می‌کند، پیش از تکمیل معمولی، مرحله‌ی `SHIP_SCHEDULE` را از سرویس خودش رد کن:
+
+```python
+from datetime import timedelta
+from django.utils import timezone
+from projects import delivery_schedule
+from projects.models import StageKind
+from utils.jalali import jalali_str
+
+if stage.kind == StageKind.SHIP_SCHEDULE:
+    delivery_schedule.set_schedule(
+        stage_id=stage.pk,
+        date_raw=jalali_str(timezone.localdate() + timedelta(days=2), fmt="%Y/%m/%d"),
+        time_raw="10:00", actor=manager, reason="داده‌ی نمونه")
+    continue
+```
+
+`manager` و `continue` را با نام متغیر و ساختار حلقه‌ی واقعی تطبیق بده. اگر ساختار فایل با این الگو جور نیست (مثلاً وضعیت‌ها مستقیم `bulk_update` می‌شوند و مشکلی ندارد)، تغییری نده. اگر مبهم بود متوقف شو.
+
+---
+
+### گام ۱۶: اعلان و پیامک
+
+**۱۶٫۱** `notifications/models.py`، **بعد از** `SALE_PAYMENT_SUBMITTED = ...` در `NotificationType`:
+
+```python
+    DELIVERY_SCHEDULE_REQUEST = "delivery_schedule_request", "تعیین زمان ارسال"
+```
+
+**۱۶٫۲** `notifications/sms_patterns.py`: در توضیح بالای فایل این خط را اضافه کن:
+
+```python
+# delivery_schedule_request(PROJECT,LINK) — در رجیستری هست؛ فقط pattern_code خالی است.
+```
+
+در انتهای دیکشنری `SMS_PATTERNS` (پیش از `}` آخر):
+
+```python
+    # قالب هنوز در sms.ir ساخته نشده. فقط کد عددی را در pattern_code بگذارید.
+    "delivery_schedule_request": {
+        "pattern_code": "",
+        "parameters": ["PROJECT", "LINK"],
+        "reference_text": (
+            "مونتاژ پروژه %PROJECT% تمام شد.\n"
+            "زمان ارسال را تعیین کنید:\n"
+            "farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
+        ),
+    },
+```
+
+**۱۶٫۳** `utils/sms.py`، در انتهای کلاس `SMSService`:
+
+```python
+    def send_delivery_schedule_request(self, mobile, project, link):
+        return self.send_pattern(mobile, "delivery_schedule_request", PROJECT=project, LINK=link)
+```
+
+**۱۶٫۴** `notifications/services.py`، import:
+
+```python
+from utils.sms import SMSService, fit_param, sms_template_ready
+```
+
+`SMS_TEMPLATE_TYPES`:
+
+```python
+SMS_TEMPLATE_TYPES = {NotificationType.INVOICE_ISSUED, NotificationType.PAYMENT_CONFIRMED,
+                      NotificationType.PAYMENT_REJECTED, NotificationType.SHIPMENT_SENT,
+                      NotificationType.INSTALL_DONE, NotificationType.INVOICE_FINALIZED,
+                      NotificationType.INVOICE_EXPIRED, NotificationType.SALE_INVOICE_ISSUED,
+                      NotificationType.DELIVERY_SCHEDULE_REQUEST}   # فقط نوعی که قالب sms.ir دارد (یا در انتظار کد است)
+```
+
+در `_call_sms_template`، **پیش از** شاخه‌ی `if notification.notification_type == NotificationType.PAYMENT_CONFIRMED:`:
+
+```python
+    if notification.notification_type == NotificationType.DELIVERY_SCHEDULE_REQUEST:
+        return sms.send_delivery_schedule_request(
+            mobile=phone, project=fit_param(data.get("project_name")), link=notification.short_path)
+```
+
+بدون این شاخه، اعلان به پترن «پیش‌فاکتور» می‌افتد.
+
+در `send_sms_channel`، **بعد از** بلوک `if notification.notification_type not in SMS_TEMPLATE_TYPES:`:
+
+```python
+    if (notification.notification_type == NotificationType.DELIVERY_SCHEDULE_REQUEST
+            and not sms_template_ready("delivery_schedule_request")):
+        notification.status = Notification.Status.IN_APP   # قالب در انتظار کد؛ خطا حساب نمی‌شود
+        notification.save(update_fields=["status"])
+        return False
+```
+
+**۱۶٫۵** `setup_notification_policies.py`، در `DEFAULTS`:
+
+```python
+    T.DELIVERY_SCHEDULE_REQUEST: (C.SMS_ONLY, 15),
+```
+
+---
+
+### گام ۱۷: `utils/navigation.py`
+
+در `PAGE_PARENTS`:
+
+```python
+    "projects:portal_delivery_schedule": ("home", [], {}),
+```
+
+در `MULTI_ENTRY`:
+
+```python
+    "projects:portal_delivery_schedule",
+```
+
+در `NON_PAGE`:
+
+```python
+    "projects:delivery_schedule_set",
+```
+
+در `PAGE_LABELS`:
+
+```python
+    "projects:portal_delivery_schedule": "تعیین زمان ارسال",
+```
+
+در `PORTAL_PAGES`:
+
+```python
+    "projects:portal_delivery_schedule",
+```
+
+---
+
+### گام ۱۸: `utils/views.py`
+
+در importها:
+
+```python
+from projects import delivery_schedule
+```
+
+در `context` تابع `home_view`، **بعد از** `'party': party,`:
+
+```python
+        'schedule_requests': delivery_schedule.pending_for_party(party),
+```
+
+---
+
+### گام ۱۹: تمپلیت‌ها
+
+#### ۱۹٫۱ `templates/projects/partials/delivery_schedule_fields.html` (جدید)
+
+```django
+<div class="fb-field">
+    <label class="fb-label" for="{{ id_prefix }}-date">تاریخ ارسال</label>
+    <input type="text" id="{{ id_prefix }}-date" name="delivery_date" value="{{ date_value }}"
+           data-jalali-date required autocomplete="off" inputmode="none" class="input w-full">
+</div>
+<div class="fb-field">
+    <label class="fb-label" for="{{ id_prefix }}-time">ساعت ارسال</label>
+    <select id="{{ id_prefix }}-time" name="delivery_time" required class="select w-full">
+        <option value="">انتخاب کنید...</option>
+        {% for slot_value, slot_label in time_choices %}
+        <option value="{{ slot_value }}"{% if slot_value == time_value %} selected{% endif %}>{{ slot_label }}</option>
+        {% endfor %}
+    </select>
+</div>
+```
+
+#### ۱۹٫۲ `templates/projects/partials/delivery_schedule_card.html` (جدید)
+
+```django
+{% load custom_tags %}
+<section id="delivery-schedule" class="fb-card fb-pad flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="fb-section-title flex items-center gap-2">{% icon "calendar" "w-4 h-4" %} زمان ارسال</h2>
+        {% if schedule.waiting %}
+        <span class="fb-badge fb-badge-warning">منتظر تعیین</span>
+        {% elif schedule.label %}
+        <span class="fb-badge fb-badge-success">ثبت شده</span>
+        {% else %}
+        <span class="fb-badge fb-badge-neutral">ثبت نشده</span>
+        {% endif %}
+    </div>
+
+    {% if schedule.label %}
+    <p class="text-sm font-semibold">{{ schedule.label }}</p>
+    <p class="fb-hint">ثبت‌کننده: {{ schedule.set_by|person_name:"—" }}</p>
+    {% endif %}
+    {% if schedule.waiting %}
+    <p class="text-xs fb-muted">مونتاژ تمام شده؛ مشتری باید تاریخ و ساعت ارسال را تعیین کند.</p>
+    {% elif not schedule.label %}
+    <p class="fb-hint">بعد از تکمیل مونتاژ تعیین می‌شود.</p>
+    {% endif %}
+
+    {% if schedule.can_set %}
+    <button type="button" class="btn {% if schedule.waiting %}btn-primary{% else %}btn-soft{% endif %} btn-sm self-start"
+            data-fb-open="delivery-schedule-dialog">
+        {% icon "calendar" "w-4 h-4" %} {% if schedule.label %}ویرایش زمان ارسال{% else %}ثبت زمان ارسال{% endif %}
+    </button>
+
+    <dialog id="delivery-schedule-dialog" class="modal" aria-labelledby="delivery-schedule-title">
+        <div class="modal-box max-w-sm flex flex-col gap-3">
+            <h3 id="delivery-schedule-title" class="font-bold text-base">زمان ارسال</h3>
+            <form method="post" action="{% url 'projects:delivery_schedule_set' schedule.stage.id %}"
+                  data-fb-dialog-form class="flex flex-col gap-3">
+                {% csrf_token %}
+                {% next_field %}
+                {% include "projects/partials/delivery_schedule_fields.html" with id_prefix="staff-schedule" date_value=schedule.date_value time_value=schedule.time_value time_choices=schedule.time_choices %}
+                <div class="fb-field">
+                    <label class="fb-label" for="staff-schedule-reason">دلیل (اجباری)</label>
+                    <textarea id="staff-schedule-reason" name="reason" required rows="2" maxlength="500"
+                              class="textarea w-full" placeholder="مثلاً هماهنگی تلفنی با مشتری"></textarea>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت</button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close autofocus>انصراف</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
+    {% endif %}
+</section>
+```
+
+`autofocus` روی «انصراف» است تا تقویم با باز شدن پنجره خودبه‌خود باز نشود.
+
+#### ۱۹٫۳ `templates/projects/portal_delivery_schedule.html` (جدید)
+
+```django
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}تعیین زمان ارسال | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--sm">
+    <div>
+        <h1 class="fb-page-title">تعیین زمان ارسال</h1>
+        <p class="fb-page-sub">{{ project.name }}</p>
+    </div>
+
+    {% if readonly %}
+    <div role="alert" class="alert alert-soft alert-info">
+        {% icon "info" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">این صفحه برای شما فقط نمایشی است.</span>
+    </div>
+    {% endif %}
+
+    {% if schedule_label %}
+    <div role="alert" class="alert alert-soft alert-success">
+        {% icon "check-circle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">زمان ارسال ثبت‌شده: {{ schedule_label }}</span>
+    </div>
+    {% endif %}
+
+    {% if can_set %}
+    <form method="post" data-fb-once class="fb-card fb-pad flex flex-col gap-3">
+        {% csrf_token %}
+        <p class="text-sm">مونتاژ پروژه تمام شده است. تاریخ و ساعت دریافت اقلام را انتخاب کنید.</p>
+        {% include "projects/partials/delivery_schedule_fields.html" with id_prefix="portal-schedule" %}
+        <button type="submit" class="btn btn-primary w-full">{% icon "check-circle" "w-4 h-4" %} ثبت زمان ارسال</button>
+    </form>
+    {% elif cancelled %}
+    <div role="alert" class="alert alert-soft alert-error">
+        {% icon "alert-circle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">این پروژه لغو شده است.</span>
+    </div>
+    {% elif not readonly %}
+    <div role="alert" class="alert alert-soft alert-info">
+        {% icon "info" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">{% if schedule_label %}برای تغییر زمان با دفتر تماس بگیرید:{% else %}الان امکان ثبت زمان ارسال نیست. برای هماهنگی با دفتر تماس بگیرید:{% endif %}
+            <a href="tel:{{ CONTACT.office_phone.tel }}" dir="ltr" class="font-technical link link-primary">{{ CONTACT.office_phone.display|fa_digits }}</a></span>
+    </div>
+    {% endif %}
+
+    <a href="{% url 'projects:portal_project_progress' project.id %}" class="btn btn-soft btn-sm self-start">مشاهده‌ی مراحل پروژه</a>
+</div>
+{% endblock %}
+```
+
+اگر کاربرِ فقط‌مشاهده (حسابدار) عضو طرف‌حساب پروژه نیست، لینک آخر برای او ۴۰۴ می‌دهد. بنابراین آن لینک را داخل `{% if not readonly %} ... {% endif %}` بگذار.
+
+#### ۱۹٫۴ `templates/client_home.html`
+
+**پیش از** خط `{% for project in projects %}{% if project.action_url %}`:
+
+```django
+    {% for s in schedule_requests %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "calendar" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">مونتاژ پروژه «{{ s.project.name }}» تمام شده است. تاریخ و ساعت ارسال را تعیین کنید.</span>
+        <a href="{% nav_url 'projects:portal_delivery_schedule' s.id %}" class="btn btn-primary btn-sm">تعیین زمان ارسال</a>
+    </div>
+    {% endfor %}
+```
+
+#### ۱۹٫۵ `templates/projects/portal_progress.html`
+
+**پیش از** `<div class="fb-card fb-pad">` (کارت «مراحل اجرایی پروژه»):
+
+```django
+    {% if can_schedule %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "calendar" "w-4 h-4 shrink-0" %}
+        <span class="text-sm">مونتاژ تمام شده است. تاریخ و ساعت ارسال را تعیین کنید.</span>
+        <a href="{% nav_url 'projects:portal_delivery_schedule' schedule_stage.id %}" class="btn btn-primary btn-sm">تعیین زمان ارسال</a>
+    </div>
+    {% elif schedule_label %}
+    <div class="fb-card fb-pad flex items-center justify-between gap-2 flex-wrap text-sm">
+        <span class="fb-muted">زمان ارسال</span>
+        <span class="font-semibold">{{ schedule_label }}</span>
+    </div>
+    {% endif %}
+```
+
+**پیدا کن:**
+
+```django
+                <span class="fb-dot {% if stage.status == 'done' %}fb-dot-done{% elif stage.status == 'in_progress' %}
+```
+
+این خط در فایل ادامه دارد. کل تگ `<span class="fb-dot ...">` را به این تبدیل کن (محتوای داخلش تغییر نکند):
+
+```django
+                <span class="fb-dot {% if stage.waiting_schedule %}fb-dot-warn{% elif stage.status == 'done' %}fb-dot-done{% elif stage.status == 'in_progress' %}fb-dot-active{% elif stage.status == 'waiting_approval' %}fb-dot-warn{% endif %}">
+```
+
+**پیدا کن:**
+
+```django
+                        {% if stage.status == 'done' %}
+                            <span class="fb-badge fb-badge-success">تکمیل شد</span>
+```
+
+**جایگزین کن:**
+
+```django
+                        {% if stage.waiting_schedule %}
+                            <span class="fb-badge fb-badge-warning">منتظر تعیین زمان ارسال</span>
+                        {% elif stage.status == 'done' %}
+                            <span class="fb-badge fb-badge-success">تکمیل شد</span>
+```
+
+#### ۱۹٫۶ `templates/projects/staff_project_overview.html`
+
+**پیدا کن:**
+
+```django
+    {% endwith %}
+
+    <div class="fb-card fb-pad space-y-4">
+        <h2 class="fb-section-title">مراحل پروژه</h2>
+```
+
+**جایگزین کن:**
+
+```django
+    {% endwith %}
+
+    {% if schedule %}{% include "projects/partials/delivery_schedule_card.html" %}{% endif %}
+
+    <div class="fb-card fb-pad space-y-4">
+        <h2 class="fb-section-title">مراحل پروژه</h2>
+```
+
+**پیدا کن:**
+
+```django
+                        {% if s.assigned_to %}
+                            مسئول: {{ s.assigned_to|person_name:"—" }}
+```
+
+**جایگزین کن:**
+
+```django
+                        {% if s.kind == 'ship_schedule' %}
+                            بدون مسئول اجرایی (زمان را مشتری یا دفتر ثبت می‌کند)
+                        {% elif s.assigned_to %}
+                            مسئول: {{ s.assigned_to|person_name:"—" }}
+```
+
+**پیدا کن:**
+
+```django
+                        {% if caps.stages_assign and s.status == 'in_progress' and project.status == 'in_progress' %}
+```
+
+**جایگزین کن:**
+
+```django
+                        {% if caps.stages_assign and s.status == 'in_progress' and project.status == 'in_progress' and s.kind != 'ship_schedule' %}
+```
+
+#### ۱۹٫۷ `templates/projects/delivery_task.html`
+
+**بعد از** خط `{% if slip %}<div><span class="fb-muted">آدرس:</span> ...{% endif %}`:
+
+```django
+        {% if schedule_label %}<div class="flex justify-between gap-2"><span class="fb-muted">زمان ارسال</span><span class="font-semibold">{{ schedule_label }}</span></div>{% endif %}
+```
+
+#### ۱۹٫۸ `templates/projects/final_review.html`
+
+در grid اطلاعات سربرگ، **بعد از** `<div><span class="fb-muted">مکان:</span> ...</div>`:
+
+```django
+            {% if schedule_label %}<div><span class="fb-muted">زمان ارسال:</span> <span class="font-semibold">{{ schedule_label }}</span></div>{% endif %}
+```
+
+#### ۱۹٫۹ `templates/projects/portal_stage_confirmation.html`
+
+**بعد از** `<h2 class="fb-section-title">حواله‌ی اقلام ارسال‌شده</h2>`:
+
+```django
+        {% if schedule_label %}<p class="text-sm"><span class="fb-muted">زمان ارسال:</span> <span class="font-semibold">{{ schedule_label }}</span></p>{% endif %}
+```
+
+---
+
+### گام ۲۰: مایگریشن و داده‌ی پایه
+
+```bash
+python manage.py makemigrations projects --name stage_delivery_schedule
+python manage.py makemigrations notifications --name delivery_schedule_request
+```
+
+هر دو فایل را بخوان. مجاز است:
+- در `projects`: چهار `AddField` و دو `AlterField` روی `kind`.
+- در `notifications`: فقط `AlterField` روی `notification_type`.
+
+هر عملیات دیگری (`RemoveField`، مدل دیگر) یعنی توقف.
+
+```bash
+python manage.py migrate
+SMS_IR_API_KEY= NAJVA_ENABLED=False python manage.py setup_workflow_v3 --make-default
+python manage.py setup_notification_policies
+```
+
+`--force` نزن، چون تنظیمات دستی پنل را برمی‌گرداند. دستور گام ۵٫۴ را دوباره اجرا کن. انتظار: ۱۳ مرحله، `assembly=8`، `ship_schedule=9`، `shipping=10` و PKهای قبلی ثابت.
+
+---
+
+## ۷) تست‌های خودکار: `projects/tests_delivery_schedule.py`
+
+```python
+from datetime import time, timedelta
+from io import StringIO
+from unittest import mock
+
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import User
+from core.capabilities import can
+from core.models import Party
+from dashboard import services as dashboard_services
+from notifications.models import Notification, NotificationType
+from notifications.sms_patterns import SMS_PATTERNS
+from projects import delivery_schedule, stage_move, workflow_v3
+from projects.models import Project, ProjectStage, StageKind
+from projects.services import (
+    advance_stage, assign_stage, claim_stage, create_project_stages_from_template,
+    resume_suspended_stage, suspend_stage,
+)
+from projects.stage_ops import complete_stage
+from utils import navigation
+from utils.jalali import jalali_str
+from utils.sms import SMSService
+from utils.test_helpers import make_accountant
+
+S = ProjectStage.Status
+K = StageKind
+T = NotificationType.DELIVERY_SCHEDULE_REQUEST
+PATTERN = "delivery_schedule_request"
+
+
+def jdate(days):
+    return jalali_str(timezone.localdate() + timedelta(days=days), fmt="%Y/%m/%d")
+
+
+def old_steps():
+    return [s for s in workflow_v3.STEPS if s.get("kind") != K.SHIP_SCHEDULE]
+
+
+class Base(TestCase):
+    def setUp(self):
+        call_command("setup_notification_policies", stdout=StringIO())
+        self.internal = Party.objects.create(
+            name="شرکت داخلی", entity_type=Party.EntityType.COMPANY,
+            company_registration_number="900001", is_internal=True, is_partner=True)
+        self.party = Party.objects.create(name="مشتری آزمون", phone_number="09120000001", is_client=True)
+        self.other_party = Party.objects.create(name="مشتری دیگر", phone_number="09120000002", is_client=True)
+        self.customer = User.objects.create_user(
+            username="ds_customer", password="pw", role=User.Role.CLIENT,
+            party=self.party, phone_number="09120000001")
+        self.stranger = User.objects.create_user(
+            username="ds_stranger", password="pw", role=User.Role.CLIENT,
+            party=self.other_party, phone_number="09120000002")
+        self.manager = User.objects.create_user(username="ds_manager", password="pw", role=User.Role.ADMIN)
+        self.accountant = make_accountant("ds_accountant")
+        self.assembler = User.objects.create_user(username="ds_assembler", password="pw", role=User.Role.EMPLOYEE)
+
+    def build(self):
+        self.template, _ = workflow_v3.build_workflow_v3(make_default=True)
+
+    def stage(self, project, kind):
+        return ProjectStage.objects.get(project=project, kind=kind)
+
+    def make_project(self, name="آلفا منتظر"):
+        project = Project.objects.create(
+            name=name, partner=self.internal, owner=self.party,
+            workflow_template=self.template, status=Project.Status.IN_PROGRESS)
+        create_project_stages_from_template(project)
+        return project
+
+    def to_assembly(self, project):
+        target = self.stage(project, K.ASSEMBLY)
+        project.stages.filter(order__lt=target.order).update(status=S.DONE)
+        target.status = S.IN_PROGRESS
+        target.assigned_to = self.assembler
+        target.save()
+        return target
+
+    def finish_assembly(self, project):
+        assembly = self.to_assembly(project)
+        with self.captureOnCommitCallbacks(execute=True):
+            complete_stage(stage=assembly, actor=self.assembler, comment="مونتاژ تمام شد")
+
+
+class WorkflowTemplateTests(Base):
+    def test_new_template_order(self):
+        self.build()
+        kinds = list(self.template.steps.order_by("order").values_list("kind", flat=True))
+        self.assertEqual(len(kinds), 13)
+        self.assertEqual(kinds[7:10], [K.ASSEMBLY, K.SHIP_SCHEDULE, K.SHIPPING])
+
+    def test_rerun_is_idempotent(self):
+        self.build()
+        before = list(self.template.steps.order_by("order").values_list("pk", "order", "kind"))
+        self.build()
+        self.assertEqual(before, list(self.template.steps.order_by("order").values_list("pk", "order", "kind")))
+
+    def test_upgrade_keeps_step_rows_and_old_projects(self):
+        with mock.patch.object(workflow_v3, "STEPS", old_steps()):
+            self.build()
+        project = self.make_project()
+        pks = dict(self.template.steps.values_list("kind", "pk"))
+        self.build()
+        for kind in (K.SHIPPING, K.DELIVERY, K.INSTALL, K.FINAL_REVIEW):
+            self.assertEqual(self.template.steps.get(kind=kind).pk, pks[kind])
+        self.assertEqual(project.stages.count(), 12)
+        for stage in project.stages.select_related("step_template"):
+            self.assertEqual(stage.kind, stage.step_template.kind)
+        self.finish_assembly(project)
+        self.assertEqual(self.stage(project, K.SHIPPING).status, S.IN_PROGRESS)
+
+    def test_unexpected_structure_changes_nothing(self):
+        with mock.patch.object(workflow_v3, "STEPS", old_steps()):
+            self.build()
+        self.template.steps.filter(kind=K.SHIPPING).update(order=30)
+        before = list(self.template.steps.order_by("order").values_list("pk", "order", "kind"))
+        with self.assertRaises(ValueError):
+            workflow_v3.build_workflow_v3()
+        self.assertEqual(before, list(self.template.steps.order_by("order").values_list("pk", "order", "kind")))
+
+
+class ActivationAndSmsTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.build()
+
+    def test_assembly_completion_activates_stage_and_sends_sms(self):
+        project = self.make_project()
+        with mock.patch.dict(SMS_PATTERNS[PATTERN], {"pattern_code": "111111"}), \
+                mock.patch.object(SMSService, "_post", return_value={"success": True}) as post:
+            self.finish_assembly(project)
+        stage = self.stage(project, K.SHIP_SCHEDULE)
+        self.assertEqual(stage.status, S.IN_PROGRESS)
+        self.assertIsNone(stage.assigned_to_id)
+        self.assertFalse(stage.candidate_users.exists())
+        self.assertFalse(stage.needs_manual_assignment)
+        note = Notification.objects.get(notification_type=T)
+        self.assertEqual(note.user, self.customer)
+        self.assertEqual(note.status, Notification.Status.SMS_SENT)
+        self.assertEqual(note.real_target_url, reverse("projects:portal_delivery_schedule", args=[stage.pk]))
+        self.assertTrue(note.short_path.startswith("s/"))
+        payload = post.call_args.args[1]
+        self.assertEqual(payload["templateId"], 111111)
+        self.assertEqual([p["name"] for p in payload["parameters"]], ["PROJECT", "LINK"])
+        self.assertEqual(payload["parameters"][1]["value"], note.short_path)
+        self.assertFalse(Notification.objects.filter(
+            notification_type=NotificationType.STAGE_UNASSIGNED).exists())
+
+    def test_missing_template_code_is_not_a_failure(self):
+        project = self.make_project()
+        with mock.patch.dict(SMS_PATTERNS[PATTERN], {"pattern_code": ""}), \
+                mock.patch.object(SMSService, "_post") as post:
+            self.finish_assembly(project)
+        post.assert_not_called()
+        self.assertEqual(Notification.objects.get(notification_type=T).status, Notification.Status.IN_APP)
+        self.assertEqual(self.stage(project, K.SHIP_SCHEDULE).status, S.IN_PROGRESS)
+
+    def test_suspend_and_resume_does_not_resend(self):
+        project = self.make_project()
+        with mock.patch.dict(SMS_PATTERNS[PATTERN], {"pattern_code": "111111"}), \
+                mock.patch.object(SMSService, "_post", return_value={"success": True}):
+            self.finish_assembly(project)
+            stage = self.stage(project, K.SHIP_SCHEDULE)
+            suspend_stage(stage, self.manager, "توقف")
+            with self.captureOnCommitCallbacks(execute=True):
+                resume_suspended_stage(stage, self.manager, "ادامه")
+        self.assertEqual(self.stage(project, K.SHIP_SCHEDULE).status, S.IN_PROGRESS)
+        self.assertEqual(Notification.objects.filter(notification_type=T).count(), 1)
+
+
+class CustomerFlowTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.build()
+        self.project = self.make_project()
+        self.finish_assembly(self.project)
+        self.schedule = self.stage(self.project, K.SHIP_SCHEDULE)
+        self.url = reverse("projects:portal_delivery_schedule", args=[self.schedule.pk])
+
+    def post(self, days=3, at="10:30"):
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(self.url, {"delivery_date": jdate(days), "delivery_time": at})
+
+    def test_cta_on_home_and_progress(self):
+        self.client.force_login(self.customer)
+        self.assertContains(self.client.get(reverse("home")), self.url)
+        progress = self.client.get(reverse("projects:portal_project_progress", args=[self.project.pk]))
+        self.assertContains(progress, self.url)
+        self.assertContains(self.client.get(self.url), 'name="delivery_date"')
+
+    def test_stranger_has_no_access(self):
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.assertEqual(self.post().status_code, 404)
+        self.assertNotContains(self.client.get(reverse("home")), self.url)
+
+    def test_customer_sets_time_and_project_moves_on(self):
+        self.client.force_login(self.customer)
+        self.assertEqual(self.post().status_code, 302)
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.status, S.DONE)
+        self.assertEqual(self.schedule.delivery_date, timezone.localdate() + timedelta(days=3))
+        self.assertEqual(self.schedule.delivery_time, time(10, 30))
+        self.assertEqual(self.schedule.delivery_set_by, self.customer)
+        self.assertEqual(self.stage(self.project, K.SHIPPING).status, S.IN_PROGRESS)
+        self.assertFalse(delivery_schedule.awaiting_qs().exists())
+        self.assertNotContains(self.client.get(reverse("home")), self.url)
+        progress = self.client.get(reverse("projects:portal_project_progress", args=[self.project.pk]))
+        self.assertContains(progress, delivery_schedule.label(self.schedule))
+
+    def test_customer_cannot_change_after_submit(self):
+        self.client.force_login(self.customer)
+        self.post()
+        self.post(days=5, at="12:00")
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.delivery_time, time(10, 30))
+
+    def test_invalid_input_is_rejected(self):
+        self.client.force_login(self.customer)
+        cases = [(-1, "10:30"), (200, "10:30"), (3, "03:00"), (3, "")]
+        for days, at in cases:
+            self.assertEqual(self.post(days, at).status_code, 200)
+        self.client.post(self.url, {"delivery_date": "abc", "delivery_time": "10:30"})
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.status, S.IN_PROGRESS)
+        self.assertIsNone(self.schedule.delivery_date)
+
+    def test_cancelled_project_rejects(self):
+        Project.objects.filter(pk=self.project.pk).update(status=Project.Status.CANCELLED)
+        self.client.force_login(self.customer)
+        self.post()
+        self.schedule.refresh_from_db()
+        self.assertIsNone(self.schedule.delivery_date)
+
+
+class StaffAndGuardTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.build()
+        self.project = self.make_project()
+        self.finish_assembly(self.project)
+        self.schedule = self.stage(self.project, K.SHIP_SCHEDULE)
+
+    def post(self, user, days=3, at="10:30", reason="هماهنگی تلفنی"):
+        self.client.force_login(user)
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(
+                reverse("projects:delivery_schedule_set", args=[self.schedule.pk]),
+                {"delivery_date": jdate(days), "delivery_time": at, "reason": reason},
+                HTTP_X_FB_DIALOG="1")
+
+    def test_accountant_sets_then_manager_edits(self):
+        self.assertTrue(self.post(self.accountant).json()["ok"])
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.status, S.DONE)
+        self.assertEqual(self.stage(self.project, K.SHIPPING).status, S.IN_PROGRESS)
+        self.assertTrue(self.post(self.manager, days=5, at="14:00").json()["ok"])
+        self.schedule.refresh_from_db()
+        self.assertEqual(self.schedule.delivery_time, time(14, 0))
+        self.assertEqual(self.schedule.delivery_set_by, self.manager)
+        self.assertEqual(self.schedule.status, S.DONE)
+        self.assertTrue(self.schedule.events.filter(comment__contains="تغییر کرد").exists())
+
+    def test_reason_is_required(self):
+        self.assertFalse(self.post(self.manager, reason="  ").json()["ok"])
+        self.schedule.refresh_from_db()
+        self.assertIsNone(self.schedule.delivery_date)
+
+    def test_edit_closed_after_delivery(self):
+        self.post(self.manager)
+        self.project.stages.filter(kind=K.DELIVERY).update(status=S.DONE)
+        self.assertFalse(self.post(self.manager, days=5).json()["ok"])
+
+    def test_unauthorized_users(self):
+        self.assertEqual(self.post(self.assembler).status_code, 404)
+        self.assertEqual(self.post(self.customer).status_code, 404)
+        self.assertFalse(can(self.assembler, "delivery.schedule"))
+        self.assertFalse(can(self.customer, "delivery.schedule"))
+        self.assertTrue(can(self.manager, "delivery.schedule"))
+        self.assertTrue(can(self.accountant, "delivery.schedule"))
+
+    def test_project_page_shows_card(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("projects:staff_project_overview", args=[self.project.pk]))
+        self.assertContains(response, 'id="delivery-schedule-dialog"')
+
+    def test_stage_cannot_be_claimed_assigned_or_completed(self):
+        with self.assertRaises(ValueError):
+            claim_stage(self.schedule, self.manager)
+        with self.assertRaises(ValueError):
+            assign_stage(self.schedule, self.assembler, self.manager, "ارجاع")
+        with self.assertRaises(ValueError):
+            complete_stage(stage=self.schedule, actor=self.manager, comment="تمام")
+        with self.assertRaises(ValueError):
+            advance_stage(self.schedule, actor=self.manager, new_status=S.DONE, comment="تمام")
+
+    def test_external_carrier_is_skipped(self):
+        self.project.stages.filter(kind=K.SHIPPING).update(status=S.DONE, carrier_name="اسنپ")
+        self.post(self.manager)
+        self.assertEqual(self.stage(self.project, K.DELIVERY).status, S.DONE)
+        self.assertEqual(self.stage(self.project, K.INSTALL).status, S.IN_PROGRESS)
+
+    def test_move_blocked_before_assembly(self):
+        project = self.make_project("گاما انتقال")
+        self.to_assembly(project)
+        _, options = stage_move.move_options(project)
+        option = next(o for o in options if o["stage"].kind == K.SHIP_SCHEDULE)
+        self.assertFalse(option["allowed"])
+        self.assertEqual(option["reason"], "اول مونتاژ باید تمام شود")
+
+
+class DashboardAndListTests(Base):
+    def setUp(self):
+        super().setUp()
+        self.build()
+        self.project = self.make_project("آلفا منتظر")
+        self.finish_assembly(self.project)
+        self.schedule = self.stage(self.project, K.SHIP_SCHEDULE)
+        self.plain = self.make_project("بتا عادی")
+        ProjectStage.objects.filter(pk=self.schedule.pk).update(started_at=timezone.now() - timedelta(days=10))
+
+    def items(self):
+        stats = {"integrity": {"diff": 0, "unclassified_in": 0}}
+        return {i["key"]: i for i in dashboard_services.attention_items(stats)}
+
+    def test_queue_item_and_no_false_warnings(self):
+        item = self.items()["ship_schedule"]
+        self.assertEqual((item["count"], item["group"], item["level"]), (1, "project", "warning"))
+        self.assertEqual(item["url"], reverse("projects:list") + "?pj_f_ship_wait=1")
+        self.assertTrue(item["rows"][0]["url"].endswith("#delivery-schedule"))
+        self.assertNotIn(self.schedule.pk, [s.pk for s in dashboard_services.unassigned_stages()])
+        self.assertNotIn(self.schedule.pk, [s.pk for s in dashboard_services.stale_stages(timezone.now())])
+        self.assertNotIn(self.schedule.pk, [s.pk for s in dashboard_services.active_stages_qs()])
+        self.client.force_login(self.manager)
+        self.assertContains(self.client.get(reverse("home")), "منتظر تعیین زمان ارسال")
+
+    def test_item_disappears_after_scheduling(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            delivery_schedule.set_schedule(
+                stage_id=self.schedule.pk, date_raw=jdate(3), time_raw="09:00",
+                actor=self.manager, reason="هماهنگی")
+        self.assertNotIn("ship_schedule", self.items())
+
+    def test_project_list_filter(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("projects:list") + "?pj_f_ship_wait=1")
+        self.assertContains(response, "آلفا منتظر")
+        self.assertNotContains(response, "بتا عادی")
+        self.assertContains(response, "منتظر مشتری")
+
+    def test_navigation_registration(self):
+        page = "projects:portal_delivery_schedule"
+        for registry in (navigation.PAGE_PARENTS, navigation.PAGE_LABELS,
+                         navigation.MULTI_ENTRY, navigation.PORTAL_PAGES):
+            self.assertIn(page, registry)
+        self.assertIn("projects:delivery_schedule_set", navigation.NON_PAGE)
+```
+
+```bash
+python manage.py test projects.tests_delivery_schedule -v 2
+```
+
+اگر تستی به خاطر تفاوت محیط تست با مفروضات (مثلاً سیگنال‌ها) قرمز شد، علت را پیدا کن. assertion را سست نکن. اگر منشأ مشکل کد خارج از Edit Whitelist است، متوقف شو.
+
+---
+
+## ۸) تست‌های Mutation دستی
+
+هر تغییر را موقت اعمال کن، تست ماژول را اجرا کن، مطمئن شو **قرمز** می‌شود و بعد **دستی** برگردان (نه با `git checkout`).
+
+| # | Mutation | تستی که باید بشکند |
+|---|---|---|
+| M1 | حذف `.exclude(kind=...)` از `unassigned_stages` | `test_queue_item_and_no_false_warnings` |
+| M2 | حذف شاخه‌ی `SHIP_SCHEDULE` از `notify_stage_responsible` | `test_assembly_completion_activates_stage_and_sends_sms` |
+| M3 | حذف گارد زمان ارسال از `advance_stage` | `test_stage_cannot_be_claimed_assigned_or_completed` |
+| M4 | حذف فراخوانی `_make_room_for_schedule` | `test_upgrade_keeps_step_rows_and_old_projects` |
+| M5 | `delivery.schedule` برابر `_manager` | `test_accountant_sets_then_manager_edits` |
+| M6 | حذف شرط `as_customer and stage.status != S.IN_PROGRESS` | `test_customer_cannot_change_after_submit` |
+| M7 | حذف شاخه‌ی `IN_APP` در `send_sms_channel` | `test_missing_template_code_is_not_a_failure` |
+| M8 | حذف شاخه‌ی پترن در `_call_sms_template` | `test_assembly_completion_activates_stage_and_sends_sms` |
+| M9 | حذف `if previous.exclude(...).exists(): return` | `test_suspend_and_resume_does_not_resend` |
+| M10 | حذف بلوک گام ۶٫۴ | `test_external_carrier_is_skipped` |
+
+بعد از همه‌ی Mutationها `git diff` را مرور کن و تست ماژول را دوباره سبز بگیر.
+
+---
+
+## ۹) دروازه‌ی کیفیت
 
 ```bash
 pnpm run build
 python manage.py makemigrations --check --dry-run
+python manage.py check
 python manage.py test
-TEST_ON_POSTGRES=True python manage.py test
-git diff --stat main...HEAD
 ```
 
-گزارش باید این‌ها را داشته باشد:
+اگر `node_modules` نیست یا build پکیج می‌خواهد، متوقف شو و اجازه بگیر. اگر خروجی build در git ردیابی می‌شود و تغییر کرد، در گزارش بنویس.
 
-- تعداد تست قبل و بعد، و نام تست‌های تازه، بازنویسی‌شده و حذف‌شده.
-- فهرست فایل‌ها و انحراف‌ها از سند.
-- سیاهه‌ی داده (برای تمپلیت‌های بازنویسی‌شده).
-- نتیجه‌ی mutationها.
-- فهرست تست دستی کاربر (روشن، تاریک، موبایل).
+اختیاری، اگر PostgreSQL لوکال حق ساخت دیتابیس تست دارد:
 
-هیچ رمز یا کلیدی در کد، لاگ یا گزارش نیاید.
-
----
-
-## ۲. معماری اطلاعات و ناوبری
-
-### ۲.۱ پوسته بر اساس کاربر
-
-| کاربر | شرط | سایدبار دسکتاپ (`lg+`) | کشوی موبایل | «ثبت جدید» |
-|---|---|---|---|---|
-| مدیر | `accounting.access` | ✓ | ✓ | ✓ |
-| حسابدار | `accounting.access` | ✓ | ✓ | ✓ |
-| سایر کارکنان | `staff.nav` بدون `accounting.access` | ✗ | ✓ (در همه‌ی اندازه‌ها) | ✓ اگر آیتم مجاز دارد |
-| مشتری، شریک، مهمان | | مثل امروز | مثل امروز | ✗ |
-
-صفحه‌ی `messenger:chat` سایدبار ندارد.
-
-### ۲.۲ منو (سایدبار و کشو از یک منبع)
-
-| گروه | آیتم | مقصد | قابلیت | آیکون |
-|---|---|---|---|---|
-| بالا | «امروز» (مدیر) یا «کارهای من» (بقیه) | `home` | `staff.nav`؛ برچسب بر اساس `dashboard.manager` | `home` |
-| بالا | میز مالی | `finance:accounting_overview` | `accounting.access` | `wallet` |
-| پروژه‌ها | همه‌ی پروژه‌ها | `projects:list` (تا فاز ۴: `finance:accounting_projects`) | `projects.view_all` (تا فاز ۴: `accounting.access`) | `folder-kanban` |
-| پروژه‌ها | ارجاع کارها | `dashboard:stages` | `stages.assign` | `user-check` |
-| پروژه‌ها | معلق و لغوشده | `dashboard:suspended` | `suspended.view` | `alert-triangle` |
-| مالی | پرداخت‌ها و چک‌ها (با شمارنده) | `finance:payments_review` | `payments.review` | `credit-card` |
-| مالی | مشتریان | `people:customers` | `people.view` | `briefcase` |
-| مالی | فروش کالا | `finance:accounting_sales` | `accounting.access` | `tag` |
-| مالی | گزارش‌ها | `finance:accounting_reports` | `accounting.access` | `bar-chart-3` |
-| مالی | قفل ماه‌ها | `finance:accounting_periods` | `periods.lock` | `lock` |
-| انبار و خرید | انبار | `finance:accounting_inventory` | `accounting.access` | `package` |
-| انبار و خرید | خرید | `finance:accounting_purchases` | `accounting.access` | `receipt` |
-| تیم | وظایف | `tasks:list` | `tasks.manage` | `check-square` |
-| تیم | کارکنان | `people:staff` | `people.view` | `users` |
-| ابزارها (جمع‌شده) | پیام‌رسان | `messenger:inbox` | `messenger.use` | `message-circle` |
-| ابزارها | ارسال پیام | `notifications:broadcast_form` | `broadcast.use` | `send` |
-| ابزارها | کارت‌های بانکی | `finance:bank_cards` | `bank_cards.manage` | `banknote` |
-| ابزارها | موقعیت‌ها | `locations:list` | `locations.manage` | `map-pin` |
-| ابزارها | فایل منیجر | `filemanager:list` | `files.manage` | `folder` |
-| ابزارها | خدمات ما | `catalog:service_list` | `staff.nav` | `wrench` |
-| ابزارها | محصولات ما | `catalog:item_list` | `staff.nav` | `image` |
-| پایین | اطلاع‌رسانی‌ها | `dashboard:notifications` | `notifications.manage` | `bell` |
-| پایین | پنل مدیریت | `/admin/` | `admin.panel` | `settings` |
-
-- گروه خالی نمایش داده نمی‌شود.
-- گروه «ابزارها» وقتی آیتم فعال داخلش است باز است.
-
-### ۲.۳ دکمه‌ی «ثبت جدید» در هدر
-
-| آیتم | مقصد | قابلیت |
-|---|---|---|
-| پروژه | `projects:new_project_form` | `projects.create` |
-| خرید | `inventory:purchase_new` | `purchases.create` |
-| فروش کالا | `finance:accounting_sale_new` | `sales.create` |
-| وظیفه | `tasks:new` (تا فاز ۹: `tasks:list`) | `tasks.manage` |
-| کالا | `inventory:item_new` | `items.create` |
-| مصرف یا تعدیل انبار | `inventory:stock_movement_new` | `inventory.manage` |
-| انتقال بین انبارها | `inventory:stock_transfer_new` | `inventory.manage` |
-| پیام | `notifications:broadcast_form` | `broadcast.use` |
-| کاربر | `accounts:register_staff` | `people.edit` (گیت واقعی ویو را تأیید کن) |
-
-### ۲.۴ هدر
-
-- **کارکنان:** دکمه‌ی `menu` (کشو)، بازگشت، لوگو (در `lg` با سایدبار مخفی)، «ثبت جدید»، پیام‌رسان، اعلان‌ها، منوی حساب.
-- **منوی حساب کارکنان:** فقط تم (با همان `id="theme-toggle"`)، تغییر رمز و خروج.
-- **مشتری و مهمان:** بدون تغییر، با لینک‌های «خدمات ما» و «محصولات ما».
-
-### ۲.۵ تب‌های بخش (لینکی)
-
-| بخش | تب‌ها |
-|---|---|
-| پروژه‌ها (فاز ۴) | وضعیت اجرا (`projects:list`) ، وضعیت مالی (`finance:accounting_projects`) |
-| انبار | موجودی، حرکات، انبارها (فقط با مجوز مدیریت انبارها) + منوی «عملیات انبار» |
-| خرید | خریدها، تأمین‌کننده‌ها |
-| مشتریان (موقت تا فاز ۷) | همه (`people:customers`)، بدهکاران (`finance:accounting_customers`)، خریداران کالا (`finance:accounting_sales?tab=leads`) |
-
-«عملیات انبار»: مصرف یا تعدیل، انتقال، ورود گروهی و انبارگردانی (`inventory.manage`)؛ کالای جدید (`items.create`).
-
-### ۲.۶ Breadcrumb و بازگشت
-
-- Breadcrumb سلسله‌مراتب ثابت است و از `PAGE_PARENTS` ساخته می‌شود.
-- دکمه‌ی بازگشت «از کجا آمدم» است (`?next`). در دسکتاپ فقط با `next` معتبر دیده می‌شود. در موبایل همیشه هست.
-- مقصدهای منو (`MENU_ROOTS`) فقط با `next` معتبر دکمه‌ی بازگشت دارند.
-- لینک بازگشت هاردکد در صفحه‌های کارکنان حذف می‌شود.
-
-### ۲.۷ خانه‌ی تازه‌ی لینک‌های فعلی
-
-| محل فعلی | لینک | خانه‌ی تازه |
-|---|---|---|
-| داشبورد | پروژه جدید، ثبت خرید، کالای جدید، کاربر جدید | «ثبت جدید» |
-| داشبورد | انبارها، انتقال بین انبارها | بخش انبار (انتقال فقط با `inventory.manage`) |
-| داشبورد | مرکز حسابداری | «میز مالی» |
-| داشبورد | پرداخت‌ها، قفل ماه‌ها، ارسال پیام، وظایف، اطلاع‌رسانی‌ها، ارجاع، معلق‌ها، پنل مدیریت | آیتم منو |
-| داشبورد | افراد | «مشتریان» و «کارکنان» |
-| `accounting_nav` | نمای کلی | میز مالی |
-| `accounting_nav` | پروژه‌ها | همه‌ی پروژه‌ها ← تب «وضعیت مالی» |
-| `accounting_nav` | موجودی، حرکات، انبارها، انتقال | بخش انبار |
-| `accounting_nav` | خریدها، تأمین‌کننده‌ها | بخش خرید |
-| `accounting_nav` | مرکز مشتریان | مشتریان ← بدهکاران |
-| `accounting_nav` | پرداخت‌ها، فروش، گزارش‌ها، معلق‌ها، قفل ماه | آیتم منو |
-| منوی آواتار کارکنان | همه‌ی لینک‌های عملیاتی و کاتالوگ | منو |
-
----
-
-## ۳. فازها
-
----
-
-### فاز ۰: رفع باگ‌ها و آیکون‌ها (`ux/p0-bugfix`)
-
-**اول بخوان**
-
-- `inventory/services.py`: توابع `user_can_manage_inventory`، `user_can_manage_warehouses`، `user_can_create_items` و `create_purchase_from_form`.
-- `finance/services.py` (تأیید پرداخت)، `finance/accounting.py` (تسویه)، `projects/services.py` (ارجاع).
-- `static/js/uploader.js`، `utils/tests_guards.py`، `core/tests_capabilities.py`، `utils/test_helpers.py`.
-
-**هفت باگ.** هر کدام را اول با تست قرمز تأیید کن، بعد اصلاح کن.
-
-| # | باگ | محل | اصلاح |
-|---|---|---|---|
-| ۱ | مدیر لینک «انتقال بین انبارها» را می‌بیند ولی ویو `inventory.manage` می‌خواهد | `dashboard/overview.html`، `accounting_nav.html` | لینک با `caps.inventory_manage`. دسترسی مدیر را باز نکن. لینک «انبارها» را هم با شرط واقعی ویوی آن یکی کن |
-| ۲ | آیکون‌های `pause-circle` و `plus-circle` در sprite نیستند | `final_review.html`، `technician_home.html` | افزودن به sprite و `ICONS.md` |
-| ۳ | `data-category="{{ c.category }}"` عنوان تب می‌دهد ولی گزینه‌ها `key` دارند | `bank_cards.html` | `c.category.key` |
-| ۴ | خطای تأیید بازبینی نهایی ریدایرکت می‌کند و ورودی‌ها پاک می‌شوند | `projects/views_ops.py::final_review` | رندر دوباره با مقادیر POST (پایین) |
-| ۵ | `text-neutral` در تم تاریک ناخواناست | `accounting_report.html` | `fb-muted` |
-| ۶ | مدیر بعد از «کالای جدید» به `home?tab=stock` می‌رود که برایش داشبورد است | `inventory/views.py::_stock_tab_url`، `item_form.html`، `warehouse_list.html` | تابع آگاه از کاربر: `accounting.access` ← `finance:accounting_inventory`، وگرنه `home?tab=stock` |
-| ۷ | ردیف ناقص خرید بی‌صدا حذف می‌شود | `purchase_lines_editor.html` | ردیف نیمه‌پر جلوی ثبت را بگیرد (پایین) |
-
-**نکته‌ی باگ ۴**
-
-- ساخت context را به یک تابع ببر که `posted` اختیاری می‌گیرد.
-- بعد از rollback، `project` و `stage` را **دوباره از دیتابیس بخوان**. آبجکت در حافظه ممکن است تغییر کرده باشد.
-- `final_qty_*`، `reason_*`، `cover_*` و `comment` از POST پر شوند.
-- `data-suggested` همان پیشنهاد سرور بماند.
-
-**نکته‌ی باگ ۷**
-
-- ردیف کاملاً خالی نادیده گرفته شود.
-- ردیف نیمه‌پر جلوی submit را بگیرد و هشدار فقط روی همان ردیف دیده شود (نه روی ردیف خالی اولیه).
-- ترتیب شنونده‌ها با `uploader.js` را بسنج. اگر uploader زودتر ارسال می‌کند از فاز capture استفاده کن.
-- اگر `create_purchase_from_form` هم ردیف ناقص را رد می‌کند و خطا نمی‌دهد، `ValueError` با شماره‌ی ردیف بده.
-
-**موارد مشابه**
-
-- [ ] از دست رفتن ورودی با redirect بعد از خطا را در `payment_decide`، `stock_movement_new`، `stock_transfer_new`، `assign_stage_page` و `purchase_edit` با رندر دوباره رفع کن. فرم‌های صفحه‌ی فاکتور در فاز ۵ رفع می‌شوند.
-- [ ] کادر «نام برند» تأمین‌کننده‌ی شرکتی در `purchase_new` و `accounting_purchase_edit` احتمالاً هیچ‌وقت ظاهر نمی‌شود، چون JS آن فقط در فرم ثبت پروژه است. تأیید کن و با شنونده‌ی تفویضی در همین دو صفحه رفع کن. partial مشترک را عوض نکن.
-- [ ] ایموجی `⚠️` در `accounting_report.html` و `accounting_periods.html` با آیکون `alert-triangle` عوض شود.
-- [ ] در `base.html`، `animate-shake` فقط برای `alert-error` باشد. پیام خطا خودکار محو نشود.
-- [ ] هر `{% url %}` در تمپلیت‌های کارکنان را با گیت ویوی مقصد تطبیق بده. ناهم‌خوانی‌ها را گزارش و رفع کن.
-- [ ] همه‌ی `{% icon %}`ها و `empty_icon`ها را با sprite تطبیق بده.
-- [ ] هر `data-*` را که از `__str__` مدل پر می‌شود ولی JS کلید لازم دارد بررسی کن.
-
-**آیکون‌ها.** همه با `viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`:
-
-```xml
-<!-- pause-circle -->
-<circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/>
-<!-- plus-circle -->
-<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>
-<!-- chevron-down -->
-<path d="m6 9 6 6 6-6"/>
-<!-- chevron-left -->
-<path d="m15 18-6-6 6-6"/>
-<!-- arrow-up -->
-<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
-<!-- folder -->
-<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+```bash
+TEST_ON_POSTGRES=1 python manage.py test projects.tests_delivery_schedule
 ```
 
-**پذیرش**
+نگهبان‌ها:
 
-- [ ] تست: مدیر روی `stock_transfer_new` جواب ۳۰۲ می‌گیرد و صفحه‌هایش آن URL را ندارند.
-- [ ] تست نگهبان: هر نام آیکون ثابت در تمپلیت‌ها و `empty_icon`ها در sprite هست.
-- [ ] تست: `data-category` کارت برابر `key` تب است.
-- [ ] تست: خطای بازبینی نهایی ← ۲۰۰، مقادیر در پاسخ، وضعیت مرحله و حرکت انبار بدون تغییر.
-- [ ] تست: مقصد بعد از ثبت کالا برای مدیر و انباردار.
-- [ ] تست: ردیف ناقص خرید هیچ `Purchase` نمی‌سازد.
-- [ ] تست: خطای تأیید پرداخت مبلغ واردشده را نگه می‌دارد و پرداخت `pending` می‌ماند.
-- [ ] تست دستی: ویرایش کارت، ثبت خرید با ردیف نیمه‌پر، هر دو تم.
-- [ ] بررسی‌های ۱.۷.
-
----
-
-### فاز ۱: پایه‌های مشترک (`ux/p1-foundations`)
-
-**اول بخوان**
-
-- `utils/navigation.py` و تست‌های ناوبری.
-- `static/js/upload_progress.js`، `uploader.js`، `checklist.js`، `catalog_manage.js`، `jalali_picker.js`، `money_input.js`.
-- نسخه‌ی `static/js/htmx.min.js`.
-- grep کامل `confirm(`، `alert(`، `prompt(`، `hx-confirm` و «بازگشت».
-
-**الف) پنجره‌ی تأیید (`static/js/confirm.js`)**
-
-- یک `<dialog id="fb-confirm">` در `base.html`.
-- `window.fbConfirm({title, body, okLabel, danger})` یک Promise برمی‌گرداند.
-- `form[data-fb-confirm]`: شنونده‌ی `submit` در فاز capture با `preventDefault` و `stopImmediatePropagation`. بعد از تأیید `requestSubmit(submitter)`.
-- اگر `hx-confirm` وجود دارد، رویداد `htmx:confirm` هم به همین پنجره برود.
-- جایگزینی:
-  - `user_detail.html`: متن هشدار بازنشانی رمز کامل بماند.
-  - `item_form.html`: حذف همیشگی.
-  - `task_form.js`، `catalog_manage.js`، `checklist.js`.
-  - `proforma_page.js`: خطای بررسی حذف داخل صفحه نوشته شود.
-  - `stock_transfer_new.html`: یکی‌بودن مبدأ و مقصد **خطای زیر فیلد** باشد، نه پنجره.
-
-**ب) فرم داخل پنجره با حفظ ورودی**
-
-- `static/js/dialog_form.js` برای `form[data-fb-dialog-form]`:
-  - ارسال با `fetch` و هدر `X-FB-Dialog: 1`.
-  - دکمه‌ی submitter و مقدارش هم فرستاده شود.
-  - دکمه‌ها تا پایان درخواست قفل باشند.
-  - `{ok:false, error}` داخل همان پنجره نوشته شود و هیچ ورودی (حتی فایل) پاک نشود.
-  - `{ok:true, redirect}` صفحه را ببرد. اگر آدرس همان صفحه است `reload`.
-- `utils/form_response.py`: دو تابع `done(...)` و `fail(...)`. با هدر بالا JSON برمی‌گردانند و بدون آن همان رفتار فعلی (پیام + redirect).
-- فرم فایل‌دار باید `data-upload-progress` داشته باشد (قانون ۳۴). بعد از خواندن `upload_progress.js` آن را طوری گسترش بده که فقط **یک** شنونده مالک submit باشد و خطای JSON را داخل پنجره نشان دهد.
-
-**ج) راهنمای بازشونده**
-
-- کلاس `fb-more` روی `<details>`: یک خط همیشه دیده می‌شود و توضیح کامل با «بیشتر» باز می‌شود.
-
-**د) Breadcrumb و بازگشت (`utils/navigation.py`)**
-
-- `PAGE_LABELS` برای همه‌ی صفحه‌های `PAGE_PARENTS` و `TOP_LEVEL`.
-- `MENU_ROOTS`: مقصدهای جدول ۲.۲. طبقه‌بندی آن‌ها عوض نمی‌شود.
-- والد آگاه از کاربر برای `inventory:item_new`، `item_edit` و `warehouse_list` (هم‌منطق باگ ۶).
-- `resolve_breadcrumbs(request)`: زنجیره‌ی والدها. والدی که کاربر دسترسی ندارد حذف شود. هرگز استثنا ندهد.
-- برچسب پویا (مثلاً نام پروژه) از `request.fb_crumb_labels` که ویو پر می‌کند.
-- `back_from_next` در context.
-- `redirect_next(request, default)` و `keep_next(request, url)` تا `next` بعد از POST گم نشود. فرم‌هایی که `action` جدا دارند `next` پنهان بگیرند.
-- هدر کارکنان از کلاس تازه‌ی `fb-back-staff` استفاده کند (در `lg` بدون `next` مخفی). قاعده‌ی `.fb-back` برای مشتری بماند.
-
-**ه) حذف لینک بازگشت هاردکد** (سیاهه را با grep کامل کن)
-
-- `dashboard/`: assign_stage، held_detail، notification_detail، notifications، stages، suspended.
-- `finance/`: accounting_project، accounting_purchase، accounting_purchase_edit، accounting_sale، accounting_sale_form، accounting_sale_customer، accounting_supplier، accounting_customers، payment_detail.
-- `inventory/`: item_form، warehouse_list.
-- `people/`: party_detail، party_edit، user_detail، user_edit.
-- `projects/`: proforma_editor، final_review، staff_project_overview، technician_edit_project.
-- `notifications/broadcast_detail` و `tasks/`: task_detail، task_edit.
-- دکمه‌های «انصراف» بمانند ولی مقصدشان `back_url` باشد. صفحه‌های پرتال و ورود دست نخورند.
-
-**پذیرش**
-
-- [ ] تست نگهبان: در JS و تمپلیت‌های کارکنان `confirm(`، `alert(`، `prompt(` و `hx-confirm` بومی نیست. مستثنا: vendor، htmx، admin، messenger، filemanager، website.
-- [ ] تست: `next` بیرونی رد می‌شود؛ `next` معتبر بعد از POST حفظ می‌شود.
-- [ ] تست: Breadcrumb لینکی به صفحه‌ی غیرمجاز نمی‌دهد.
-- [ ] تست: `form_response` با هدر JSON و بدون هدر redirect می‌دهد.
-- [ ] تست دستی: تأیید حذف و بازنشانی، `Esc`، دوبار کلیک، صفحه‌های مشتری بدون تغییر.
-- [ ] بررسی‌های ۱.۷.
-
----
-
-### فاز ۲: پوسته و ناوبری (`ux/p2-shell`)
-
-**اول بخوان**
-
-- تمپلیت‌های `messenger` و `filemanager` (فقط خواندن): چطور `body_class`، `main_class` و `--fb-app-h` را استفاده می‌کنند.
-- گیت ویوی `register_staff` در `accounts/views.py`.
-- `user_can_manage_warehouses`.
-- `people/services.py` (برچسب صفحه‌ها).
-- تست‌هایی که به `accounting_nav`، `people_nav` یا دکمه‌های داشبورد تکیه دارند.
-
-**ساخت**
-
-- `utils/nav_menu.py`: تعریف داده‌ای جدول‌های ۲.۲ و ۲.۳؛ `build_menu`، `build_create_menu`، `has_sidebar`، `NO_SHELL_VIEWS = {"messenger:chat"}`. آیتم فعال بر اساس `view_name` (زیرصفحه‌ها هم والد را روشن کنند).
-- `utils/context_processors.py`: منو را تنبل (`SimpleLazyObject`) و با همان `caps` محاسبه‌شده بساز تا کوئری اضافه نشود.
-- partialها: `sidebar.html`، `nav_items.html` (مشترک سایدبار و کشو)، `create_menu.html`، `section_tabs.html`.
-- `input.css`: `fb-shell`، `fb-sidebar`، `fb-nav-link`، `fb-drawer`، `fb-crumbs`.
-
-**`base.html`**
-
-```text
-[سایدبار ثابت: inset-inline-start، تمام‌ارتفاع، اسکرول مستقل]   فقط show_sidebar و lg+
-<div class="fb-shell | contents">
-    هدر (۲.۴)
-    مسیر صفحه (Breadcrumb)
-    توست‌ها
-    <main>
-    فوتر
-</div>
-<dialog class="fb-drawer">   همان nav_items
+```bash
+# بررسی مستقیم نقش یا is_staff در کد تازه (باید خالی باشد)
+grep -nE "\.role\b|is_staff" projects/delivery_schedule.py projects/views_schedule.py
+git diff -U0 | grep -E "^\+" | grep -E "\.role ?[=!]=|is_staff"
+# کلاس‌ها و دیالوگ‌های ممنوع در تمپلیت‌های تازه (باید خالی باشد)
+grep -rnE "rounded-(xl|2xl|3xl)|font-black|-bordered|form-control|label-text|confirm\(|alert\(|hx-confirm" \
+  templates/projects/portal_delivery_schedule.html templates/projects/partials/delivery_schedule_*.html
+# لینک صفحه‌ی چندورودی فقط با nav_url (باید خالی باشد)
+grep -rn "{% url 'projects:portal_delivery_schedule'" templates
+git status --porcelain
+git diff --stat
+git diff
 ```
 
-- کشو `<dialog>` باشد (تله‌ی فوکوس و `Esc`) و از سمت راست باز شود.
-- وقتی سایدبار نیست wrapper کلاس `contents` بگیرد تا چیدمان پیام‌رسان عوض نشود.
-
-**حذف تکرارها**
-
-- include `accounting_nav` از همه‌ی تمپلیت‌ها و `people_nav` از `table_page` حذف و با `section_tabs` جایگزین شود. خود دو partial پاک شوند.
-- دیوار دکمه‌ی `dashboard/overview.html` حذف شود (طبق ۲.۷).
-
-**`technician_home`**
-
-- **حسابدار:** دکمه‌های تکراری منو و «ثبت جدید» برداشته شوند و فقط «پروژه جدید» بماند. کارت حسابداری به یک خط «N پرداخت منتظر تأیید + ورود به میز مالی» تبدیل شود.
-- **انباردار:** «ثبت خرید»، «ثبت مصرف/تعدیل» و منوی «سایر عملیات انبار» (ورود گروهی، انبارگردانی، کالای جدید، انبارها، انتقال). «پروژه جدید» در صورت مجوز بماند.
-- کارت «کالای رو به اتمام» و تب‌ها بدون تغییر.
-
-**پذیرش**
-
-- [ ] تست: برای مدیر، حسابدار، انباردار، پذیرش و تکنسین، GET هر آیتم منوی خودش ۲۰۰ است.
-- [ ] تست: صفحه‌های مالی برای نقش بدون مجوز ۴۰۴ یا ۳۰۲ می‌دهند.
-- [ ] تست: مشتری و مهمان هیچ آیتم منوی کارکنان ندارند.
-- [ ] تست نگهبان: در فایل‌های تازه‌ی ناوبری `.role` و `is_staff` نیست.
-- [ ] `staff.nav` در ماتریس قابلیت‌ها.
-- [ ] تست دستی: کشوی راست‌به‌چپ، `fb-sticky-bar` کنار سایدبار، توست‌ها، پیام‌رسان (فهرست و گفت‌وگو)، فایل‌منیجر، عرض‌های ۳۶۰، ۷۶۸ و ۱۲۸۰.
-- [ ] بررسی‌های ۱.۷.
+هر فایل خارج از Edit Whitelist در `git status` یعنی گزارش و توقف.
 
 ---
 
-### فاز ۳: جدول مشترک (`ux/p3-table`)
+## ۱۰) چک‌لیست تست دستی (لوکال)
 
-**اول بخوان:** `utils/table_export.py`، تست‌های جدول و خروجی، و همه‌ی فراخوان‌های `build_table_context` و `render_table`.
+سرور را بدون کلید واقعی اجرا کن تا پیامک و پوش واقعی نرود:
 
-```text
-[جستجو…  ×]                          [فیلتر] [بازه] [خروجی]
-(وضعیت: منتظر ×) (از ۱ آذر ×) (جستجو: آریا ×)      پاک‌کردن همه
-۲۴ مورد
-سرستون‌ها (ستون مرتب‌شده با فلش جهت)
-ردیف‌ها
-قبلی   ۱ / ۳   بعدی        [۱۰ در صفحه]
+```bash
+SMS_IR_API_KEY= NAJVA_ENABLED=False python manage.py runserver
 ```
 
-- **لینک واقعی:** سلول اول (از نوع متنی یا muted) داخل `<a href="{{ row.url }}">` باشد. اگر سلول اول نوع دیگری بود، اولین سلول متنی.
-- **کلیک ردیف:** `onclick` درون‌خطی حذف شود و `static/js/table_rows.js` تفویضی با `data-href` کار کند:
-  - روی `a`، `button` و کنترل‌ها کاری نکند.
-  - وقتی متن انتخاب شده کاری نکند.
-  - `Ctrl`، `Meta` و کلیک وسط تب تازه باز کنند.
-- **چیپ فیلتر:** `build_table_context` فهرست `active_filters` (برچسب، مقدار خوانا، `remove_url`) برای select، boolean، بازه‌ی عدد، بازه‌ی تاریخ و جستجو بسازد، به‌اضافه‌ی `clear_all_url`. همه‌ی آدرس‌ها با `list_url` شروع شوند و پارامتر صفحه را حذف کنند.
-- **سورت:** `arrow-up` یا `arrow-down` برای ستون فعال و `arrow-up-down` برای بقیه، به‌اضافه‌ی `aria-sort`.
-- بخش سورت در مودال فیلتر فقط زیر `lg` دیده شود. اگر فیلتری جز سورت نیست، دکمه‌ی فیلتر هم در `lg` مخفی شود.
-- **صفحه‌بندی** پایین جدول برود، با `show:top` و `scroll-margin-top` برای هدر چسبان.
-- **مودال خروجی CSV/PDF کاملاً بدون تغییر:** انتخاب ستون، `export_extra`، سقف ردیف.
-- پنج نوع سلول، `HX-Replace-Url` و منع `hx-push-url` بدون تغییر.
-
-**پذیرش**
-
-- [ ] تست: حذف هر چیپ فقط همان فیلتر را برمی‌دارد. «پاک‌کردن همه» جستجو را هم پاک می‌کند و پارامتر جدول‌های دیگر و `tab` می‌مانند.
-- [ ] تست: ترتیب نزولی داده درست است.
-- [ ] تست: ردیف دارای `url` یک لینک واقعی به همان آدرس دارد.
-- [ ] تست: ستون‌های `export_extra` هنوز در خروجی‌اند.
-- [ ] تست دستی: `Ctrl+Click`، کپی متن، برگشت مرورگر، موبایل، تب‌های تکنسین.
-- [ ] بررسی‌های ۱.۷.
+1. یک پروژه‌ی **تازه** بساز و تا پایان «مونتاژ» جلو ببر.
+2. مرحله‌ی «تعیین زمان ارسال» فعال است. دکمه‌ی «پذیرفتن» و «تغییر مسئول» ندارد.
+3. پنل مدیر: کارت «منتظر تعیین زمان ارسال» در گروه پروژه دیده می‌شود. لینک کارت فهرست فیلترشده را باز می‌کند و لینک ردیف به `#delivery-schedule` می‌رود. «مرحله‌ی بدون مسئول» برای آن نیست.
+4. فهرست همه‌ی پروژه‌ها: ستون مسئول «منتظر مشتری» است.
+5. با حساب طرف‌حساب: CTA در خانه و در صفحه‌ی پروژه دیده می‌شود. لینک اعلان داخل برنامه صفحه‌ی ثبت را باز می‌کند.
+6. تقویم شمسی و فهرست ساعت را روی موبایل و دسکتاپ و در هر دو تم بررسی کن.
+7. زمان گذشته خطای فارسی می‌دهد. زمان معتبر ثبت می‌شود، «حواله انبار» فعال می‌شود و CTA حذف می‌شود.
+8. حسابدار: ویرایش از صفحه‌ی پروژه. بدون دلیل ثبت نمی‌شود. تقویم داخل پنجره درست باز می‌شود.
+9. تکنسین عادی: زمان را می‌بیند ولی دکمه‌ی ویرایش ندارد.
+10. زمان ارسال در صفحه‌ی راننده، تأیید دریافت مشتری و بازبینی نهایی دیده می‌شود.
+11. یک پروژه‌ی **قدیمی** (۱۲ مرحله‌ای) از «مونتاژ» مستقیم به «حواله انبار» می‌رود و کارت زمان ارسال ندارد.
+12. انتقال دستی به «تعیین زمان ارسال» پیش از پایان مونتاژ غیرفعال است.
 
 ---
 
-### فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه
+## ۱۱) مستندات
 
-می‌تواند دو PR باشد: `ux/p4a-work` و `ux/p4b-reports`.
+### `docs/SMS_TEMPLATES.md`
 
-**اول بخوان**
+در جدول «در انتظار ساخت» این ردیف را اضافه کن:
 
-- `finance/accounting.py` کامل: `PERIODS`، `period_range`، `accounting_overview`، `attention_items`، صف‌ها، `period_rows`، `projects_financial_queryset`.
-- `finance/reports.py`، `utils/exporters.py`، `core/periods.py`.
-- `notifications/celery_tasks.py` و سرویس‌های اعلان (متن «معلق»).
-- تست‌های داشبورد و حسابداری.
-
-#### ۴-الف. همه‌ی پروژه‌ها
-
-- `projects:list` (`staff/projects/`) و `projects:list_table` (در `NON_PAGE`)، با `projects.view_all`. منطق `active_projects_context` به ماژولی در `projects` منتقل شود.
-- ستون‌ها: پروژه، کد، طرف‌حساب، وضعیت پروژه، مرحله‌ی فعلی، مسئول، پیشرفت، وضعیت مرحله.
-- فیلتر وضعیت پروژه؛ پیشوند `pj_`؛ پیش‌فرض «در حال اجرا اول، بعد جدیدترین»؛ جستجو در نام، کد و طرف‌حساب.
-- `dashboard:projects_table` اگر بی‌مصرف شد حذف و از `NON_PAGE` پاک شود.
-- جدول مالی پروژه‌ها (`finance:accounting_projects`) با همه‌ی ستون‌ها می‌ماند و تب دوم است.
-
-#### ۴-ب. امروز (مدیر)
-
-```text
-امروز، <تاریخ شمسی>
-[هشدار عدم هم‌خوانی انبار: اختلاف، ورودی بدون سند، audit_accounting]   همیشه بالا
-در حال اجرا ۸  |  دارای مرحله‌ی معلق ۱  |  تکمیل‌شده ۲۳        (هر کدام لینک فیلترشده)
-این ماه: فروش | دریافت‌شده | مانده‌ی بدهی مشتریان (کل زمان) | ارزش موجودی انبار
-   + «به‌علاوه‌ی X تومان مانده‌ی معلق‌ها و لغوشده‌ها» با لینک
-منتظر اقدام   [همه] [پروژه] [مالی] [انبار و سیستم]
-  مرحله‌ی بدون مسئول   ۲   قدیمی‌ترین ۵ روز   [ارجاع]
-      راهنما + ردیف‌های نمونه (همان LIST_LIMIT)
+```markdown
+| `delivery_schedule_request` | تکمیل «مونتاژ» و فعال‌شدن «تعیین زمان ارسال»؛ به حساب طرف‌حساب صورت‌حساب | PROJECT، LINK |
 ```
 
-- گروه‌ها:
-  - **پروژه:** `unassigned`، `suspended`، `stale`، `slow_approval`.
-  - **مالی:** `payments`، `overdue`، `suspended_proformas`، `previous_month`.
-  - **انبار و سیستم:** `integrity`، `low_stock`، `failed_notifications`.
-- به هر آیتم `oldest_days` اضافه شود (اگر معنا دارد).
-- سطح و ترتیب فعلی آیتم‌ها حفظ شود.
-- بخش قفل ماه و جدول پروژه‌ها به صفحه‌ی خودشان می‌روند. `period_rows(3)` بی‌مصرف حذف شود.
+و بعد از بخش `sale_invoice_issued`:
 
-#### ۴-ج. میز مالی (`finance:accounting_overview`)
-
-```text
-میز مالی
-[هشدار بررسی قیمت ویترین]           (اگر price_review_count)
-[هشدار integrity]                    (اگر هست)
-[پرداخت‌ها ۳] [منتظر پیش‌فاکتور ۲] [مهلت‌گذشته ۱] [بازبینی نهایی ۱] [چک و سررسید ۴]
+```markdown
+`delivery_schedule_request`: کد و اتصال آماده است. بعد از تأیید قالب فقط کد عددی را در `pattern_code` داخل
+`notifications/sms_patterns.py` بگذارید و برنامه را ری‌استارت کنید. نام پارامترها عیناً `PROJECT` و `LINK` باشد.
+متن پیشنهادی: «مونتاژ پروژه %PROJECT% تمام شد. زمان ارسال را تعیین کنید: farabakhshtahvieh.com/%LINK%».
+تا آن زمان اعلان «فقط داخل برنامه» ثبت می‌شود. برای پروژه‌هایی که از قبل منتظرند پیامک خودکار فرستاده نمی‌شود.
 ```
 
-- تب‌ها سمت کلاینت (radio با `name` یکتا) و همه‌ی محتوا از سرور.
-- پرداخت‌های منتظر: قدیمی‌ترین اول.
-- «چک و سررسید»: چک‌های `cheque_soon_q` و فاکتورهای سررسیدگذشته.
-- ردیف‌های فعلی هر صف (روزهای تأخیر، نام طرف‌حساب، بج اقلام ناهم‌خوان) کامل بمانند.
-- هر آیتم `accounting.attention_items()` که تب متناظر ندارد در فهرست «سایر موارد» بیاید.
-- لنگر `#suspended-proformas` بماند و JS تب متناظر را باز کند.
-- **یک منبع:** توابع صف در `finance` باشند (مثلاً `finance/work_queue.py`) و `dashboard` از همان‌ها بخواند. `overdue_invoices` بدون تغییر رفتار منتقل شود. `finance` نباید `dashboard` را import کند.
+### `README.md`
 
-#### ۴-د. گزارش‌ها
+در بخش «حواله انبار و ارسال به مشتری»، پیش از پاراگراف موجود:
 
-```text
-گزارش‌ها
-[همه] [این ماه] [ماه قبل] [امسال] [دلخواه: از ▢ تا ▢]        [خروجی CSV]
-[هشدار integrity]  (بیرون از هر بخش جمع‌شده)
-یادداشت: معلق‌ها و لغوشده‌ها نیستند؛ تغییر وضعیت پروژه اعداد گذشته را جابه‌جا می‌کند
-فروش و دریافت        این دوره | دوره‌ی قبل
-   فروش پروژه، دریافت پروژه، فروش کالا، دریافت فروش کالا
-کل زمان: مانده‌ی مشتریان (+معلق‌ها)، مانده‌ی فروش کالا، ارزش موجودی
-نتیجه: فروش منهای هزینه‌ها (تسویه‌شده‌ها)، تعداد، و همه‌ی سطرهای گزارش دوره‌ای فعلی
-▸ خرید و انبار: خرید، موجودی اولیه، مصرف، برگشت، مصرف بدون پروژه، کسری، اضافه
+```markdown
+بعد از «مونتاژ» مرحله‌ی «تعیین زمان ارسال» می‌آید. مسئول اجرایی ندارد؛ طرف‌حسابِ صورت‌حساب (از پرتال) یا مدیر و حسابدار (قابلیت `delivery.schedule`، با دلیل) تاریخ و ساعت را ثبت می‌کنند و پروژه به «حواله انبار» می‌رود. دفتر تا پیش از پایان «ارسال به مشتری» می‌تواند زمان را ویرایش کند. منطق فقط در `projects/delivery_schedule.py` است. پروژه‌های ساخته‌شده پیش از این تغییر این مرحله را ندارند.
 ```
-
-- همه‌ی کلیدهای فعلی `PERIODS` و همه‌ی راهنماهای کوتاه کارت‌ها حفظ شوند.
-- **پیش از کدنویسی** تعریف `accounting_overview` و `generate_periodic_financial_report` را مقایسه و گزارش کن. دو عدد با تعریف متفاوت را بی‌صدا یکی نکن. برچسب جدا بده و از کاربر بپرس.
-- برای بازه‌ی دلخواه و مقایسه، محاسبه باید `(start, end)` بپذیرد. رفتار `accounting_overview(period)` دقیقاً ثابت بماند.
-- دوره‌ی قبل: ماه یا سال شمسی قبل؛ برای دلخواه، بازه‌ی هم‌طول پیش از آن؛ برای «همه» ستون مقایسه نیست.
-- CSV فعلی با همان سطرها بماند و برای بازه‌های آماده هم کار کند.
-
-#### ۴-ه. قفل ماه
-
-- هر ردیف: ماه، وضعیت، فروش، دریافتی، خرید، تعداد پرداخت منتظر.
-- «بستن» پنجره‌ی تأیید دارد. متن «چه چیزی دیگر ثبت نمی‌شود» را از `core/periods.py` و فراخوان‌هایش دربیاور.
-- «بازکردن» پنجره با دلیل اجباری، فقط `periods.unlock`.
-
-#### ۴-و. نام‌گذاری
-
-- در متن کارکنان «پیش‌فاکتور معلق» به **«مهلت‌گذشته»** تغییر کند. «پروژه‌ی معلق» و متن مشتری دست نخورد. نام‌های کدی ثابت بمانند.
-- برچسب `NotificationType.PROFORMA_SUSPENDED` ← «پیش‌فاکتور مهلت‌گذشته»، با مایگریشن choices.
-- متن پوش مربوط، `README.md` و متن قانون ۵۳ هم به‌روز شوند.
-
-**پذیرش**
-
-- [ ] تست: اعداد هر دوره قبل و بعد از refactor برابرند.
-- [ ] تست: `receivable + held_receivable` برابر جمع مرکز مشتریان می‌ماند.
-- [ ] تست: شمارش هر صف در امروز و میز مالی یکی است.
-- [ ] تست: `projects.view_all` در ماتریس؛ تکنسین روی `projects:list` و جدولش ۴۰۴.
-- [ ] تست: بازه‌ی دلخواه مرز روز اول و آخر را درست می‌شمارد.
-- [ ] تست: `periods.unlock` برای حسابدار رد می‌شود.
-- [ ] مایگریشن در گزارش. اجرای Postgres الزامی.
-- [ ] تست دستی: همه‌ی تب‌ها، حالت خالی، اعداد بلند در موبایل.
-- [ ] بررسی‌های ۱.۷.
 
 ---
 
-### فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی (`ux/p5-project`)
+## ۱۲) قالب گزارش پایانی
 
-**اول بخوان**
-
-- `projects/services.py`: `assign_stage`، `suspend_stage`، `resume_suspended_stage`، `cancel_project_from_stage`، `restore_cancelled_project`، `can_edit_pricing` و پیش‌شرط‌هایشان.
-- `projects/proforma.py`، `proforma_rows.py`، `views_proforma.py`، `ops.py`.
-- `finance/deadline.py` و `finance/services.py`.
-- `static/js/stage_confirm.js`، `stage_usage.js`.
-- تست‌های صفحه‌ی فاکتور.
-
-#### ۵-الف. تب‌های پروژه
-
-- partial مشترک: «مراحل | فاکتور و پرداخت | پرونده‌ی مالی | بازبینی نهایی».
-- هر تب فقط با همان شرط فعلی ویوی مقصد دیده شود.
-- جابه‌جایی بین تب‌ها `next` اولیه را نگه دارد، نه تب قبلی را.
-
-#### ۵-ب. کنترل مدیریتی در صفحه‌ی مراحل
-
-- کنار مسئول مرحله‌ی در حال انجام: «تغییر مسئول» (`stages.assign`).
-  - `dashboard:assign_stage` در درخواست htmx فقط فرم تکه‌ای بدهد: گروه هم‌تخصص، خارج از تخصص، محدودیت حسابدار، دلیل اجباری، ۵ رویداد آخر.
-  - ارسال با `data-fb-dialog-form` و برگشت به `#stage-<id>`.
-- کنار «انتقال مرحله»:
-  - «تعلیق پروژه» (`stages.assign`).
-  - «لغو پروژه» (`projects.cancel`) با تیک «فاکتور هم لغو شود».
-  - هر دو با پنجره و دلیل اجباری، روی سرویس‌های موجود و با `next`.
-- پروژه‌ی معلق یا لغوشده: نوار بالای صفحه با دلیل و دکمه‌ی «بازگشت به چرخه» (`stages.assign`) یا «برگرداندن از لغو» (`projects.restore`، با تیک برگشت فاکتور). استخراج دلیل با `held_detail` مشترک شود.
-- صف «ارجاع کارها» می‌ماند. بعد از ارجاع به همان صف با همان فیلتر برگردد و لینک «باز کردن پروژه» داشته باشد.
-- فرم‌های تکنسین دست نخورند.
-
-#### ۵-ج. فاکتور و پرداخت
-
-```text
-پیش‌فاکتور/فاکتور  [وضعیت]      تب‌های پروژه
-هشدارها: مهلت، لغو، قیمت قفل، صدور زودهنگام، رد مشتری + دلیل
-──── ستون اصلی ────
-[+ خدمت]  [+ اضافه یا تخفیف]        ویرایشگر ردیف تازه همین‌جا
-جدول ردیف‌ها (کالاهای فرم مصرف زیر هر خدمت، ردیف دستی)
-نصب، ارسال، تاریخ قرارداد، عوامل اجرایی
-پرداخت‌ها (همه با وضعیت)
-وضعیت آخرین پیامک + «ارسال پیامک»
-──── ستون کناری (چسبان) ────
-جمع / پرداخت‌شده / مانده / مهلت / سررسید
-[اقدام اصلی]
-سایر اقدام‌ها
-PDF (پیش از صدور: PDF پیش‌نمایش) ، صفحه‌ی مشتری
-───
-لغو فاکتور…
+```
+## گزارش اجرای «تعیین زمان ارسال»
+شاخه: ...
+گام صفر: نتیجه‌ی هر بررسی، و هر تعارض
+فایل‌های جدید: ...
+فایل‌های ویرایش‌شده: ...
+ویرایش‌های مشروط: کدام فایل، چرا
+مایگریشن‌ها: نام و عملیات
+تست: پایه N تست → نهایی M تست، نتیجه
+Mutation: M1..M10 (قرمز شد / نشد)
+دروازه‌ی کیفیت: build، makemigrations --check، check، نگهبان‌ها
+تست دستی: موارد انجام‌شده و انجام‌نشده (صادقانه)
+ریسک‌ها و موارد باز: ...
+کارهای بعد از دیپلوی (با کاربر):
+  python manage.py migrate
+  python manage.py setup_workflow_v3 --make-default
+  python manage.py setup_notification_policies
+  ثبت pattern_code بعد از تأیید قالب و ری‌استارت
 ```
 
-اقدام اصلی، به ترتیب اولویت:
+موردی را که اجرا نکرده‌ای «انجام‌شده» ننویس.
 
-| وضعیت | دکمه‌ی اصلی |
-|---|---|
-| لغوشده | برگرداندن فاکتور (در صورت مجوز) |
-| ردشده توسط مشتری | برگشت به چرخه؛ بدون مجوز: «فقط با مدیر» |
-| مهلت گذشته | تمدید مهلت |
-| صادرنشده | پیش‌نمایش و صدور |
-| قفل و دارای مانده | ثبت پرداخت |
-| منتظر تأیید مشتری | ارسال پیامک |
+## ۱۳) دستور توقف
 
-- **هر اقدامی که امروز در دسترس است باید بماند.** جدول فقط دکمه‌ی اصلی را تعیین می‌کند (مثلاً «ثبت پرداخت» پیش از قفل هم هست).
-- پنجره‌ها:
-  - **صدور:** مهلت، تیک پیامک، هشدار زودهنگام. ارسال معمولی با `action=preview`.
-  - **فرم‌های dialog-form:** پرداخت (همه‌ی فیلدها و فایل)، سررسید، تمدید، برگشت به چرخه، برگرداندن، ردیف دستی، لغو (با متن کامل هشدار و دلیل اجباری).
-  - ویوهای مربوط از `form_response` استفاده کنند.
-- **حالت پیش‌نمایش** فقط پیش‌نمایش را نشان دهد (همراه دانلود PDF، «تأیید و صدور»، «بازگشت و اصلاح»). `seen_total` بدون تغییر.
-- ستون کناری و پنجره‌ها داخل `#pf-body` باشند تا بعد از ذخیره‌ی هر ردیف تازه شوند.
-  - `proforma_body` هم context مالی را بدهد.
-  - اسکریپت `acc-payment-form` تفویضی شود.
-  - کار کردن تقویم، مبلغ و آپلود روی محتوای swap‌شده را تأیید کن. در صورت نیاز init روی `htmx:afterSwap` بگذار.
-  - `#pf-confirm` بیرون بماند.
-- در موبایل خلاصه بالا بیاید و اقدام اصلی در `fb-sticky-bar` (`lg:hidden`).
-
-#### ۵-د. پرونده‌ی مالی (تب‌های کلاینتی)
-
-- بالای تب‌ها: ۶ کارت آماری، یادداشت قانون ۴۲، هشدار تسویه‌نشده.
-- **خلاصه:** وضعیت و لینک‌ها.
-- **مواد:** مصرف مرحله‌ها و مغایرت.
-- **فاکتور:** ردیف‌ها و پرداخت‌ها.
-- **هزینه‌ها:** فهرست، «ثبت هزینه»، حذف با پنجره‌ی دلیل.
-- **سابقه:** رویدادهای حسابداری و حرکات انبار.
-- متن «جدول تسویه‌ی پایین» در partial مشترک برای این صفحه اصلاح شود.
-
-**پذیرش**
-
-- [ ] تست: تکنسین دکمه‌ی مدیریتی ندارد و POST ارجاع، تعلیق، لغو و برگشت او رد می‌شود.
-- [ ] تست: ارجاع از صفحه‌ی پروژه همان `StageEvent` و اعلان را می‌سازد و محدودیت حسابدار برقرار است.
-- [ ] تست: خطای هر فرم پنجره‌ای JSON می‌دهد و چیزی ثبت نمی‌شود.
-- [ ] تست: fragment بعد از ذخیره‌ی ردیف جمع و مانده‌ی تازه دارد و با `invoice.total_amount` برابر است.
-- [ ] تست‌های پیش‌نمایش، `seen_total` و مهلت سبز.
-- [ ] تست دستی: همه‌ی ۶ وضعیت، پرداخت با فایل و خطا، تقویم داخل پنجره، موبایل.
-- [ ] بررسی‌های ۱.۷.
+پس از ارسال گزارش **متوقف شو**. commit، push، merge، دیپلوی، اجرای دستور روی سرور و هر بهبود پیشنهادی خارج از این بریف فقط با درخواست صریح کاربر انجام می‌شود.
 
 ---
 
-### فاز ۶: بازبینی نهایی و پرداخت‌ها (`ux/p6-review-pay`)
-
-**اول بخوان**
-
-- `finance/accounting.py` (تسویه و reconciliation)، `projects/ops.py`، `usage.py`.
-- `static/js/voice_note.js`، اسکریپت‌های داخل `final_review.html`.
-- گارد فرم `data-fb-once` در `base.html`.
-
-#### ۶-الف. بازبینی نهایی
-
-```text
-اطلاعات پروژه (طرف‌حساب، تاریخ‌ها، مکان، یادداشت)        [تعلیق] [لغو]
-کارت‌ها (#fr-summary): فروش | دریافت‌شده | هزینه‌ی انبار تا الان | هزینه‌ها
-   | هزینه‌ی انبار با تسویه (تقریبی) | فروش منهای هزینه‌ها (تقریبی) + برچسب وضعیت
-[تسویه‌ی مصرف] [فاکتور و هزینه] [گزارش مراحل] [سابقه‌ی انبار]
-────
-نوار چسبان: «N قلم تغییر دارد»                        [تأیید نهایی…]
-```
-
-| تب | محتوا (کامل) |
-|---|---|
-| تسویه (پیش‌فرض) | هشدار کسری با هر سه راه حل، قاعده‌ی کسر و برگشت، جدول ۷ ستونه با `reason_*` و `cover_*`، «+ کالای دیگر»، مصرف مرحله‌ها |
-| فاکتور و هزینه | خدمت‌ها و کالاها، سایر ردیف‌ها، جمع‌ها، گزارش پرداخت‌ها و دلیل رد، هزینه‌ها |
-| گزارش مراحل | فایل‌ها، زمان‌خط، صدا و `voice_ai`، `confirmation_status`، نصب و `undone_services` و دلیل |
-| سابقه‌ی انبار | `project_stock_log` |
-
-- حالت غیرقابل‌تأیید همان جدول فقط‌خواندنی فعلی را دارد.
-- محاسبه‌ی زنده: ویژگی‌های `data-live-stock` و `data-live-result` روی کارت‌های بالا. اسکریپت به `static/js/final_review.js` برود.
-
-**ارسال مشترک فرم و پنجره**
-
-```html
-<form id="fr-settle-form" method="post" data-fb-once>
-    … final_qty_* , reason_* , cover_* …
-</form>
-<button type="button">تأیید نهایی…</button>
-
-<dialog>  <!-- بیرون از فرم -->
-    خلاصه‌ی کسر و برگشت (با textContent از جدول)
-    <textarea name="comment" form="fr-settle-form" required></textarea>
-    <button type="submit" form="fr-settle-form">تأیید و تکمیل پروژه</button>
-</dialog>
-```
-
-- گارد `data-fb-once` در `base.html` باید از `form.elements` استفاده کند، وگرنه دکمه‌ی بیرون فرم قفل نمی‌شود.
-- `Enter` در کادرهای جدول submit نکند و همان مسیر دکمه‌ی «تأیید نهایی…» را برود.
-- پیش از باز شدن پنجره اعتبار کادرها سنجیده شود. رویداد `invalid` (capture) تب مربوط را باز و فیلد را فوکوس کند.
-
-**«کالای دیگر» بدون پاک‌شدن جدول**
-
-- پنجره و فرم آن بیرون از `fr-settle-form` و بیرون از ناحیه‌ی swap.
-- `hx-post` به `final_review_consume` با `hx-include="#fr-settle-form"`.
-- سرور بعد از ثبت، پنل تسویه را با همان مقادیر تایپ‌شده رندر کند (همان تابع باگ ۴)، به‌اضافه‌ی OOB برای `#fr-summary` و سابقه. `data-stock-cost` هم تازه شود.
-- خطا: `HX-Retarget` به جای خطای داخل پنجره. موفقیت: `HX-Trigger` برای بستن پنجره. پشتیبانی نسخه‌ی htmx را تأیید کن.
-- بدون htmx همان redirect فعلی.
-- صدا در تب پنهان را بسنج (موج ممکن است عرض صفر بگیرد).
-
-#### ۶-ب. پرداخت‌ها
-
-| تب | ستون‌ها | endpoint و پیشوند |
-|---|---|---|
-| منتظر تأیید (پیش‌فرض، قدیمی‌ترین اول) | پایه | `finance:payments_pending_table`، `pyp_` |
-| چک‌ها | پایه + وضعیت و سررسید چک | `finance:payments_cheques_table`، `pyc_` |
-| همه | **دقیقاً جدول فعلی**، با ستون‌ها و فیلترهای چک | `finance:payments_table`، `py_` |
-
-- `PAYMENT_EXPORT_EXTRA` در هر سه.
-- هشدار «مبلغ را از روی رسید بنویسید» با `fb-more` بماند. عدد منتظر روی تب بیاید.
-- جزئیات در `lg` دو ستونه: تصویر رسید کنار فرم تأیید.
-- دکمه‌ی دوم «تأیید و رفتن به بعدی» (`action=approve_next`): قدیمی‌ترین منتظر بعدی با همان `next`؛ اگر نبود، فهرست با پیام.
-- رد، هشدار اعتباری، کارت چک، ویرایش و سابقه‌ی چک بدون تغییر.
-
-**پذیرش**
-
-- [ ] تست: POST با `final_qty_*`، `reason_*`، `cover_*` و `comment` تسویه‌ی درست می‌کند.
-- [ ] تست جریان داده: در HTML هر کدام از این فیلدها داخل `fr-settle-form` است یا `form="fr-settle-form"` دارد.
-- [ ] تست: «کالای دیگر» مقادیر تایپ‌شده را برمی‌گرداند و کالای موجود در جدول رد می‌شود.
-- [ ] تست: `approve_next` به پرداخت درست می‌رود.
-- [ ] تست دسترسی دو endpoint تازه (هر دو در `NON_PAGE`).
-- [ ] تست دستی: محاسبه‌ی زنده، `Enter`، دلیل خالی در تب دیگر، دوبار کلیک، صدا.
-- [ ] بررسی‌های ۱.۷ (Postgres الزامی).
-
----
-
-### فاز ۷: مشتریان و پروفایل‌ها (`ux/p7-people`)
-
-**اول بخوان:** `finance/aging.py`، `people/services.py`، `inventory/sales.py`، تست‌های مشتریان و فروش.
-
-#### ۷-الف. یک صفحه‌ی مشتریان (`people:customers`)
-
-| تب (`?tab=`) | محتوا | قابلیت |
-|---|---|---|
-| `all` | جدول فعلی `pc_` | `people.view` |
-| `debtors` | جستجوی سریع، ۴ کارت آماری، جدول `cd_` | `accounting.access` |
-| `leads` (خریداران کالا) | جدول `ld_` | `accounting.access` |
-
-- `tab_panels` گزینه‌ی محتوای ثابت بالای پنل (`pre_template`) بگیرد تا htmx کارت‌ها و جستجو را پاک نکند.
-- ریدایرکت‌ها، با حفظ پارامترها و `next`:
-  - `accounting/customers/` ← `?tab=debtors`
-  - `accounting/customers/?client_id=X` ← `people:party_detail`
-  - `accounting/sales/?tab=leads` ← `?tab=leads`
-- `finance:accounting_customers` از `PAGE_PARENTS` و `MULTI_ENTRY` به `NON_PAGE` برود و تمپلیت قدیمی حذف شود.
-- لینک‌های داخلی (داشبورد، ردیف بدهکاران، پرونده) به مقصد تازه بروند.
-- والد `finance:accounting_sale_customer` ← `people:customers?tab=leads`.
-- مدل داده عوض نمی‌شود.
-
-#### ۷-ب. پرونده‌ی طرف‌حساب (اجتماع دو صفحه‌ی فعلی)
-
-```text
-نام [نقش‌ها] برند، تلفن          [صورت‌حساب PDF] [CSV] [ویرایش]
-تعویض سریع مشتری
-──── ستون کناری ────
-مانده، سررسیدگذشته، دریافت‌شده، منتظر تأیید رسید («تا تأیید کم نمی‌شود»)
-سقف اعتبار، درصد مصرف، باقی‌مانده، هشدار عبور
-──── ستون اصلی ────
-[بدهی و فاکتورها] [پرداخت‌ها] [پروژه‌ها] [خرید کالا] [حساب ورود]
-```
-
-- **بدهی:** تفکیک سن، جدول فاکتورهای باز، پیش‌فاکتورهای منتظر («در بدهی حساب نشده»).
-- **پرداخت‌ها:** همان جدول `cp_` با فیلتر و خروجی.
-- **خرید کالا:** ۴ آمار، توضیح «تطبیق بر اساس شماره‌ی تماس»، لینک فروش‌ها.
-- خروجی‌ها با `tables.export`؛ بخش‌های مالی با `accounting.access`.
-
-#### ۷-ج. پروفایل کارمند
-
-- **کنار:** اطلاعات و «مدیریت حساب» (فعال/غیرفعال با دلیل در پنجره، بازنشانی رمز با تأیید و متن کامل).
-- **اصلی، تب‌ها:**
-  - **کارها:** فعال، تعداد تکمیل‌شده، پروژه‌های ثبت‌شده.
-  - **فعالیت:** آخرین دیده‌شدن، صفحه، فید (فقط `activity.view`).
-  - **تغییرات حساب.**
-- لینک‌های «۳۰ روز» با `url_replace` پارامترهای `next` و `tab` را نگه دارند.
-
-**پذیرش**
-
-- [ ] تست: آدرس‌های قدیمی با همان فیلتر به مقصد تازه می‌رسند.
-- [ ] تست: اعداد پرونده با `customer_financial_snapshot` برابرند.
-- [ ] تست: خروجی بدون `tables.export` ۴۰۴؛ فعالیت بدون `activity.view` در پاسخ نیست.
-- [ ] تست: غیرفعال‌سازی بدون دلیل رد می‌شود.
-- [ ] تست دستی: تب‌ها، جستجوی سریع، مشتری بدون فاکتور، موبایل.
-- [ ] بررسی‌های ۱.۷.
-
----
-
-### فاز ۸: انبار و خرید (`ux/p8-inventory`)
-
-**اول بخوان**
-
-- `inventory/services.py` (امضای ساخت و ویرایش خرید و parser مبلغ).
-- `inventory/bulk.py` کامل (ترتیب ستون‌ها، جداکننده، digest، سقف ردیف).
-- `static/js/uploader.js` و `line_editor.js`، تست‌های خرید و ورود گروهی.
-
-#### ۸-الف. تأمین‌کننده
-
-- `people:search?kind=suppliers` با `purchases.create` (انباردار `accounting.access` ندارد).
-  - جستجو در نام، برند و شماره با نرمال‌سازی `ي/ك`.
-  - تأمین‌کننده‌ها اول، بعد بقیه‌ی طرف‌حساب‌ها.
-- `fbRemotePicker` برای انتخاب. دکمه‌ی «تأمین‌کننده‌ی جدید» همان مسیر فعلی شماره و فرم را باز کند (partial بدون تغییر).
-- با عوض‌کردن حالت، ورودی حالت دیگر پاک شود تا دو `supplier_party_id` ارسال نشود.
-- `remote_picker.js`: تغییر متن بعد از انتخاب `onSelect(null)` بدهد. فراخوان‌های فعلی را بسنج.
-- ویرایش خرید همین انتخابگر را بگیرد. «خالی یعنی بدون تغییر» بماند.
-
-#### ۸-ب. ثبت خرید
-
-```text
-۱. تأمین‌کننده
-۲. اقلام: کالا | انبار | مقدار | بهای واحد | جمع ردیف     [+ افزودن کالا]  [کالای جدید]
-۳. سند: تاریخ، شماره فاکتور، فایل‌ها، یادداشت
-نوار چسبان: جمع خرید                                       [ثبت خرید]
-```
-
-- ردیف‌ها با `fbLineEditor`. کلیدهای JSON همان `id, warehouse_id, qty, unit_cost`.
-- کاما و ارقام فارسی مطابق parser سرور (در صورت نیاز در `prepare`).
-- `line_editor.js` متد افزودن کالای تازه به انتخابگرهای باز بدهد: انتخاب در اولین ردیف خالی، وگرنه ردیف تازه. فراخوان‌های فعلی نشکنند.
-- ردیف ناقص به سرور برود و خطا با شماره‌ی ردیف برگردد (جایگزین گارد فاز ۰؛ تست باگ ۷ سبز بماند).
-- آپلود با تأخیر و نوار پیشرفت بدون تغییر.
-- بعد از ثبت: `next`؛ وگرنه برای `accounting.access` جزئیات خرید.
-
-#### ۸-ج. مصرف و انتقال
-
-- انتخاب پروژه با `fbItemPicker` و جستجوی نام یا کد.
-- **اولین گزینه «مصرف داخلی شرکت (دفتر مرکزی)» با مقدار `company`.**
-- فقط پروژه‌های در حال اجرا. برای نوع «مصرف» انتخاب اجباری است.
-- چهار نوع ثبت، انبار، مقدار، بهای واحد و دلیل بدون تغییر.
-
-#### ۸-د. ورود گروهی و انبارگردانی
-
-- دو حالت کنار هم: **«paste از اکسل»** (بدون تغییر و پیش‌فرض) و **«ورود در جدول»**.
-- جدول (`fbLineEditor` با جستجوی کالا) همان متن `pasted` را تولید می‌کند. بنابراین `build_preview`، `content_digest` و `commit` تغییری نمی‌کنند.
-- بعد از پیش‌نمایش، جدول از روی `pasted` بازسازی و حالت انتخابی حفظ شود.
-- سطری که در جدول باز نمی‌شود **هرگز پاک نشود**؛ متن بماند و پیام بدهد.
-- دانلود قالب، هشدارها، تیک «هشدارها را دیده‌ام» و سقف ردیف بدون تغییر.
-- متن قانون ۵۱:
-  > ثبت گروهی (ورود موجودی، انبارگردانی) با paste از اکسل یا ورود در جدول است؛ هر دو از یک پیش‌نمایش و تأیید با digest می‌گذرند. سرور در تأیید همه‌چیز را دوباره اعتبارسنجی می‌کند و کل ثبت یک تراکنش است.
-
-**پذیرش**
-
-- [ ] تست: `kind=suppliers` برای انباردار ۲۰۰ و برای تکنسین بی‌تخصص و مشتری ۴۰۴.
-- [ ] تست: ثبت خرید با شکل JSON تازه همان لات و حرکت را می‌سازد.
-- [ ] تست: ردیف ناقص هیچ رکوردی نمی‌سازد.
-- [ ] تست: مصرف داخلی و مصرف پروژه درست ثبت می‌شوند.
-- [ ] تست: متن تولیدی جدول (نمونه‌ی ثابت) همان digest و نتیجه‌ی paste را می‌دهد.
-- [ ] تست دستی: کالای جدید وسط ثبت، آپلود فایل، رفت‌وبرگشت بین دو حالت، موبایل.
-- [ ] بررسی‌های ۱.۷.
-
----
-
-### فاز ۹: وظایف، صفحه‌های ابزار، متن‌ها، مستندات (`ux/p9-polish`)
-
-**اول بخوان:** `tasks/services.py`، `utils/media_views.py`، `static/js/catalog_manage.js`، تست‌های وظایف و رسانه.
-
-#### ۹-الف. وظایف
-
-- صفحه‌ی `tasks:new` (والد `tasks:list`). کارت بازشو از فهرست حذف شود.
-- **مسئولان:** هر تکنسین یک‌بار به‌صورت `fb-choice` (checkbox `sr-only`، `assignee_ids`).
-  - بالای آن جستجو، «همه»، «هیچ‌کدام» و دکمه‌ی انتخاب گروهی هر تخصص.
-  - مسئول فعلیِ غیرفعال در ویرایش دیده شود و بی‌صدا حذف نشود (رفتار `update_task` را حفظ کن).
-- **`tasks.view_all`:** مدیر همه‌ی وظایف را با ستون و فیلتر «سازنده» می‌بیند.
-  - وظیفه‌ی دیگران فقط‌خواندنی است: ویرایش، ذخیره و پیوست فقط برای سازنده.
-  - `media_views` دیدن پیوست را برای این قابلیت باز کند.
-
-#### ۹-ب. صفحه‌های ابزار
-
-| صفحه | تغییر | حفظ شود |
-|---|---|---|
-| کارت‌های بانکی (فقط نمای مدیریت) | فهرست اصلی، اسلایدر کنار، «مدیریت تب‌ها» در پنجره | CVV2، انقضا، شبا، همه‌ی اقدام‌ها. **نمای غیرمدیر بدون تغییر** |
-| ارسال پیام | ترتیب مخاطب، متن، «تنظیمات بیشتر» (بسته؛ اگر مقدار دارد باز)، پیش‌نمایش کنار، دکمه‌ها در نوار پایین | همه‌ی فیلدها و هشدارهای خاموش‌بودن کانال |
-| جزئیات پیام | ۴ عدد بزرگ + ۳ عدد فشرده، متن در `<details open>`، فیلتر وضعیت گیرندگان | **هر ۷ آمار**، هشدار صف، ارسال دوباره |
-| موقعیت‌ها | دو ستون، جستجوی سمت کلاینت، دو دکمه‌ی کپی با متن و بقیه آیکونی با `aria-label` | تصویر، توضیح، مختصات |
-| ویترین | متن و فایل‌ها کنار هم؛ وضعیت، قیمت و عکس شاخص در ستون کنار | قیمت و توضیح در یک ارسال (در صورت نیاز با `form=`)، بازیابی پیش‌نویس |
-| معلق و لغوشده | آمار هر دسته داخل تب خودش (`pre_template`) | هر ۶ آمار هر دسته |
-
-#### ۹-ج. متن‌ها
-
-- راهنمای بلند صفحه‌های مدیر و حسابدار به `fb-more` تبدیل شود. فرم‌های کارگاهی تکنسین و پرتال دست نخورند.
-- دکمه کار را بگوید («تأیید پرداخت»، نه «تأیید»).
-- تیتر «سلام» فقط از «امروز» حذف شود.
-
-#### ۹-د. مستندات
-
-- قانون‌های تازه در انتهای `DESIGN_SYSTEM.md` با شماره‌ی بعدی (اول تست نگهبان شماره‌ها را بخوان). اگر زودتر لازم شد، در فاز مربوط اضافه شوند:
-  - منو فقط از `utils/nav_menu.py`.
-  - `confirm` و `alert` بومی ممنوع.
-  - فرم پنجره‌ای ورودی را در خطا نگه می‌دارد.
-  - لینک بازگشت هاردکد در صفحه‌ی کارکنان ممنوع.
-  - ردیف جدول لینک واقعی دارد.
-- `README.md`: ناوبری، «میز مالی»، مشتریان یکپارچه، ورود در جدول.
-
-**پذیرش**
-
-- [ ] تست: مدیر وظیفه و پیوست حسابدار را می‌بیند؛ POST ویرایش، ذخیره و حذف پیوست او رد می‌شود؛ حسابدار وظیفه‌ی مدیر را نمی‌بیند.
-- [ ] تست: ذخیره‌ی وظیفه با انتخاب گروهی مسئولان تکراری نمی‌سازد.
-- [ ] تست: نمای غیرمدیر کارت‌ها CVV2 و کارت‌های غیرفرابخش ندارد.
-- [ ] `tasks.view_all` در ماتریس.
-- [ ] grep نهایی: لینک مرده، partial بی‌مصرف، URL بی‌مصرف.
-- [ ] تست دستی کامل سه نقش (مدیر، حسابدار، تکنسین) + صفحه‌های خط قرمز.
-- [ ] بررسی‌های ۱.۷.
-
----
-
-## ۴. تصمیم‌های تأییدشده (سؤال باز نیست)
-
-### ۴.۱ هفت باگ (فاز ۰)
-
-۱. لینک انتقال انبار برای مدیر.
-۲. دو آیکون ناموجود.
-۳. تب کارت بانکی در ویرایش.
-۴. پاک‌شدن فرم بازبینی نهایی.
-۵. `text-neutral` در تم تاریک.
-۶. مقصد مدیر بعد از کالای جدید.
-۷. حذف بی‌صدای ردیف ناقص خرید.
-
-### ۴.۲ پنج پیش‌فرض
-
-۱. خانه‌ی حسابدار `technician_home` است و «میز مالی» در سایدبار.
-۲. مدیر وظایف حسابدار را می‌بیند ولی ویرایش نمی‌کند.
-۳. «خریداران کالا» تب جداست و مدل داده عوض نمی‌شود.
-۴. در متن کارکنان «پیش‌فاکتور معلق» می‌شود «مهلت‌گذشته»، با مایگریشن برچسب.
-۵. «ورود در جدول» کنار paste اضافه می‌شود. paste حذف نمی‌شود و هر دو از یک پیش‌نمایش و digest می‌گذرند.
-
-### ۴.۳ آیکون‌ها
-
-`pause-circle`، `plus-circle`، `chevron-down`، `chevron-left`، `arrow-up`، `folder`. هر آیکون دیگری که لازم شد، هم‌سبک Lucide به sprite و `ICONS.md` اضافه شود.
-
-### ۴.۴ دقیق‌سازی‌ها نسبت به طرح اولیه (این‌ها معتبرند)
-
-- مدیر هم «میز مالی» را در منو دارد، چون منو از قابلیت ساخته می‌شود و بعضی صف‌ها فقط آن‌جاست.
-- جدول مالی پروژه‌ها حذف نمی‌شود و تب «وضعیت مالی» است.
-- ستون‌ها و فیلترهای چک در تب «همه»ی پرداخت‌ها می‌مانند.
-- هشدار «مبلغ از روی رسید» می‌ماند (جمع‌شونده).
-- «امروز» هر چهار کارت مالی، از جمله ارزش موجودی، را دارد.
-- بازبینی نهایی هر شش عدد مالی و جزئیات پیام هر هفت آمار را دارد.
-- هدر و منوی مشتری تغییر نمی‌کند.
-
----
-
-## ۵. وضعیت اجرا (ثبت پیشرفت برای ادامه در سشن بعد — بعد از هر فاز این بخش را به‌روز کن)
-
-**شاخه‌ی جاری:** `ux/p10-search-polish` (از `main` — HEAD: `0ab4a87`)
-
-**گام صفر (انجام‌شده):**
-
-- `git status --short` پیش از شروع: `M brief.md`، `M dump.rdb`، `?? docs/vendor/neshan-address-picker-guide.md`، `?? skills/` — هیچ‌کدام کار این فاز نیستند (سه مورد آخر از قبل در درخت کار بودند و در کامیت این فاز نمی‌آیند).
-- تست پایه روی شاخه، پیش از هر تغییر: `Ran 482 tests in 36.4s` — `FAILED (errors=2, skipped=1)`.
-  - دو خطای **از قبل قرمز روی `main`** و بی‌ربط به این فاز (علت: نبود `warehouse_id` در ردیف‌های تست):
-    - `core.tests_phone_normalize.test_create_purchase_deduplication`
-    - `inventory.tests.test_create_purchase_from_form_success_updates_stock`
-- بازرسی‌های انجام‌شده: sprite و `ICONS.md`، همه‌ی `{% icon %}` و `empty_icon` تمپلیت‌ها و فایل‌های `.py`، همه‌ی `{% url %}`/`{% nav_url %}` تمپلیت‌های کارکنان در برابر گیت ویوی مقصد، `data-*`های پر‌شده از مدل، `text-neutral`، ایموجی هشدار، `confirm/alert/prompt/hx-confirm`.
-- یافته‌ی بازرسی: تنها دو آیکون ناموجود همان باگ ۲ سند هستند؛ `data-category` تنها `data-*`ی است که از `__str__` مدل پر می‌شود (`BankCardTab.__str__` ← `title`) و JS کلید می‌خواهد؛ بقیه‌ی `{% url %}`ها گیت سازگار دارند.
-
-**فاز ۰: رفع باگ‌ها و آیکون‌ها** — وضعیت: تکمیل‌شده (۲۳ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۱. لینک «انتقال بین انبارها» و «انبارها» با شرط واقعی ویو — `dashboard/overview.html` و `finance/partials/accounting_nav.html` (انتقال: `caps.inventory_manage`؛ انبارها: `caps.inventory_manage or caps.admin_panel` که معادل دقیق `is_manager` و شرط واقعی ویوی `warehouse_list` است). دسترسی مدیر باز نشد.
-- [x] ۲. `pause-circle`، `plus-circle`، `chevron-down`، `chevron-left`، `arrow-up`، `folder` به sprite و `docs/ICONS.md` اضافه شدند.
-- [x] ۳. `data-category` کارت ویرایش = `c.category.key` (قبلاً `__str__` تب یعنی عنوان را می‌داد و JS کلید می‌خواست).
-- [x] ۴. خطای بازبینی نهایی: context به `_final_review_context(..., posted=POST)` منتقل شد؛ بعد از rollback پروژه و مرحله از دیتابیس بازخوانی می‌شوند و فرم با همان مقادیر (‏`final_qty_*`، `reason_*`، `cover_*`، `comment`) و کد ۲۰۰ برمی‌گردد. `data-suggested` همان پیشنهاد سرور ماند.
-- [x] ۵. `text-neutral` ← `fb-muted` در `finance/accounting_report.html` (دو سلول).
-- [x] ۶. `_stock_tab_url(user)`: با `accounting.access` ← `finance:accounting_inventory`، وگرنه `home?tab=stock`؛ سه فراخوان به‌روز شد و لینک بازگشت `item_form`/`warehouse_list` از context (`stock_url`) می‌آید.
-- [x] ۷. ردیف نیمه‌پر خرید: گارد JS در فاز capture جلوی submit را می‌گیرد و هشدار فقط روی همان ردیف دیده می‌شود (ردیف خالی اولیه هشدار نمی‌گیرد)؛ سرور ردیف کاملاً خالی را نادیده می‌گیرد و ردیف ناقص را با شماره‌ی ردیف (ارقام فارسی) خطا می‌دهد.
-- [x] موارد مشابه: رندر دوباره با مقادیر POST در `payment_decide`، `stock_movement_new`، `stock_transfer_new`، `assign_stage_page`، `purchase_edit` (و برای `purchase_edit` نتیجه‌ی جستجوی تأمین‌کننده هم باز می‌گردد).
-- [x] موارد مشابه: کادر «نام برند» تأمین‌کننده‌ی شرکتی با شنونده‌ی تفویضی در `purchase_new` و `accounting_purchase_edit` (partial مشترک فقط برای حفظ مقدار فیلدها `value` گرفت).
-- [x] موارد مشابه: ایموجی `⚠️` در `accounting_report.html` و `accounting_periods.html` ← آیکون `alert-triangle`.
-- [x] موارد مشابه: `animate-shake` فقط برای `alert-error`؛ پیام خطا هم دیگر خودکار محو نمی‌شود.
-- [x] موارد مشابه: تطبیق `{% url %}`های کارکنان با گیت ویوی مقصد — بازرسی کامل انجام شد و **هیچ ناهم‌خوانی‌ای پیدا نشد** (نامزدهای مشکوک همه با `caps` یا با گارد هم‌خط محافظت شده‌اند؛ `voice_ai.html` و `catalog/detail.html` و `party_detail.html`/`user_detail.html` هم گارد درست دارند).
-- [x] تست‌های پذیرش فاز ۰: ۱۳ تست در `utils/tests_ux_p0.py`
-- [x] بررسی‌های ۱.۷ (پایین)
-
-**گزارش فاز ۰**
-
-- تست‌ها: پایه ۴۸۲ → بعد ۴۹۵ (۱۳ تازه). بازنویسی‌شده: `projects/tests_ops_views.py::test_final_review_access_and_completion` (انتظار ۳۰۲ از خطای بازبینی نهایی → ۲۰۰). حذف‌شده: هیچ.
-- روی HEAD قبل از اصلاح (worktree جدا، بدون stash) همان فایل تست: **۱۰ از ۱۳ قرمز**؛ هر ۱۳ تست روی درخت نهایی سبز.
-- دستورها: `pnpm run build` ✅ (۹۳۱ms) · `makemigrations --check --dry-run` ✅ «No changes detected» · `manage.py test` → ۴۹۵ تست، ۲ خطای از قبل قرمز · `TEST_ON_POSTGRES=True manage.py test` → ۴۹۵ تست، همان ۲ خطا · `ruff` در این پروژه نصب و بخشی از دروازه نیست.
-- دو خطای از قبل قرمز روی `main` (بی‌ربط به این فاز، همان‌ها در پایه): `core.tests_phone_normalize.test_create_purchase_deduplication` و `inventory.tests.test_create_purchase_from_form_success_updates_stock` — ردیف‌های تستشان `warehouse_id` ندارند و سرویس آن را لازم دارد. **سؤال باز:** یا تست‌ها به‌روز شوند، یا `warehouse_id` اختیاری شود (انبار پیش‌فرض). حدس نزدم؛ منتظر تصمیم.
-- mutation (۴ مورد، هر کدام فقط تست خودش را قرمز کرد): شرط لینک انتقال `+ caps.admin_panel` → تست مدیر/لینک · نادیده‌گرفتن فرق ردیف خالی/نیمه‌پر در `_clean_purchase_lines` → تست ردیف نیمه‌پر · `posted` در context بازبینی نهایی نادیده → تست ورودی‌های بازبینی · حذف `values` از مسیر خطای `payment_decide` → تست مبلغ پرداخت. همه با patch برگردانده شدند.
-- JS باگ ۷: با هارنس تست صفحه رندر و در مرورگر محلی سنجیده شد (warn روی ردیف خالی مخفی، روی ردیف نیمه‌پر دیده و submit گرفته می‌شود، ردیف نیمه‌پر در `lines_json` نمی‌رود). فایل پروب حذف شد و نباید در کامیت باشد.
-- سیاهه‌ی داده (تمپلیت‌های بازنویسی‌شده): `final_review.html` — `final_qty_*`، `reason_*`، `cover_*`، `comment`، `data-suggested`، هشدار کسری، سه راه حل، شش عدد مالی، چهار تب: هیچ‌کدام حذف نشد. `stock_movement_new`/`stock_transfer_new`/`assign_stage`/`payment_detail`/`accounting_purchase_edit`: همه‌ی `name=`ها و دکمه‌ها دست‌نخورده، فقط مقدار اولیه‌شان از POST می‌آید.
-- تست دستی کاربر (روشن، تاریک، موبایل): ویرایش کارت + تب کارت‌های جدید · ثبت خرید با ردیف نیمه‌پر و کادر «نام برند» شرکتی · تعلیق/لغو از بازبینی نهایی · تأیید پرداخت با مبلغ اشتباه · انتقال بین انبارها با انبار یکسان · ارجاع بدون دلیل · کالای جدید (مدیر و انباردار) · گزارش‌های دوره‌ای در تم تاریک.
-- کامیت روی شاخه انجام شد ولی **push و merge به `main` نشد** (منتظر اجازه‌ی صریح).
-
-
-**فاز ۱: پایه‌های مشترک** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] پنجره‌ی تأیید و حذف `confirm`/`alert` بومی کارکنان
-- [x] زیرساخت فرم پنجره‌ای (هنوز هیچ ویویی مهاجرت نکرده؛ فاز ۵)
-- [x] `fb-more`
-- [x] مسیر صفحه، `MENU_ROOTS` و حفظ `next`
-- [x] حذف لینک بازگشت هاردکد
-- موقت: `finance:accounting_projects` در `MENU_ROOTS` (فاز ۴) و `_is_customer_file` (فاز ۷)
-- گزارش: تست‌ها ۴۹۵ → ۵۱۰ (۱۵ تازه در `utils/tests_ux_p1.py`؛ ۲ خطای از قبل موجود روی `warehouse_id` در SQLite و Postgres)؛ build ۳۷۹ms، makemigrations بدون تغییر؛ هر ۵ mutation با شکستن تست متناظر تأیید شد. انحراف: در `item_form.html` لینک بازگشت حذف و در `upload_progress.js` بخش ۴.۳ اعمال شد؛ در `proforma_finance.html` سه فرم بدون `action` جدا (`restore_invoice`, `resume_held`) طبق دامنه دست نخوردند.
-**فاز ۲: پوسته و ناوبری** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] `staff.nav` و `utils/nav_menu.py`
-- [x] سایدبار، کشو، «ثبت جدید»، تب‌های بخش
-- [x] حذف `accounting_nav`، `people_nav` و دیوار دکمه‌ی داشبورد
-- [x] مرتب‌کردن `technician_home`
-- موقت: «همه‌ی پروژه‌ها» ← `finance:accounting_projects` (فاز ۴)، تب‌های مشتریان (فاز ۷)، «وظیفه» ← `tasks:list` (فاز ۹)
-- گزارش: ۵۱۰ → ۵۲۸ تست (۱۸ تست تازه در `utils/tests_ux_p2.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `utils/tests_ux_p0.py::ManagerInventoryLinksTests.test_manager_cannot_open_transfer_and_never_sees_its_link` (سنجش لینک «انبارها» روی `finance:accounting_inventory` به‌جای داشبورد/نمای کلی)؛ build ۶۰۴ms، makemigrations بدون تغییر، `grep` نقش و `innerHTML` تمیز؛ هر ۶ mutation با شکستن تست متناظر تأیید شد. انحراف: ندارد (همه‌ی آیکون‌ها از قبل در sprite بودند).
-**فاز ۳: جدول مشترک** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] لینک واقعی ردیف و `table_rows.js`
-- [x] چیپ فیلترها، «پاک‌کردن همه» و پاک‌کردن جستجو
-- [x] آیکون جهت و `aria-sort`؛ مرتب‌سازیِ مودال فقط زیر `lg`
-- [x] صفحه‌بندی پایین جدول
-- گزارش: ۵۲۸ → ۵۴۵ تست (۱۷ تست تازه در `utils/tests_ux_p3.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres)؛ بازنویسی `finance/tests_customers_center.py::CustomersCenterAccessAndViewsTests.test_payments_table_paginates_over_50_records` (سنجش `paginator.count == 55`، `len(page_obj.object_list) == 5` و `<tr data-href=` به‌جای `<tr class=`)؛ build ۶۰۱ms، makemigrations بدون تغییر، بررسی‌های خط قرمز هر سه خالی، `grep -c 'fb-row-link|fb-chip' static/dist/output.css` = 1؛ هر ۷ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: توقف اجباری گام ۰ پس از نبود تعارض و درخواست صریح اجرای کامل `phase-3.md` ادامه داده شد.
-**شاخه‌ی جاری:** `ux/p7-people` (از `main` — HEAD: `347f6ff`)
-
-**فاز ۴: امروز، میز مالی، پروژه‌ها، گزارش‌ها، قفل ماه** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۴-الف همه‌ی پروژه‌ها و `projects.view_all`
-- [x] ۴-ب امروز
-- [x] ۴-ج میز مالی و `finance/work_queue.py`
-- [x] ۴-د گزارش‌ها و دوره‌ی قبل
-- [x] ۴-ه قفل ماه
-- [x] ۴-و «مهلت‌گذشته» و مایگریشن
-- گزارش ۴A: ۵۴۵ → ۵۵۶ تست (۱۱ تست تازه در `utils/tests_ux_p4a.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` در SQLite و Postgres، `skipped=1`)؛ build ۵۹۶ms، `makemigrations --check --dry-run` بدون تغییر، `grep -c 'fb-queue' static/dist/output.css` = 1؛ هر ۶ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: ویرایش ۲ خط از `utils/tests_ux_p2.py` (خارج از لیست اولیه) با اجازه‌ی صریح کاربر برای هماهنگی با تغییر منو به `projects:list`.
-- گزارش ۴B: کامیت `be90432` روی `ux/p4b-reports`؛ ۵۸۹ → ۶۰۰ تست (۱۱ تست تازه: ۲ در `utils/tests_ux_p4b_baseline.py` و ۹ در `utils/tests_ux_p4b.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ `pnpm run build` (۳۸۱ms)، `makemigrations --check --dry-run` بدون تغییر در SQLite و Postgres، مایگریشن `notifications/0023_alter_notification_notification_type_and_more.py` (فقط دو `AlterField`)؛ هر ۵ mutation با شکستن تست متناظر تأیید و برگردانده شد. مقایسه‌ی تعاریف: فروش/دریافت/خرید هم‌تعریف؛ `final_result` فقط پروژه‌های تسویه‌شده (هزینه‌ی کل عمر)، `net_difference` خرید و هزینه‌ی ثبت‌شده‌ی دوره (موقت)، جداگانه نمایش داده می‌شوند. متن پنجره‌ی بستن ماه با `assert_open` واقعی تطبیق داده شد (افزودن فایل خرید و مصرف/تعدیل دستی انبار؛ بدون هزینه‌ی پروژه). انحراف‌ها: `proforma_body.html` از قبل در فاز ۵ به‌روز بود (دست نخورد)؛ در `test_only_manager_unlocks` به‌جای `set_lock` از `PeriodLock.objects.create` استفاده شد چون `set_lock` وقتی رکورد جدید با پیش‌فرض `is_locked=True` ساخته می‌شود `ValueError("وضعیت این ماه همین است.")` می‌داد.
-**فاز ۵: پروژه، مدیریت مرحله، فاکتور، پرونده‌ی مالی** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۵-الف تب‌های پروژه با حفظ `next`
-- [x] ۵-ب کنترل مدیریتی مرحله و صف ارجاع
-- [x] ۵-ج صفحه‌ی فاکتور و پرداخت
-- [x] ۵-د پرونده‌ی مالی
-- گزارش: ۵۵۶ → ۵۷۵ تست (۱۹ تست تازه در `utils/tests_ux_p5.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ `pnpm run build` (۴۲۸ms)، `makemigrations --check --dry-run` بدون تغییر، `grep`های نقش/DOM ناامن/واژه‌های ممنوع/`flex-nowrap` همه خالی؛ هر ۷ mutation با شکستن تست متناظر تأیید و برگردانده شد. انحراف: ۴B روی `main` مرج نشده است؛ پس از نبود تعارض در گام ۰ و دستور صریح کاربر، فاز ۵ انجام شد؛ `CANCEL_EVENT_PREFIX` در `dashboard/views.py` بلااستفاده مانده (طبق قانون ۲ دست نخورد). موارد گزارش‌شده و اصلاح‌نشده: ۴۰۴ بعد از «بازگشت به چرخه» در `held_detail`، متن هشدار «پروژه هم لغو شده» در صفحه‌ی فاکتور، فرم‌های تعلیق/لغو در `final_review.html` (فاز ۶)، و دو تست قرمز `warehouse_id`.
-**فاز ۶: بازبینی نهایی و پرداخت‌ها** — وضعیت: تکمیل‌شده (۲۴ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۶-الف کارت‌ها، چهار تب، پنجره‌ی تأیید، «کالای دیگر» بدون پاک‌شدن جدول
-- [x] ۶-ب سه تب پرداخت‌ها، جزئیات دوستونه، «تأیید و رفتن به بعدی»
-- گزارش: ۵۷۵ ← ۵۸۹ تست (۱۴ تست تازه در `utils/tests_ux_p6.py`)؛ خطاهای از قبل قرمز: `core.tests_phone_normalize.PhoneNormalizeTests.test_create_purchase_deduplication` و `inventory.tests.PurchaseEntryTests.test_create_purchase_from_form_success_updates_stock` (`warehouse_id`)؛ `skipped=1` در SQLite و Postgres؛ build ۱s، `makemigrations --check --dry-run` بدون تغییر، هر سه `grep` خط قرمز خالی؛ mutation ۷/۷؛ انحراف: ندارد (سرویس Postgres برای اجرای تست Postgres با `pg_ctl` روشن شد).
-**فاز ۷: مشتریان و پروفایل‌ها** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۷-الف یک صفحه‌ی مشتریان، ریدایرکت‌ها و `pre_template`
-- [x] ۷-ب پرونده‌ی یکپارچه‌ی طرف‌حساب
-- [x] ۷-ج پروفایل کارمند
-- گزارش: ۶۰۰ → ۶۲۵ تست (۲۵ تست تازه در `utils/tests_ux_p7.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ کامیت `347f6ff` روی `ux/p7-people`؛ `pnpm run build` (۴۹۰ms)، `makemigrations --check --dry-run` بدون تغییر، نگهبان‌ها تمیز (مورد مجاز `user_edit.html:23`)؛ mutation ۸/۸؛ انحراف: ندارد.
-**فاز ۸: انبار و خرید** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۸-الف انتخابگر تأمین‌کننده (ثبت و ویرایش خرید)
-- [x] ۸-ب ثبت خرید با `fbLineEditor`
-- [x] ۸-ج مصرف و تعدیل با جستجوی پروژه
-- [x] ۸-د ورود در جدول و قانون ۵۱
-- گزارش: ۶۲۵ → ۶۴۹ تست (۲۴ تست تازه در `utils/tests_ux_p8.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ کامیت `60fe011` روی `ux/p8-inventory`؛ `pnpm run build` (1s)، `makemigrations --check --dry-run` بدون تغییر، `node --check` و نگهبان‌ها تمیز؛ mutation ۱۱/۱۱؛ انحراف: ندارد.
-**فاز ۹: وظایف، صفحه‌های ابزار، متن‌ها، مستندات** — وضعیت: تکمیل‌شده (۲۵ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۹-الف صفحه‌ی `tasks:new`، انتخابگر مسئولان و `tasks.view_all`
-- [x] ۹-ب کارت‌ها، ارسال و جزئیات پیام، موقعیت‌ها، ویترین، معلق و لغوشده
-- [x] ۹-ج متن‌ها و برچسب دکمه‌ها
-- [x] ۹-د مستندات و grep نهایی
-- گزارش: ۶۴۹ → ۶۶۷ تست (۱۸ تست تازه در `utils/tests_ux_p9.py`؛ ۲ خطای از قبل قرمز روی `warehouse_id` و `skipped=1` در SQLite و Postgres)؛ کامیت `b340737` روی `ux/p9-polish`؛ `pnpm run build` (1s)، `makemigrations --check --dry-run` بدون تغییر، `node --check` و نگهبان‌ها تمیز؛ mutation ۱۲/۱۲ (رفع جاافتادگی فیلتر ستون وضعیت گیرندگان در `notifications/broadcast_views.py`)؛ انحراف: ندارد.
-
-**فاز ۱۰: جستجوی لحظه‌ای، میز مالی و رفع نقص‌ها** — وضعیت: تکمیل‌شده (۲۶ دسامبر ۲۰۲۶، منتظر تأیید کاربر)
-
-- [x] ۱۰-الف جستجوی در لحظه در جدول مشترک
-- [x] ۱۰-ب ظاهر تب‌های میز مالی
-- [x] ۱۰-ج نقص‌های باقی‌مانده‌ی فازهای ۰ تا ۹
-- گزارش: ۶۶۷ → ۶۸۷ تست (۲۰ تست تازه در `utils/tests_ux_p10.py`؛ ۲ خطای پایه با افزودن `warehouse_id` برطرف شد؛ ۰ خطا، `skipped=1` در SQLite و Postgres)؛ کامیت `0ab4a87` روی `ux/p10-search-polish`؛ `pnpm run build` (1s)، `makemigrations --check --dry-run` بدون تغییر، `node --check` و نگهبان‌ها تمیز؛ mutation ۱۵/۱۵ تایید شد؛ انحراف: ندارد.
+## گزارش پیشرفت اجرا (به‌روزرسانی لحظه‌ای)
+
+شاخه: `feature/delivery-schedule` (از `fe73f21` — با dirty بودن قبلی `brief.md`، `dump.rdb`، `docs/vendor/neshan-address-picker-guide.md` و `skills/` که دست نخورده‌اند).
+
+### [x] گام صفر: پیش‌نیازها و راستی‌آزمایی
+- **محیط لوکال:** `DEBUG=True`, `HOST=127.0.0.1`, `NAME=FaraBakhsh`، PostgreSQL فعال (`127.0.0.1:5432 - accepting connections`).
+- **مایگریشن پایه:** `makemigrations --check --dry-run` → `No changes detected`. پوشه‌های `projects/migrations` (تا `0038`) و `notifications/migrations` (تا `0024`) در git ردیابی می‌شوند و همه `[X]` اعمال شده‌اند.
+- **گردش‌کار فعلی DB:** قالب `3 گردش‌کار v3` (`is_default=True`) دارای ۱۲ مرحله، `assembly` در ترتیب ۸ و `shipping` در ترتیب ۹. (مطابق انتظار.)
+- **آیکون‌ها:** `calendar`, `clock`, `check-circle`, `alert-circle`, `info`, `phone`, `pencil` همگی `OK` در `static/icons/sprite.svg`.
+- **مصرف‌کننده‌ها و مفروضات ۵٫۷:**
+  1. `caps` در `utils/context_processors.py`: `caps = {name.replace(".", "_"): ok ...}` — تأیید شد.
+  2. `utils/generic_table.py`: فیلتر `<prefix>f_<filter_key>` و `filter_field` روی annotate — تأیید شد.
+  3. `templates/dashboard/overview.html`: رندر عمومی کارت‌های `attention` بدون شاخه‌ی سخت‌کد روی `key` — تأیید شد.
+  4. `notifications/views.py`: `track_and_redirect` از `url_has_allowed_host_and_scheme` استفاده می‌کند و `/portal/...` مجاز است — تأیید شد.
+  5. `projects/usage.py`: `usage_context`, `install_context`, `carrier_context` برای نوع ناشناخته `None` برمی‌گردانند — تأیید شد.
+  6. `dialog_open.js`, `dialog_form.js`, `jalali_picker.js`: منطبق با فرض بریف — تأیید شد.
+  - `core/tests_capabilities.py` وجود **دارد** (ویرایش مشروط یک ردیف `delivery.schedule` لازم است).
+  - `core/management/commands/seed_demo_data.py` قالب اختصاصی قدیمی بدون `SHIP_SCHEDULE` می‌سازد → بدون نیاز به تغییر.
+  - `projects/admin.py:130` از `obj.needs_manual_assignment` استفاده می‌کند که در گام ۱ اصلاح می‌شود.
+  - `finance/services.py::ensure_billed_party_account` بررسی شد (بدون تعارض).
+- **تست پایه (قبل از تغییر):** `Ran 703 tests in 59.146s — FAILED (failures=3, skipped=1)`. سه شکست **از پیش موجود** (مرتبط با ادغام قبلی `shop-orders`):
+  1. `core.tests_setup_initial.SetupInitialDataTests.test_creates_everything_and_is_idempotent` (`AssertionError: 15 != 12` روی `NotificationPolicy.objects.count()`)
+  2. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_mgr')` (`'finance:orders_list'` اضافه)
+  3. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_acc')` (`'finance:orders_list'` اضافه)
+- **نکته‌ی شاخه:** چون `brief.md`، `dump.rdb` و دو فایل untracked از پیش در working tree بودند، طبق درخواست کاربر ادامه دادیم و شاخه‌ی `feature/delivery-schedule` از `HEAD` فعلی ساخته شد (بدون دست‌زدن یا stash کردن آن‌ها).
+
+### وضعیت گام‌های اجرایی
+- [x] **گام ۱ تا ۱۶:** (پیش از ازسرگیری روی شاخه اعمال شده بود — ۱۹ فایل ویرایش‌شده و `projects/delivery_schedule.py` + `projects/views_schedule.py` ایجاد شده؛ گام ۱۵ یعنی `seed_demo_data.py` نیاز به تغییر نداشت.)
+- [x] **گام ۱۷:** `utils/navigation.py` — ثبت `projects:portal_delivery_schedule` در `PAGE_PARENTS`، `MULTI_ENTRY`، `PAGE_LABELS`، `PORTAL_PAGES` و `projects:delivery_schedule_set` در `NON_PAGE`.
+- [x] **گام ۱۸:** `utils/views.py` — افزودن `schedule_requests` به context تابع `home_view`.
+- [x] **گام ۱۹:** تمپلیت‌ها — ایجاد `delivery_schedule_fields.html`، `delivery_schedule_card.html` و `portal_delivery_schedule.html` (لینک آخر داخل `{% if not readonly %}`)؛ ویرایش `client_home.html`، `portal_progress.html`، `staff_project_overview.html`، `delivery_task.html`، `final_review.html` و `portal_stage_confirmation.html`.
+- [x] **گام ۲۰:** مایگریشن و داده‌ی پایه:
+  - `projects/migrations/0039_stage_delivery_schedule.py`: ۴ `AddField` + ۲ `AlterField` روی `kind` (هر دو `ProjectStage` و `WorkflowStepTemplate`).
+  - `notifications/migrations/0025_delivery_schedule_request.py`: ۲ `AlterField` روی `notification_type` (`Notification` و `NotificationPolicy` — هر دو دارای `choices=NotificationType.choices` هستند، یادداشت انحراف جزئی از متن بریف که فقط به یک `AlterField` اشاره داشت).
+  - `migrate` → OK، `setup_workflow_v3 --make-default` → ۱۳ مرحله (`assembly=8` PK 31، `ship_schedule=9` PK 36، `shipping=10` PK 32، `delivery=11` PK 33، `install=12` PK 34، `final_review=13` PK 35 — تمام PKهای قبلی حفظ شدند).
+  - `setup_notification_policies` → `1 سیاست ساخته شد، 0 سیاست به پیش‌فرض برگشت.`
+- [x] **گام ۱۱ (مستندات):** `docs/SMS_TEMPLATES.md` و `README.md` مطابق بریف به‌روزرسانی شدند.
+- [x] **بخش ۷ (تست‌های خودکار):** `projects/tests_delivery_schedule.py` ساخته شد. در اجرای اول به دلیل محدودیت یکتایی `core_party.is_internal` (در مایگریشن `core.0004_create_internal_party` از پیش ساخته می‌شود) خطای `IntegrityError` داد؛ `Party.objects.create(..., is_internal=True)` به `Party.objects.get_or_create(is_internal=True, defaults=...)` تغییر یافت. نتیجه‌ی اجرا: `Ran 25 tests in 5.918s — OK`.
+- [x] **بخش ۸ (Mutation Check):** هر ۱۰ مورد M1..M10 با اسکریپت پایتون اعمال، با `projects.tests_delivery_schedule` تست و با SHA-256 بایت‌به‌بایت برگردانده شدند — **همه ۱۰/۱۰ قرمز شدند (CAUGHT):**
+  - M1 → `test_queue_item_and_no_false_warnings` (FAIL)
+  - M2 → `test_assembly_completion_activates_stage_and_sends_sms` (ERROR), `test_missing_template_code_is_not_a_failure` (ERROR), `test_suspend_and_resume_does_not_resend` (FAIL)
+  - M3 → `test_stage_cannot_be_claimed_assigned_or_completed` (FAIL)
+  - M4 → `test_unexpected_structure_changes_nothing` (FAIL), `test_upgrade_keeps_step_rows_and_old_projects` (FAIL)
+  - M5 → `test_accountant_sets_then_manager_edits` (ERROR), `test_unauthorized_users` (FAIL)
+  - M6 → `test_customer_cannot_change_after_submit` (FAIL)
+  - M7 → `test_missing_template_code_is_not_a_failure` (FAIL)
+  - M8 → `test_assembly_completion_activates_stage_and_sends_sms` (FAIL)
+  - M9 → `test_suspend_and_resume_does_not_resend` (FAIL)
+  - M10 → `test_external_carrier_is_skipped` (FAIL)
+- [x] **بخش ۹ (دروازه‌ی کیفیت و نگهبان‌ها):**
+  - `pnpm run build` → `tailwindcss v4.3.3 / daisyUI 5.7.39 — Done in 580ms` (`static/dist/output.css` gitignored).
+  - `makemigrations --check --dry-run` → `No changes detected`.
+  - `manage.py check` → `System check identified no issues (0 silenced).`
+  - **تست‌های موجود اصلاح‌شده (مشروط، فقط به خاطر مرحله‌ی جدید):**
+    - `projects/tests_workflow_v3.py`: سه assertion تعداد مراحل `12` → `13`.
+    - `projects/tests_delivery_guard.py`: در `_advance_stages_1_to_8` پس از تکمیل مونتاژ، `delivery_schedule.set_schedule(...)` صدا زده شد تا مرحله‌ی `SHIP_SCHEDULE` تکمیل و `SHIPPING` فعال شود.
+  - **تست کامل (SQLite):** پایه `703` تست (`3` شکست از پیش موجود، `1` skipped) → نهایی `728` تست (`Ran 728 tests in 42.107s — FAILED (failures=3, skipped=1)`). هر ۳ شکست دقیقاً همان ۳ شکست از پیش موجودند:
+    1. `core.tests_setup_initial.SetupInitialDataTests.test_creates_everything_and_is_idempotent` (`AssertionError: 16 != 12` — پیش از این `15 != 12` بود و با افزودن `delivery_schedule_request` یک سیاست دیگر اضافه شد)
+    2. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_mgr')` (`'finance:orders_list'` از پیش موجود)
+    3. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_acc')` (`'finance:orders_list'` از پیش موجود)
+  - **تست PostgreSQL (`TEST_ON_POSTGRES=1`):** `projects.tests_delivery_schedule` → `Ran 25 tests in 3.058s — OK`.
+  - **نگهبان‌ها (همه خالی/پاک):**
+    - `.role\b|is_staff` در `delivery_schedule.py` و `views_schedule.py`: خالی.
+    - `.role ?[=!]=|is_staff` در `git diff`: خالی.
+    - کلاس‌ها/دیالوگ‌های ممنوع در تمپلیت‌های تازه: خالی.
+    - `{% url 'projects:portal_delivery_schedule'` در `templates/`: خالی.
+- [ ] **بخش ۱۰ (تست دستی روی مرورگر/موبایل):** انجام نشده (نیاز به بررسی دستی کاربر روی سرور لوکال).
+
+### گزارش پایانی (قالب بخش ۱۲)
+- **شاخه:** `feature/delivery-schedule` (بدون commit، مطابق دستور توقف).
+- **فایل‌های جدید (۸):** `projects/delivery_schedule.py`، `projects/views_schedule.py`، `projects/tests_delivery_schedule.py`، `templates/projects/portal_delivery_schedule.html`، `templates/projects/partials/delivery_schedule_card.html`، `templates/projects/partials/delivery_schedule_fields.html`، `projects/migrations/0039_stage_delivery_schedule.py`، `notifications/migrations/0025_delivery_schedule_request.py`.
+- **فایل‌های ویرایش‌شده (۳۰ فایل کد/تمپلیت/مستندات + `brief.md`، جدا از `dump.rdb` از پیش‌تغییریافته):** `core/capabilities.py`، `dashboard/services.py`، `notifications/models.py`، `notifications/services.py`، `notifications/sms_patterns.py`، `notifications/management/commands/setup_notification_policies.py`، `projects/list_views.py`، `projects/management/commands/setup_workflow_v3.py`، `projects/models.py`، `projects/services.py`، `projects/stage_move.py`، `projects/stage_ops.py`، `projects/urls.py`، `projects/views.py`، `projects/views_confirm.py`، `projects/views_ops.py`، `projects/workflow_v3.py`، `utils/navigation.py`، `utils/sms.py`، `utils/views.py`، `templates/client_home.html`، `templates/projects/delivery_task.html`، `templates/projects/final_review.html`، `templates/projects/portal_progress.html`، `templates/projects/portal_stage_confirmation.html`، `templates/projects/staff_project_overview.html`، `docs/SMS_TEMPLATES.md`، `README.md`.
+- **ویرایش‌های مشروط (۳):** `core/tests_capabilities.py` (یک ردیف `delivery.schedule`)، `projects/tests_workflow_v3.py` (تعداد مراحل `12`→`13`)، `projects/tests_delivery_guard.py` (رد کردن `SHIP_SCHEDULE` در `_advance_stages_1_to_8`). `seed_demo_data.py` دست نخورد.
+- **انحراف‌ها و موارد باز:**
+  1. `notifications/migrations/0025_delivery_schedule_request.py` دو `AlterField` دارد (`Notification` و `NotificationPolicy`) چون هر دو به `NotificationType.choices` متصل‌اند.
+  2. در `projects/tests_delivery_schedule.py` ساخت `Party(is_internal=True)` به `get_or_create` تغییر یافت چون مایگریشن `core.0004_create_internal_party` از پیش ردیف داخلی را می‌سازد.
+  3. ۳ شکست از پیش موجود در `core.tests_setup_initial` (`16 != 12`؛ قبلاً `15 != 12`) و `utils.tests_ux_p2` (`'finance:orders_list'`) بدون تغییر باقی ماندند.
+  4. فایل‌های `dump.rdb`، `docs/vendor/neshan-address-picker-guide.md` و `skills/` از پیش در working tree بودند و دست نخوردند.
+  5. چک‌لیست تست دستی بخش ۱۰ انجام نشده است.
+- **کارهای بعد از دیپلوی (با کاربر):** `migrate`، `setup_workflow_v3 --make-default`، `setup_notification_policies`، ثبت `pattern_code` پس از تأیید قالب در sms.ir و ری‌استارت.
