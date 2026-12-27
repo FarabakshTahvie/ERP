@@ -14,7 +14,8 @@ from finance import accounting, work_queue
 from finance.work_queue import OVERDUE_INVOICE_DAYS, days_since, overdue_invoices
 from inventory.services import low_stock_items_count
 from notifications.models import Notification
-from projects.models import Project, ProjectStage, StageApproval, StageEvent
+from projects.delivery_schedule import awaiting_qs as awaiting_schedule_qs
+from projects.models import Project, ProjectStage, StageApproval, StageEvent, StageKind
 from utils.jalali import to_fa_digits
 from utils.utils import separate_digits
 
@@ -59,6 +60,7 @@ def unassigned_stages():
     """کار در حال انجام که نه مسئول دارد نه کاندیدا (همان needs_manual_assignment)."""
     return (ProjectStage.objects
             .filter(status=ProjectStage.Status.IN_PROGRESS, assigned_to__isnull=True, **_LIVE)
+            .exclude(kind=StageKind.SHIP_SCHEDULE)
             .annotate(cand=Count("candidate_users")).filter(cand=0)
             .select_related("project").order_by("started_at"))
 
@@ -68,6 +70,7 @@ def stale_stages(now, skip_ids=()):
     last_event = StageEvent.objects.filter(stage=OuterRef("pk")).order_by("-created_at").values("created_at")[:1]
     return (ProjectStage.objects
             .filter(status=ProjectStage.Status.IN_PROGRESS, **_LIVE)
+            .exclude(kind=StageKind.SHIP_SCHEDULE)
             .annotate(last_move=Coalesce(Subquery(last_event), F("started_at")))
             .filter(last_move__lt=now - timedelta(days=STALE_STAGE_DAYS))
             .exclude(pk__in=list(skip_ids))
@@ -140,6 +143,14 @@ def attention_items(stats, now=None):
                "url": _project_url(a.stage.project_id)} for a in slow[:LIST_LIMIT]],
         oldest_days=days_since(first.sent_at, now=now) if first else None)
 
+    waiting = list(awaiting_schedule_qs())
+    add("ship_schedule", "منتظر تعیین زمان ارسال", len(waiting), group="project",
+        url=reverse("projects:list") + "?pj_f_ship_wait=1",
+        hint="مشتری باید تاریخ و ساعت ارسال را تعیین کند؛ دفتر هم می‌تواند ثبت کند.",
+        rows=[{**_stage_row(s, now), "url": _project_url(s.project_id) + "#delivery-schedule"}
+              for s in waiting[:LIST_LIMIT]],
+        oldest_days=days_since(waiting[0].started_at, now=now) if waiting else None)
+
     pending = work_queue.pending_payments_qs()
     oldest = pending.values_list("created_at", flat=True).first()
     add("payments", "پرداخت منتظر تایید", pending.count(), group="finance",
@@ -197,6 +208,7 @@ def active_stages_qs():
     pool = ProjectStage.candidate_users.through.objects.filter(projectstage_id=OuterRef("pk"))
     return (ProjectStage.objects
             .filter(status=ProjectStage.Status.IN_PROGRESS, **_LIVE)
+            .exclude(kind=StageKind.SHIP_SCHEDULE)
             .annotate(has_pool=Exists(pool), last_move=Coalesce(Subquery(last_event), F("started_at")))
             .annotate(no_owner=Case(When(assigned_to__isnull=True, has_pool=False, then=Value(1)),
                                     default=Value(0), output_field=IntegerField()))

@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from inventory.services import record_manual_stock_change, stockable_items
 from utils.navigation import keep_next, set_crumb
-from . import ops, shipping_slip, usage
+from . import delivery_schedule, ops, shipping_slip, usage
 from .models import Project, ProjectStage, StageKind, StageUsage
 from .stage_ops import complete_stage, report_delivery
 from .stage_move import move_to_stage
@@ -91,6 +91,7 @@ def _final_review_context(request, project, stage, *, posted=None):
     can_approve = stage.status == ProjectStage.Status.IN_PROGRESS and project.status == Project.Status.IN_PROGRESS
     return {
         "project": project, "stage": stage,
+        "schedule_label": delivery_schedule.project_label(project),
         "can_approve": can_approve, "can_suspend": can_approve,
         "can_cancel_now": project.status == Project.Status.IN_PROGRESS,
         "invoice": getattr(project, "invoice", None), "data": ops.final_review_data(project),

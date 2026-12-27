@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_ops, views_confirm, views_proforma, views_location, list_views
+from . import views, views_ops, views_confirm, views_proforma, views_location, views_schedule, list_views
 
 app_name = "projects"
 
@@ -34,6 +34,8 @@ urlpatterns = [
     path("portal/<int:project_id>/progress/", views.project_progress, name="portal_project_progress"),
     path("portal/stage-confirmations/<int:stage_id>/", views_confirm.stage_confirmation, name="portal_stage_confirmation"),
     path("portal/stage-confirmations/<int:stage_id>/images/<int:file_id>/", views_confirm.confirmation_image, name="portal_confirmation_image"),
+    path("portal/delivery-schedule/<int:stage_id>/", views_schedule.portal_delivery_schedule, name="portal_delivery_schedule"),
+    path("staff/stages/<int:stage_id>/delivery-schedule/", views_schedule.delivery_schedule_set, name="delivery_schedule_set"),
     path("my-tasks/", views.my_tasks, name="my_tasks"),
     path("my-tasks/<int:stage_id>/", views.my_task_detail, name="my_task_detail"),
     path("my-tasks/<int:stage_id>/claim/", views.my_task_claim, name="my_task_claim"),

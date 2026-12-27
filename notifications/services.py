@@ -2,7 +2,7 @@ import logging
 from django.db import transaction
 from django.utils import timezone
 from .models import Notification, NotificationPolicy, ChannelPolicy, NotificationType
-from utils.sms import SMSService, fit_param
+from utils.sms import SMSService, fit_param, sms_template_ready
 from utils.push_notification import NajvaService
 
 logger = logging.getLogger(__name__)
@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 SMS_TEMPLATE_TYPES = {NotificationType.INVOICE_ISSUED, NotificationType.PAYMENT_CONFIRMED,
                       NotificationType.PAYMENT_REJECTED, NotificationType.SHIPMENT_SENT,
                       NotificationType.INSTALL_DONE, NotificationType.INVOICE_FINALIZED,
-                      NotificationType.INVOICE_EXPIRED, NotificationType.SALE_INVOICE_ISSUED}   # فقط نوعی که قالب تاییدشده‌ی sms.ir دارد
+                      NotificationType.INVOICE_EXPIRED, NotificationType.SALE_INVOICE_ISSUED,
+                      NotificationType.DELIVERY_SCHEDULE_REQUEST}   # فقط نوعی که قالب sms.ir دارد (یا در انتظار کد است)
 
 
 def create_notification(*, notification_type, user, title, body, real_target_url="",
@@ -76,6 +77,9 @@ def _call_sms_template(notification, phone):
     data = notification.extra_data or {}
     number = data.get("invoice_number", "")
     sms = SMSService()
+    if notification.notification_type == NotificationType.DELIVERY_SCHEDULE_REQUEST:
+        return sms.send_delivery_schedule_request(
+            mobile=phone, project=fit_param(data.get("project_name")), link=notification.short_path)
     if notification.notification_type == NotificationType.PAYMENT_CONFIRMED:
         return sms.send_payment_confirmed(mobile=phone, number=number,
                                           remaining=data.get("remaining", "0"), link=notification.short_path)
@@ -106,6 +110,11 @@ def send_sms_channel(notification) -> bool:
     """پیامک فقط برای نوعی که قالب تاییدشده دارد. متن آزاد عمداً حذف شده (هزینه و قالب‌نداشتن)."""
     if notification.notification_type not in SMS_TEMPLATE_TYPES:
         logger.info("no sms template for %s; skipped", notification.notification_type)
+        return False
+    if (notification.notification_type == NotificationType.DELIVERY_SCHEDULE_REQUEST
+            and not sms_template_ready("delivery_schedule_request")):
+        notification.status = Notification.Status.IN_APP   # قالب در انتظار کد؛ خطا حساب نمی‌شود
+        notification.save(update_fields=["status"])
         return False
     phone = getattr(notification.user, "phone_number", None)
     if not phone:

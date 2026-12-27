@@ -6,7 +6,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
 from core.capabilities import can
-from . import confirmations, shipping_slip
+from . import confirmations, delivery_schedule, shipping_slip
 from .models import Project, ProjectFile, ProjectStage, StageConfirmation, StageKind
 
 D = StageConfirmation.Decision
@@ -55,6 +55,7 @@ def stage_confirmation(request, stage_id):
     return render(request, "projects/portal_stage_confirmation.html", {
         "conf": conf, "project": project, "is_shipping": shipping, "readonly": not is_owner,
         "show_buttons": can_decide and not install_done,
+        "schedule_label": delivery_schedule.project_label(project) if shipping else "",
         "slip": shipping_slip.slip_data(ship) if ship else None,
         "images": [
             {"name": f.display_name, "url": reverse("projects:portal_confirmation_image", args=[stage.id, f.id])}

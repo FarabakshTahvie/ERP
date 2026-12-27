@@ -55,6 +55,7 @@ PAGE_PARENTS = {
     "projects:portal_stage_approval": ("home", [], {}),
     "projects:portal_project_progress": ("home", [], {}),
     "projects:portal_stage_confirmation": ("home", [], {}),
+    "projects:portal_delivery_schedule": ("home", [], {}),
     "finance:accounting_overview": ("home", [], {}),
     "finance:accounting_projects": ("projects:list", [], {}),
     "finance:accounting_project": ("finance:accounting_projects", [], {}),
@@ -103,6 +104,7 @@ MULTI_ENTRY = {
     "finance:portal_invoice_detail", "people:user_detail", "people:party_detail",
     "projects:final_review", "projects:portal_stage_approval", "notifications:broadcast_detail",
     "projects:proforma_editor",
+    "projects:portal_delivery_schedule",
     "finance:accounting_sale",
     "finance:order_detail",
     "catalog:manage",
@@ -157,6 +159,7 @@ NON_PAGE = {
     "projects:reverse_geocode", "projects:new_project_submit", "projects:portal_project_file", "projects:portal_confirmation_image",
     "projects:stage_file_upload", "protected_media",
     "projects:voice_transcript", "projects:voice_transcript_retry",
+    "projects:delivery_schedule_set",
     "tasks:attachment_delete", "tasks:attachment_upload", "tasks:check",
     "tasks:done_table", "tasks:my_panel", "tasks:open_table", "tasks:save", "tasks:submit",
     "utils:dev_test_calendar", "utils:dev_test_design_system", "utils:dev_test_map",
@@ -292,6 +295,7 @@ PAGE_LABELS = {
     "projects:portal_stage_approval": "تأیید مرحله",
     "projects:portal_project_progress": "پیشرفت پروژه",
     "projects:portal_stage_confirmation": "تأیید دریافت",
+    "projects:portal_delivery_schedule": "تعیین زمان ارسال",
     "finance:accounting_overview": "میز مالی",
     "finance:accounting_projects": "وضعیت مالی پروژه‌ها",
     "finance:accounting_project": "پرونده‌ی مالی",
@@ -344,6 +348,7 @@ MENU_ROOTS = {
 
 PORTAL_PAGES = {
     "projects:portal_stage_approval", "projects:portal_project_progress", "projects:portal_stage_confirmation",
+    "projects:portal_delivery_schedule",
     "finance:portal_invoice_detail", "finance:portal_add_payment", "finance:portal_statement",
     "finance:portal_sale_detail",
 }

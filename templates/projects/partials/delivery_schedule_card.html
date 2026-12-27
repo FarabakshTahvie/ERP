@@ -1,0 +1,52 @@
+{% load custom_tags %}
+<section id="delivery-schedule" class="fb-card fb-pad flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2 flex-wrap">
+        <h2 class="fb-section-title flex items-center gap-2">{% icon "calendar" "w-4 h-4" %} زمان ارسال</h2>
+        {% if schedule.waiting %}
+        <span class="fb-badge fb-badge-warning">منتظر تعیین</span>
+        {% elif schedule.label %}
+        <span class="fb-badge fb-badge-success">ثبت شده</span>
+        {% else %}
+        <span class="fb-badge fb-badge-neutral">ثبت نشده</span>
+        {% endif %}
+    </div>
+
+    {% if schedule.label %}
+    <p class="text-sm font-semibold">{{ schedule.label }}</p>
+    <p class="fb-hint">ثبت‌کننده: {{ schedule.set_by|person_name:"—" }}</p>
+    {% endif %}
+    {% if schedule.waiting %}
+    <p class="text-xs fb-muted">مونتاژ تمام شده؛ مشتری باید تاریخ و ساعت ارسال را تعیین کند.</p>
+    {% elif not schedule.label %}
+    <p class="fb-hint">بعد از تکمیل مونتاژ تعیین می‌شود.</p>
+    {% endif %}
+
+    {% if schedule.can_set %}
+    <button type="button" class="btn {% if schedule.waiting %}btn-primary{% else %}btn-soft{% endif %} btn-sm self-start"
+            data-fb-open="delivery-schedule-dialog">
+        {% icon "calendar" "w-4 h-4" %} {% if schedule.label %}ویرایش زمان ارسال{% else %}ثبت زمان ارسال{% endif %}
+    </button>
+
+    <dialog id="delivery-schedule-dialog" class="modal" aria-labelledby="delivery-schedule-title">
+        <div class="modal-box max-w-sm flex flex-col gap-3">
+            <h3 id="delivery-schedule-title" class="font-bold text-base">زمان ارسال</h3>
+            <form method="post" action="{% url 'projects:delivery_schedule_set' schedule.stage.id %}"
+                  data-fb-dialog-form class="flex flex-col gap-3">
+                {% csrf_token %}
+                {% next_field %}
+                {% include "projects/partials/delivery_schedule_fields.html" with id_prefix="staff-schedule" date_value=schedule.date_value time_value=schedule.time_value time_choices=schedule.time_choices %}
+                <div class="fb-field">
+                    <label class="fb-label" for="staff-schedule-reason">دلیل (اجباری)</label>
+                    <textarea id="staff-schedule-reason" name="reason" required rows="2" maxlength="500"
+                              class="textarea w-full" placeholder="مثلاً هماهنگی تلفنی با مشتری"></textarea>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-1">ثبت</button>
+                    <button type="button" class="btn btn-ghost btn-sm flex-1" data-fb-close autofocus>انصراف</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
+    {% endif %}
+</section>

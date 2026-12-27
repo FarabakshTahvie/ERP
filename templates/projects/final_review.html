@@ -19,6 +19,7 @@
             <div><span class="fb-muted">تاریخ بازدید:</span> <span class="font-technical">{{ project.visit_date|to_jalali:"%Y/%m/%d"|default:"—" }}</span></div>
             <div><span class="fb-muted">تاریخ قرارداد:</span> <span class="font-technical">{{ project.contract_date|to_jalali:"%Y/%m/%d"|default:"—" }}</span></div>
             <div><span class="fb-muted">مکان:</span> {% if project.location.has_exact_coordinates %}{% include "projects/partials/map_actions.html" with location=project.location %}{% else %}<span>{{ project.location.address_text|default:"—" }}</span>{% endif %}</div>
+            {% if schedule_label %}<div><span class="fb-muted">زمان ارسال:</span> <span class="font-semibold">{{ schedule_label }}</span></div>{% endif %}
         </div>
         {% if project.notes %}
         <div class="text-xs pt-2 border-t border-base-300">

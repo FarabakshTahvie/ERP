@@ -48,6 +48,7 @@ from .services import (
     suspended_stage_reasons, cancellation_event,
 )
 from utils import form_response
+from . import delivery_schedule
 from .proforma import (
     issue_proforma, proforma_stage, can_issue_proforma, issue_mode, issue_proforma_early,
 )
@@ -419,6 +420,7 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         s.is_mine = s.assigned_to_id == user.id
         s.is_candidate = user.id in candidate_ids
         s.can_claim = (s.status == ProjectStage.Status.IN_PROGRESS and not s.assigned_to_id
+                       and s.kind != StageKind.SHIP_SCHEDULE
                        and project.status == Project.Status.IN_PROGRESS
                        and (s.is_candidate or can_claim_any))
         s.candidate_count = len(candidate_ids)
@@ -469,6 +471,7 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         "can_final_review": ops.can_view_final_review(user, project) and any(s.kind == StageKind.FINAL_REVIEW for s in stages),
         "ops_items": ops_items,
         "can_move": can_move,
+        "schedule": delivery_schedule.staff_context(user, project, stages),
         "move_current": move_current,
         "move_options": move_options,
         **_management_context(project, stages),
@@ -578,12 +581,15 @@ def project_progress(request, project_id):
         raise Http404
 
     invoice = getattr(project, "invoice", None)
+    schedule = delivery_schedule.schedule_stage(project)
     stages = []
     for s in project.stages.filter(client_visible=True).select_related("step_template").order_by("order"):
         action_url, action_label = stage_approval_action(s, invoice)
         stages.append({
             "title": s.client_label or s.title,
             "status": s.status,
+            "waiting_schedule": (s.kind == StageKind.SHIP_SCHEDULE
+                                 and delivery_schedule.is_waiting(project, s)),
             "hint": _duration_hint(s.step_template.estimated_duration_hours),
             "action_url": action_url,
             "action_label": action_label,
@@ -592,7 +598,12 @@ def project_progress(request, project_id):
                 "url": reverse("projects:portal_project_file", args=[project.id, f.id]),
             } for f in client_preview_files(s)],
         })
-    return render(request, "projects/portal_progress.html", {"project": project, "stages": stages})
+    return render(request, "projects/portal_progress.html", {
+        "project": project, "stages": stages,
+        "schedule_stage": schedule,
+        "schedule_label": delivery_schedule.label(schedule),
+        "can_schedule": bool(schedule and delivery_schedule.customer_can_set(request.user, schedule)),
+    })
 
 
 @login_required
@@ -631,6 +642,7 @@ def _render_delivery_page(request, stage):
         "party_phone": (party.phone_number or "") if party else "",
         "slip": shipping_slip.slip_data(ship) if ship else None,
         "can_report": open_now,
+        "schedule_label": delivery_schedule.project_label(project),
         "blocked_reason": blocked,
         "last_failed": failed.comment[len(DELIVERY_FAIL_PREFIX):] if failed else "",
     })

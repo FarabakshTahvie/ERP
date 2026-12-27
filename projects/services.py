@@ -335,6 +335,9 @@ def advance_stage(stage, actor, new_status, comment, voice=None):
     if (stage.kind == StageKind.PROFORMA and new_status == ProjectStage.Status.DONE
             and not hasattr(stage.project, "invoice")):
         raise ValueError("پیش‌فاکتور هنوز صادر نشده است.")
+    if (stage.kind == StageKind.SHIP_SCHEDULE and new_status == ProjectStage.Status.DONE
+            and not (stage.delivery_date and stage.delivery_time)):
+        raise ValueError("ابتدا تاریخ و ساعت ارسال را ثبت کنید.")
 
     old_status = stage.status
     if new_status == ProjectStage.Status.DONE:
@@ -381,6 +384,8 @@ def _assign_stage_responsible(stage):
     """مسئول مرحله را هنگام شروع تعیین می‌کند (قانون ۵). خروجی: کاربران برای اطلاع‌رسانی (فعلاً TODO)."""
     from accounts.models import User
     template = stage.step_template
+    if stage.kind == StageKind.SHIP_SCHEDULE:   # منتظر مشتری؛ حتی مسئول ثابت قالب هم نمی‌گیرد
+        return []
     if stage.kind == StageKind.DELIVERY:   # تحویل‌دهنده‌ی ثبت‌شده در حواله‌ی انبار؛ راننده‌ی شرکت مستقیم مسئول می‌شود
         ship = stage.project.stages.filter(kind=StageKind.SHIPPING).select_related("carrier_user").first()
         if ship is not None and ship.carrier_user_id and ship.carrier_user.is_active:
@@ -409,6 +414,10 @@ def notify_stage_responsible(stage, *, reason=""):
     from notifications.models import NotificationType
     from notifications.services import notify_users
     stage = ProjectStage.objects.select_related("project", "assigned_to").get(pk=stage.pk)
+    if stage.kind == StageKind.SHIP_SCHEDULE:   # به‌جای کارکنان، مشتری خبردار می‌شود
+        from .delivery_schedule import request_schedule
+        request_schedule(stage)
+        return
     if stage.assigned_to_id:
         users, pool = [stage.assigned_to], False
     else:
@@ -491,6 +500,12 @@ def _activate_next_stage(stage):
     if next_stage.kind == StageKind.DELIVERY and stage.kind == StageKind.SHIPPING and not stage.carrier_user_id:
         _skip_external_delivery(next_stage, stage)
         return
+    if next_stage.kind == StageKind.DELIVERY and stage.kind == StageKind.SHIP_SCHEDULE:
+        # حواله ممکن است با انتقال دستی زودتر از زمان‌بندی تمام شده باشد
+        ship = stage.project.stages.filter(kind=StageKind.SHIPPING).first()
+        if ship is not None and ship.status == ProjectStage.Status.DONE and not ship.carrier_user_id:
+            _skip_external_delivery(next_stage, ship)
+            return
     if template.approval_by in EXTERNAL_APPROVAL_TYPES:
         send_stage_for_approval(next_stage)
         return
@@ -512,6 +527,8 @@ def claim_stage(stage, user):
     from .models import ProjectStage
     if stage.project.status == Project.Status.CANCELLED:
         raise ValueError("این پروژه لغو شده است.")
+    if stage.kind == StageKind.SHIP_SCHEDULE:
+        raise ValueError("این مرحله مسئول اجرایی ندارد؛ منتظر تعیین زمان ارسال است.")
     if stage.status != ProjectStage.Status.IN_PROGRESS:
         raise ValueError("این مرحله در حال انجام نیست.")
     if stage.assigned_to_id:
@@ -657,6 +674,8 @@ def assign_stage(stage, target_user, actor, comment):
         raise ValueError("مسئول جدید را انتخاب کنید.")
     stage = (ProjectStage.objects.select_for_update(of=("self",))
              .select_related("project", "step_template", "assigned_to").get(pk=stage.pk))
+    if stage.kind == StageKind.SHIP_SCHEDULE:
+        raise ValueError("این مرحله مسئول اجرایی ندارد؛ منتظر تعیین زمان ارسال است.")
     if stage.project.status != Project.Status.IN_PROGRESS:
         raise ValueError("پروژه در حال اجرا نیست.")
     if stage.status != ProjectStage.Status.IN_PROGRESS:

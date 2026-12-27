@@ -18,6 +18,7 @@
     {% if is_shipping %}
     <section class="fb-card fb-pad flex flex-col gap-3">
         <h2 class="fb-section-title">حواله‌ی اقلام ارسال‌شده</h2>
+        {% if schedule_label %}<p class="text-sm"><span class="fb-muted">زمان ارسال:</span> <span class="font-semibold">{{ schedule_label }}</span></p>{% endif %}
         {% include "projects/partials/shipping_slip_form.html" %}
     </section>
     {% endif %}

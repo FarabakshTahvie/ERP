@@ -1,3 +1,5 @@
+from django.db import transaction
+
 from core.models import Specialty
 from .models import ProjectStage, StageKind, WorkflowStepTemplate, WorkflowTemplate
 
@@ -24,6 +26,7 @@ STEPS = [
          estimated_duration_hours=8),
     dict(title="مونتاژ", client_label="مونتاژ", kind=StageKind.ASSEMBLY, specialty="مونتاژکار",
          estimated_duration_hours=8),
+    dict(title="تعیین زمان ارسال", client_label="تعیین زمان ارسال", kind=StageKind.SHIP_SCHEDULE),
     dict(title="حواله انبار", kind=StageKind.SHIPPING, specialty="انباردار", client_visible=False,
          estimated_duration_hours=2),
     dict(title="ارسال به مشتری", client_label="ارسال به محل نصب", kind=StageKind.DELIVERY, specialty="راننده",
@@ -39,9 +42,30 @@ BASE = dict(kind=StageKind.GENERIC, assign_to_project_creator=False, approval_by
             estimated_duration_hours=None, client_label="", on_reject_go_to=None)
 
 
+def _make_room_for_schedule(template):
+    """در قالب قدیمی، جای مرحله‌ی «تعیین زمان ارسال» را با جابه‌جایی ترتیب باز می‌کند.
+    خود ردیف‌ها (و PKها) می‌مانند تا ProjectStage.step_template پروژه‌های موجود درست بماند."""
+    position = next((i for i, s in enumerate(STEPS, start=1) if s.get("kind") == StageKind.SHIP_SCHEDULE), None)
+    if position is None or template.steps.filter(kind=StageKind.SHIP_SCHEDULE).exists():
+        return
+    steps = list(template.steps.order_by("order"))
+    if not steps:
+        return
+    orders = {s.kind: s.order for s in steps}
+    if orders.get(StageKind.ASSEMBLY) != position - 1 or orders.get(StageKind.SHIPPING) != position:
+        raise ValueError("ساختار قالب «گردش‌کار v3» با نسخه‌ی مورد انتظار یکی نیست؛ "
+                         "برای جلوگیری از خراب‌شدن مراحل هیچ تغییری انجام نشد.")
+    for step in reversed(steps):   # از آخر به اول تا unique(template, order) نقض نشود
+        if step.order >= position:
+            step.order += 1
+            step.save(update_fields=["order"])
+
+
+@transaction.atomic
 def build_workflow_v3(*, make_default=False):
     """idempotent: اجرای دوباره، مراحل قالب را طبق STEPS به‌روز می‌کند. خروجی: (template, created)"""
     template, created = WorkflowTemplate.objects.get_or_create(name=TEMPLATE_NAME)
+    _make_room_for_schedule(template)
     for order, spec in enumerate(STEPS, start=1):
         spec = dict(spec)
         name = spec.pop("specialty", None)

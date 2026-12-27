@@ -1,5 +1,5 @@
 """صفحه‌ی «همه‌ی پروژه‌ها» (وضعیت اجرا) برای مدیر و حسابدار."""
-from django.db.models import Case, IntegerField, Prefetch, Value, When
+from django.db.models import Case, Exists, IntegerField, OuterRef, Prefetch, Value, When
 from django.shortcuts import render
 from django.urls import reverse
 
@@ -8,7 +8,7 @@ from utils.generic_table import build_table_context, render_table
 from utils.jalali import to_fa_digits
 from utils.navigation import nav_reverse
 
-from .models import Project, ProjectStage
+from .models import Project, ProjectStage, StageKind
 
 S = ProjectStage.Status
 ACTIVE = (S.IN_PROGRESS, S.WAITING_APPROVAL, S.SUSPENDED)
@@ -25,6 +25,10 @@ def project_list_context(request):
           .prefetch_related(Prefetch("stages", queryset=stages, to_attr="all_stages"))
           .annotate(run_rank=Case(When(status=Project.Status.IN_PROGRESS, then=Value(0)),
                                   default=Value(1), output_field=IntegerField()))
+          .annotate(has_ship_wait=Exists(ProjectStage.objects.filter(
+              project=OuterRef("pk"), kind=StageKind.SHIP_SCHEDULE, status=S.IN_PROGRESS)))
+          .annotate(ship_wait=Case(When(has_ship_wait=True, status=Project.Status.IN_PROGRESS, then=Value(1)),
+                                   default=Value(0), output_field=IntegerField()))
           .order_by("run_rank", "-created_at", "-pk"))
 
     def row_builder(p):
@@ -45,7 +49,12 @@ def project_list_context(request):
                 if cur.status == S.IN_PROGRESS and p.status == Project.Status.IN_PROGRESS:
                     variant = "warning"
             stage_cell = {"type": "text", "value": cur.title}
-            badge = {"type": "badge", "value": cur.get_status_display(), "variant": variant}
+            badge_text = cur.get_status_display()
+            if cur.kind == StageKind.SHIP_SCHEDULE:
+                who, variant = "منتظر مشتری", STAGE_VARIANT[cur.status]
+                if cur.status == S.IN_PROGRESS and p.status == Project.Status.IN_PROGRESS:
+                    badge_text, variant = "منتظر زمان ارسال", "warning"
+            badge = {"type": "badge", "value": badge_text, "variant": variant}
         party = p.owner or p.partner
         return {"url": nav_reverse(request, "projects:staff_project_overview", args=[p.pk]), "cells": [
             {"type": "text", "value": p.name},
@@ -66,7 +75,8 @@ def project_list_context(request):
             {"label": "طرف‌حساب"},
             {"label": "وضعیت پروژه", "sort_field": "status", "filter_key": "status",
              "filter_type": "select", "choices": Project.Status.choices},
-            {"label": "مرحله‌ی فعلی"},
+            {"label": "مرحله‌ی فعلی", "filter_key": "ship_wait", "filter_field": "ship_wait",
+             "filter_type": "select", "choices": [("1", "منتظر تعیین زمان ارسال")]},
             {"label": "مسئول"},
             {"label": "پیشرفت"},
             {"label": "وضعیت مرحله"},

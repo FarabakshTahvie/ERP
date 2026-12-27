@@ -78,6 +78,8 @@
     </div>
     {% endwith %}
 
+    {% if schedule %}{% include "projects/partials/delivery_schedule_card.html" %}{% endif %}
+
     <div class="fb-card fb-pad space-y-4">
         <h2 class="fb-section-title">مراحل پروژه</h2>
         {% for s in stages %}
@@ -103,7 +105,9 @@
                     {% if s.early_note %}<div class="text-xs text-info mt-0.5">{{ s.early_note }}</div>{% endif %}
                     <div class="flex items-center gap-2 flex-wrap text-xs fb-muted mt-0.5">
                         <span>
-                        {% if s.assigned_to %}
+                        {% if s.kind == 'ship_schedule' %}
+                            بدون مسئول اجرایی (زمان را مشتری یا دفتر ثبت می‌کند)
+                        {% elif s.assigned_to %}
                             مسئول: {{ s.assigned_to|person_name:"—" }}
                         {% elif s.candidate_count %}
                             در استخر ({{ s.candidate_count|fa_digits }} کاندیدا)
@@ -111,7 +115,7 @@
                             بدون مسئول مشخص
                         {% endif %}
                         </span>
-                        {% if caps.stages_assign and s.status == 'in_progress' and project.status == 'in_progress' %}
+                        {% if caps.stages_assign and s.status == 'in_progress' and project.status == 'in_progress' and s.kind != 'ship_schedule' %}
                         <button type="button" class="btn btn-ghost btn-xs" data-fb-open="assign-dialog"
                                 hx-get="{% url 'dashboard:assign_stage' s.id %}?next={{ request.get_full_path|urlencode }}%23stage-{{ s.id }}"
                                 hx-target="#assign-dialog-body">{% icon "user-check" "w-3.5 h-3.5" %} تغییر مسئول</button>
