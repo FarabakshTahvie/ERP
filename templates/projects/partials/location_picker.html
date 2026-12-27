@@ -1,4 +1,5 @@
 {% load custom_tags %}
+{% url 'projects:reverse_geocode' as default_reverse_url %}
 <section class="fb-card fb-pad flex flex-col gap-3">
     <h2 class="fb-section-title">موقعیت پروژه</h2>
     {% if not NESHAN_API_KEY %}
@@ -20,7 +21,7 @@
     <input type="hidden" name="city" id="id_city" value="{{ city|default:'' }}">
     <div class="fb-field">
         <label class="fb-label" for="address-text">آدرس</label>
-        <textarea id="address-text" name="address_text" placeholder="آدرس دقیق" class="textarea w-full" rows="2" data-reverse-url="{% url 'projects:reverse_geocode' %}">{{ address_text|default:'' }}</textarea>
+        <textarea id="address-text" name="address_text" placeholder="آدرس دقیق" class="textarea w-full" rows="2" data-reverse-url="{{ reverse_url|default:default_reverse_url }}">{{ address_text|default:'' }}</textarea>
         <span class="fb-hint hidden" data-address-note></span>
         <div class="hidden" data-address-suggest>
             <div class="fb-inset flex flex-wrap items-center justify-between gap-2 text-xs">

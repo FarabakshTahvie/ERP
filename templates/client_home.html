@@ -9,9 +9,10 @@
     <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
             <h1 class="fb-page-title">سلام، {{ request.user.get_full_name|default:request.user.username }}</h1>
-            <p class="fb-page-sub">وضعیت پروژه‌ها و صورت‌حساب‌های شما</p>
+            <p class="fb-page-sub">{% if supervises and not party %}وضعیت پروژه‌هایی که به آن‌ها دسترسی دارید{% else %}وضعیت پروژه‌ها و صورت‌حساب‌های شما{% endif %}</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+            {% if can_request_visit %}<a href="{% url 'projects:portal_visit_request' %}" class="btn btn-primary btn-sm">{% icon "calendar" "w-4 h-4" %} درخواست بازدید</a>{% endif %}
             {% if party %}<a href="{% url 'finance:portal_statement' %}" class="btn btn-soft btn-sm">{% icon "receipt" "w-4 h-4" %} صورت‌حساب من</a>{% endif %}
             <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-soft btn-sm">
                 {% icon "phone" "w-4 h-4" %} تماس با دفتر
@@ -64,6 +65,27 @@
         {% endif %}
     </div>
 
+    {% if visit_requests %}
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">درخواست‌های بازدید شما</h2>
+        {% for v in visit_requests %}
+        <div class="fb-card fb-pad flex items-center justify-between gap-3 flex-wrap">
+            <div class="min-w-0">
+                <p class="font-semibold break-words">{{ v.project_name }}</p>
+                <p class="text-xs fb-muted">تاریخ بازدید: <span class="font-technical">{{ v.visit_date|to_jalali:"%Y/%m/%d" }}</span></p>
+                {% if v.status == "rejected" %}<p class="text-xs text-error mt-1 break-words">دلیل رد: {{ v.reject_reason }}</p>{% endif %}
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="fb-badge fb-badge-{{ v.variant }}">{{ v.get_status_display }}</span>
+                {% if v.status == "converted" and v.project_id %}
+                <a href="{% url 'projects:portal_project_progress' v.project_id %}" class="btn btn-soft btn-sm">مشاهده‌ی پروژه</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
     {% if goods_sales %}
     <section class="flex flex-col gap-3">
         <h2 class="fb-section-title">خریدهای کالای شما</h2>
@@ -96,6 +118,7 @@
                     <div>
                         <h3 class="font-semibold">{{ project.name }}</h3>
                         <div class="flex items-center gap-2 flex-wrap mt-1 text-xs fb-muted">
+                            {% if project.as_supervisor %}<span class="fb-badge fb-badge-primary">ناظر</span>{% endif %}
                             <span class="fb-badge fb-badge-neutral"><span dir="ltr" class="font-technical">{{ project.code|fa_digits }}</span></span>
                             {% if project.location %}
                             <span class="inline-flex items-center gap-1">{% icon "map-pin" "w-3.5 h-3.5" %} {{ project.location.city|default:project.location.title }}</span>

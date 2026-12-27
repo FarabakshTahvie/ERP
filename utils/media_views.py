@@ -57,6 +57,8 @@ def _allowed(user, rel):
         if claim is None:
             return False
         return can(user, "accounting.access") or claim.sale.customer_user_id == user.id
+    if head == "visit-requests":   # پیوست درخواست بازدید؛ فقط کارکنان بررسی‌کننده
+        return can(user, "visit_requests.manage")
     return False
 
 

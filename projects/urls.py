@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_ops, views_confirm, views_proforma, views_location, views_schedule, list_views
+from . import views, views_ops, views_confirm, views_proforma, views_location, views_schedule, views_supervisor, views_visits, list_views
 
 app_name = "projects"
 
@@ -49,4 +49,14 @@ urlpatterns = [
     path("dashboard/claimable-table/", views.dashboard_claimable_table, name="dashboard_claimable_table"),
     path("dashboard/completed-table/", views.dashboard_completed_table, name="dashboard_completed_table"),
     path("dashboard/my-projects-table/", views.dashboard_my_projects_table, name="dashboard_my_projects_table"),
+    path("portal/<int:project_id>/supervisors/add/", views_supervisor.supervisor_add, name="supervisor_add"),
+    path("portal/<int:project_id>/supervisors/<int:link_id>/remove/", views_supervisor.supervisor_remove, name="supervisor_remove"),
+    path("portal/<int:project_id>/supervisors/<int:link_id>/resend/", views_supervisor.supervisor_resend, name="supervisor_resend"),
+    path("portal/visit-requests/new/", views_visits.portal_visit_request, name="portal_visit_request"),
+    path("portal/visit-requests/reverse-geocode/", views_visits.portal_reverse_geocode, name="portal_reverse_geocode"),
+    path("staff/visit-requests/", views_visits.visit_request_list, name="visit_requests"),
+    path("staff/visit-requests/table/", views_visits.visit_requests_table, name="visit_requests_table"),
+    path("staff/visit-requests/<int:request_id>/", views_visits.visit_request_detail, name="visit_request_detail"),
+    path("staff/visit-requests/<int:request_id>/convert/", views_visits.visit_request_convert, name="visit_request_convert"),
+    path("staff/visit-requests/<int:request_id>/reject/", views_visits.visit_request_reject, name="visit_request_reject"),
 ]

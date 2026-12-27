@@ -9,7 +9,8 @@ from django.conf import settings
 
 from .models import PushDevice, DeviceType
 from .request_meta import parse_user_agent
-from projects import delivery_schedule
+from projects import delivery_schedule, supervisors as supervisor_svc, visit_requests as visit_svc
+from projects.confirmations import is_recipient_party
 from projects.models import Project, ProjectStage
 from projects.services import stage_approval_action
 from finance.models import Invoice
@@ -41,10 +42,13 @@ def home_view(request):
         from projects.views import technician_home_view
         return technician_home_view(request, user)
 
+    supervised_ids = supervisor_svc.supervised_project_ids(user)
     if party:
         q_filter = Q(partner=party) | Q(owner=party)
     else:
         q_filter = Q(created_by=user) | Q(assigned_technicians=user) | Q(participants__user=user)
+    if supervised_ids:
+        q_filter |= Q(pk__in=supervised_ids)
 
     stages_qs = ProjectStage.objects.filter(client_visible=True).select_related("step_template").order_by("order")
     prefetch_stages = Prefetch("stages", queryset=stages_qs, to_attr="client_stages")
@@ -62,7 +66,11 @@ def home_view(request):
             invoices_map[inv.project_id] = inv
 
     for p in projects_list:
+        p.as_supervisor = p.id in supervised_ids and not is_recipient_party(user, p)
         c_stages = getattr(p, "client_stages", [])
+        if p.as_supervisor:
+            invoices_map.pop(p.id, None)
+            c_stages = [s for s in c_stages if not supervisor_svc.is_financial_stage(s)]
         total_stages = len(c_stages)
         done_stages = sum(1 for s in c_stages if s.status == ProjectStage.Status.DONE)
         current_stage = next((s for s in c_stages if s.status == ProjectStage.Status.IN_PROGRESS), None)
@@ -87,6 +95,11 @@ def home_view(request):
                 if invoices_map.get(p.id):
                     p.deadline = deadline_info(invoices_map[p.id])
 
+    schedule_requests = delivery_schedule.pending_for_party(party)
+    known = {s.pk for s in schedule_requests}
+    schedule_requests += [s for s in delivery_schedule.pending_for_supervisor(user) if s.pk not in known]
+    can_request_visit = visit_svc.can_request_visit(user)
+
     context = {
         'projects': projects_list,
         'invoices_map': invoices_map,
@@ -95,7 +108,10 @@ def home_view(request):
         'completed_projects_count': projects_qs.filter(status=Project.Status.COMPLETED).count(),
         'recent_notifications': Notification.objects.filter(user=user).order_by('-created_at')[:5],
         'party': party,
-        'schedule_requests': delivery_schedule.pending_for_party(party),
+        'supervises': bool(supervised_ids),
+        'can_request_visit': can_request_visit,
+        'visit_requests': visit_svc.recent_for_party(party) if can_request_visit else [],
+        'schedule_requests': schedule_requests,
         'showcase_services': showcase.slider("service", "pub"),
         'showcase_items': showcase.slider("item", "pub"),
         'goods_sales': list(sales_svc.sales_queryset()

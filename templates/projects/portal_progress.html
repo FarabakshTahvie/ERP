@@ -57,6 +57,9 @@
                     {% if stage.action_url %}
                     <a href="{{ stage.action_url }}" class="btn btn-primary btn-sm self-start">{{ stage.action_label }}</a>
                     {% endif %}
+                    {% if stage.confirm_url %}
+                    <a href="{{ stage.confirm_url }}" class="btn btn-primary btn-sm self-start">{% icon "check-circle" "w-4 h-4" %} ثبت تایید</a>
+                    {% endif %}
                     {% if stage.files %}
                     <p class="fb-hint">برای دیدن طرح روی فایل بزنید؛ نیازی به تایید شما نیست.</p>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -82,5 +85,80 @@
             {% endfor %}
         </ol>
     </div>
+
+    {% if can_manage_supervisors %}
+    <section id="supervisors" class="fb-card fb-pad flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title flex items-center gap-2">{% icon "users" "w-4 h-4" %} ناظران پروژه</h2>
+            {% if can_add_supervisor %}
+            <button type="button" class="btn btn-soft btn-sm" data-fb-open="supervisor-dialog">{% icon "plus" "w-4 h-4" %} افزودن ناظر</button>
+            {% endif %}
+        </div>
+        <p class="fb-hint">ناظر روند پروژه را می‌بیند و زمان ارسال، دریافت اقلام و نصب را ثبت می‌کند. مبالغ و فاکتورها را نمی‌بیند. حداکثر ۳ نفر.</p>
+        {% for link in supervisor_links %}
+        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold break-words">{{ link.supervisor.full_name }}</p>
+                <span dir="ltr" class="text-xs fb-muted font-technical">{{ link.supervisor.phone_number|fa_digits }}</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <form method="post" action="{% url 'projects:supervisor_resend' project.id link.id %}" data-fb-once>
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ghost btn-xs">{% icon "send" "w-4 h-4" %} ارسال پیامک ورود</button>
+                </form>
+                <form method="post" action="{% url 'projects:supervisor_remove' project.id link.id %}" data-fb-once
+                      data-fb-confirm="دسترسی این ناظر به پروژه قطع می‌شود." data-fb-confirm-title="حذف ناظر"
+                      data-fb-confirm-label="حذف" data-fb-confirm-danger>
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-soft btn-error btn-xs">{% icon "trash-2" "w-4 h-4" %} حذف</button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <p class="fb-hint">هنوز ناظری برای این پروژه تعیین نشده است.</p>
+        {% endfor %}
+    </section>
+
+    {% if can_add_supervisor %}
+    <dialog id="supervisor-dialog" class="modal">
+        <div class="modal-box max-w-sm flex flex-col gap-4">
+            <h3 class="font-bold text-base">افزودن ناظر</h3>
+            {% if saved_supervisors %}
+            <form method="post" action="{% url 'projects:supervisor_add' project.id %}" data-fb-dialog-form class="flex flex-col gap-2">
+                {% csrf_token %}
+                <span class="fb-label">از ناظرهای قبلی شما</span>
+                {% for s in saved_supervisors %}
+                <button type="submit" name="supervisor_id" value="{{ s.id }}" class="btn btn-soft btn-sm justify-between">
+                    <span class="truncate">{{ s.full_name }}</span>
+                    <span dir="ltr" class="font-technical">{{ s.phone_number|fa_digits }}</span>
+                </button>
+                {% endfor %}
+            </form>
+            {% endif %}
+            <form method="post" action="{% url 'projects:supervisor_add' project.id %}" data-fb-dialog-form class="flex flex-col gap-3">
+                {% csrf_token %}
+                <span class="fb-section-title">ناظر جدید</span>
+                <div class="fb-field">
+                    <label class="fb-label" for="supervisor-name">نام و نام خانوادگی</label>
+                    <input id="supervisor-name" type="text" name="full_name" required maxlength="120" class="input w-full" autocomplete="off">
+                </div>
+                <div class="fb-field">
+                    <label class="fb-label" for="supervisor-phone">شماره موبایل</label>
+                    <input id="supervisor-phone" type="tel" name="phone_number" required maxlength="11" inputmode="numeric"
+                           dir="ltr" data-digits class="input w-full font-technical" autocomplete="off">
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm flex-1">افزودن</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-fb-close>انصراف</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
+    {% endif %}
+    {% endif %}
 </div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
 {% endblock %}

@@ -69,6 +69,19 @@
     </div>
     {% endif %}
 
+    {% if caps.visit_requests_manage %}
+    <div class="fb-card fb-pad flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm min-w-0">
+            {% if new_visit_requests_nav_count %}
+            <span class="font-technical font-semibold">{{ new_visit_requests_nav_count|fa_digits }}</span> درخواست بازدید منتظر بررسی
+            {% else %}
+            درخواست بازدید تازه‌ای نیست
+            {% endif %}
+        </p>
+        <a href="{% url 'projects:visit_requests' %}" class="btn btn-soft btn-sm">{% icon "calendar" "w-4 h-4" %} درخواست‌های بازدید</a>
+    </div>
+    {% endif %}
+
     {% if can_manage_inventory %}
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="fb-card fb-pad min-w-0">

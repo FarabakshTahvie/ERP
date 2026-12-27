@@ -21,7 +21,7 @@ from core.capabilities import can
 from accounts.models import User
 from core.models import Party
 from catalog.models import Service, Item, ServiceBOM
-from .models import Project, ProjectStage, StageApproval, StageKind, ProjectFile, FileGroup
+from .models import Project, ProjectStage, StageApproval, StageKind, ProjectFile, FileGroup, StageConfirmation
 from .usage import stage_has_progress
 from .stage_ops import (
     can_upload_to_stage,
@@ -48,7 +48,7 @@ from .services import (
     suspended_stage_reasons, cancellation_event,
 )
 from utils import form_response
-from . import delivery_schedule
+from . import confirmations, delivery_schedule, supervisors
 from .proforma import (
     issue_proforma, proforma_stage, can_issue_proforma, issue_mode, issue_proforma_early,
 )
@@ -494,15 +494,25 @@ def portal_stage_approval(request, approval_id):
         StageApproval.objects.select_related("stage__project", "stage__step_template", "sent_to_party"),
         pk=approval_id,
     )
+    stage = approval.stage
+    project = stage.project
     party = getattr(request.user, "party", None)
-    is_owner = bool(party and party.id == approval.sent_to_party_id)
+    is_party = bool(party and party.id == approval.sent_to_party_id)
+    billing = resolve_billing_party(project)
+    as_supervisor = bool(
+        not is_party
+        and not supervisors.is_financial_stage(stage)
+        and billing and billing.pk == approval.sent_to_party_id
+        and supervisors.is_supervisor(request.user, project))
+    is_owner = is_party or as_supervisor
     if not is_owner and not can(request.user, "accounting.access"):
         raise Http404
 
-    stage = approval.stage
-    invoice = getattr(stage.project, "invoice", None)
+    invoice = None if as_supervisor else getattr(project, "invoice", None)
     needs_payment = stage.step_template.requires_payment_selection
     early = stage.status == ProjectStage.Status.PENDING and approval.decision == StageApproval.Decision.PENDING
+    who = request.user.get_full_name() or request.user.username
+    tag = f" [ناظر: {who}]" if as_supervisor else ""
 
     def render_page(**extra):
         ctx = {"approval": approval, "stage": stage, "invoice": invoice,
@@ -512,6 +522,8 @@ def portal_stage_approval(request, approval_id):
         return render(request, "projects/portal_stage_approval.html", ctx)
 
     def finish():
+        if as_supervisor:
+            return redirect("projects:portal_project_progress", project.id)
         return redirect("finance:portal_invoice_detail", invoice.uuid) if invoice else redirect("home")
 
     if approval.decision != StageApproval.Decision.PENDING:
@@ -535,7 +547,8 @@ def portal_stage_approval(request, approval_id):
                 if locked.decision != StageApproval.Decision.PENDING:
                     messages.info(request, "این درخواست قبلاً بررسی شده است.")
                     return finish()
-                decide_stage_approval(locked, actor=request.user, decision=StageApproval.Decision.REJECTED, comment=comment)
+                decide_stage_approval(locked, actor=request.user, decision=StageApproval.Decision.REJECTED,
+                                      comment=comment + tag)
             messages.success(request, "پاسخ شما ثبت شد.")
             return finish()
 
@@ -560,9 +573,10 @@ def portal_stage_approval(request, approval_id):
                             cheque_number=request.POST.get("cheque_number", ""),
                             cheque_bank=request.POST.get("cheque_bank", ""),
                         )
+                    default = "تایید شد توسط ناظر" if as_supervisor else "تایید شد توسط طرف‌حساب"
                     decide_stage_approval(
                         locked, actor=request.user, decision=StageApproval.Decision.APPROVED,
-                        comment=comment or "تایید شد توسط طرف‌حساب",
+                        comment=(comment or default) + tag,
                     )
             except ValueError as e:
                 messages.error(request, str(e))
@@ -575,15 +589,26 @@ def portal_stage_approval(request, approval_id):
 
 @login_required
 def project_progress(request, project_id):
-    project = get_object_or_404(Project, id=project_id)
+    project = get_object_or_404(Project.objects.select_related("partner", "owner"), id=project_id)
     party = getattr(request.user, "party", None)
-    if not party or party.id not in (project.partner_id, project.owner_id):
+    is_member = bool(party and party.id in (project.partner_id, project.owner_id))
+    is_supervisor = supervisors.is_supervisor(request.user, project)
+    if not (is_member or is_supervisor):
         raise Http404
+    can_manage = confirmations.is_recipient_party(request.user, project)
+    as_supervisor = is_supervisor and not can_manage
 
-    invoice = getattr(project, "invoice", None)
+    invoice = None if as_supervisor else getattr(project, "invoice", None)
     schedule = delivery_schedule.schedule_stage(project)
+    pending_confirmations = set()
+    if as_supervisor and project.status != Project.Status.CANCELLED:
+        pending_confirmations = set(StageConfirmation.objects.filter(
+            stage__project=project, stage__status=ProjectStage.Status.DONE,
+            decision=StageConfirmation.Decision.PENDING).values_list("stage_id", flat=True))
     stages = []
     for s in project.stages.filter(client_visible=True).select_related("step_template").order_by("order"):
+        if as_supervisor and supervisors.is_financial_stage(s):
+            continue
         action_url, action_label = stage_approval_action(s, invoice)
         stages.append({
             "title": s.client_label or s.title,
@@ -593,27 +618,40 @@ def project_progress(request, project_id):
             "hint": _duration_hint(s.step_template.estimated_duration_hours),
             "action_url": action_url,
             "action_label": action_label,
+            "confirm_url": (reverse("projects:portal_stage_confirmation", args=[s.id])
+                            if s.id in pending_confirmations else None),
             "files": [{
                 "name": f.display_name, "kind": f.kind, "inline": f.kind in ("pdf", "image"),
                 "url": reverse("projects:portal_project_file", args=[project.id, f.id]),
             } for f in client_preview_files(s)],
         })
+    links = list(supervisors.project_links(project)) if can_manage else []
     return render(request, "projects/portal_progress.html", {
         "project": project, "stages": stages,
         "schedule_stage": schedule,
         "schedule_label": delivery_schedule.label(schedule),
         "can_schedule": bool(schedule and delivery_schedule.customer_can_set(request.user, schedule)),
+        "can_manage_supervisors": can_manage,
+        "can_add_supervisor": (can_manage and project.status != Project.Status.CANCELLED
+                               and len(links) < supervisors.MAX_PER_PROJECT),
+        "supervisor_links": links,
+        "saved_supervisors": supervisors.saved_supervisors(project) if can_manage else [],
     })
 
 
 @login_required
 def portal_project_file(request, project_id, file_id):
-    project = get_object_or_404(Project, id=project_id)
+    project = get_object_or_404(Project.objects.select_related("partner", "owner"), id=project_id)
     party = getattr(request.user, "party", None)
-    if not party or party.id not in (project.partner_id, project.owner_id):
+    is_member = bool(party and party.id in (project.partner_id, project.owner_id))
+    is_supervisor = supervisors.is_supervisor(request.user, project)
+    if not (is_member or is_supervisor):
         raise Http404
-    f = ProjectFile.objects.filter(pk=file_id, stage__project=project).select_related("stage").first()
+    f = ProjectFile.objects.filter(pk=file_id, stage__project=project).select_related("stage__step_template").first()
     if f is None or f not in client_preview_files(f.stage):
+        raise Http404
+    if (is_supervisor and not confirmations.is_recipient_party(request.user, project)
+            and supervisors.is_financial_stage(f.stage)):
         raise Http404
     inline = f.kind in ("pdf", "image")
     response = FileResponse(f.file.open("rb"), as_attachment=not inline, filename=f.display_name)

@@ -11,7 +11,13 @@ SMS_TEMPLATE_TYPES = {NotificationType.INVOICE_ISSUED, NotificationType.PAYMENT_
                       NotificationType.PAYMENT_REJECTED, NotificationType.SHIPMENT_SENT,
                       NotificationType.INSTALL_DONE, NotificationType.INVOICE_FINALIZED,
                       NotificationType.INVOICE_EXPIRED, NotificationType.SALE_INVOICE_ISSUED,
-                      NotificationType.DELIVERY_SCHEDULE_REQUEST}   # فقط نوعی که قالب sms.ir دارد (یا در انتظار کد است)
+                      NotificationType.DELIVERY_SCHEDULE_REQUEST,
+                      NotificationType.SUPERVISOR_INVITED}   # فقط نوعی که قالب sms.ir دارد (یا در انتظار کد است)
+# رمز دارند: فقط پیامک، و اگر نرسید رمز تازه باطل می‌شود
+PASSWORD_SMS_TYPES = {NotificationType.SALE_INVOICE_ISSUED, NotificationType.SUPERVISOR_INVITED}
+# هرگز پیامک نمی‌شوند، حتی اگر سیاست ادمین عوض شود
+PUSH_ONLY_TYPES = {NotificationType.SUPERVISOR_UPDATE, NotificationType.VISIT_REQUEST_NEW,
+                   NotificationType.VISIT_REQUEST_REVIEWED}
 
 
 def create_notification(*, notification_type, user, title, body, real_target_url="",
@@ -32,8 +38,10 @@ def dispatch_notification(notification):
     try:
         policy = NotificationPolicy.objects.filter(notification_type=notification.notification_type).first()
         cp = policy.channel_policy if policy else ChannelPolicy.PUSH_ONLY
-        if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
+        if notification.notification_type in PASSWORD_SMS_TYPES:
             cp = ChannelPolicy.SMS_ONLY   # رمز دارد؛ هرگز پوش نمی‌شود
+        elif notification.notification_type in PUSH_ONLY_TYPES:
+            cp = ChannelPolicy.PUSH_ONLY
         if cp == ChannelPolicy.SMS_ONLY:
             send_sms_channel(notification)
         elif cp == ChannelPolicy.PUSH_ONLY:
@@ -101,6 +109,10 @@ def _call_sms_template(notification, phone):
         return sms.send_sale_invoice_issued(
             mobile=phone, number=number, username=data.get("username", ""),
             password=data.get("password") or "رمز فعلی شما", link=notification.short_path)
+    if notification.notification_type == NotificationType.SUPERVISOR_INVITED:
+        return sms.send_supervisor_invite(
+            mobile=phone, project=fit_param(data.get("project_name")), username=data.get("username", ""),
+            password=data.get("password") or "رمز فعلی شما", link=notification.short_path)
     return sms.send_invoice_issued(
         mobile=phone, number=number, username=data.get("username", ""),
         password=data.get("password") or "رمز فعلی شما", link=notification.short_path)   # فقط مسیر، مثل s/abcde
@@ -136,7 +148,7 @@ def send_sms_channel(notification) -> bool:
     notification.sms_sent_at = timezone.now() if ok else None
     notification.save(update_fields=["status", "sms_sent_at", "extra_data"])
     # رمز تازه‌ای که به دست مشتری نرسیده باطل می‌شود تا ارسال بعدی رمز نو بسازد
-    if not ok and raw_password and notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
+    if not ok and raw_password and notification.notification_type in PASSWORD_SMS_TYPES:
         notification.user.set_unusable_password()
         notification.user.save(update_fields=["password"])
     return ok
@@ -185,6 +197,8 @@ def resend_notification(notification, *, actor):
         raise ValueError("پیامک پیش‌فاکتور حاوی رمز است و دوباره فرستاده نمی‌شود؛ از «بازنشانی رمز» در بخش افراد استفاده کنید.")
     if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
         raise ValueError("پیامک فاکتور فروش حاوی رمز است؛ از «ارسال پیامک فاکتور» در صفحه‌ی فروش یا سفارش اقدام کنید.")
+    if notification.notification_type == NotificationType.SUPERVISOR_INVITED:
+        raise ValueError("پیامک ناظر حاوی رمز است؛ طرف‌حساب آن را از صفحه‌ی پروژه دوباره می‌فرستد.")
     if notification.notification_type == NotificationType.BROADCAST:
         raise ValueError("ارسال دوباره‌ی پیام همگانی از این بخش مجاز نیست؛ از صفحه‌ی جزئیات پیام همگانی اقدام کنید.")
     Notification.objects.filter(pk=notification.pk).update(status=Notification.Status.PENDING)

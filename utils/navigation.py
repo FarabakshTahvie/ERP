@@ -56,6 +56,9 @@ PAGE_PARENTS = {
     "projects:portal_project_progress": ("home", [], {}),
     "projects:portal_stage_confirmation": ("home", [], {}),
     "projects:portal_delivery_schedule": ("home", [], {}),
+    "projects:portal_visit_request": ("home", [], {}),
+    "projects:visit_requests": ("home", [], {}),
+    "projects:visit_request_detail": ("projects:visit_requests", [], {}),
     "finance:accounting_overview": ("home", [], {}),
     "finance:accounting_projects": ("projects:list", [], {}),
     "finance:accounting_project": ("finance:accounting_projects", [], {}),
@@ -160,6 +163,9 @@ NON_PAGE = {
     "projects:stage_file_upload", "protected_media",
     "projects:voice_transcript", "projects:voice_transcript_retry",
     "projects:delivery_schedule_set",
+    "projects:supervisor_add", "projects:supervisor_remove", "projects:supervisor_resend",
+    "projects:portal_reverse_geocode", "projects:visit_requests_table",
+    "projects:visit_request_convert", "projects:visit_request_reject",
     "tasks:attachment_delete", "tasks:attachment_upload", "tasks:check",
     "tasks:done_table", "tasks:my_panel", "tasks:open_table", "tasks:save", "tasks:submit",
     "utils:dev_test_calendar", "utils:dev_test_design_system", "utils:dev_test_map",
@@ -296,6 +302,9 @@ PAGE_LABELS = {
     "projects:portal_project_progress": "پیشرفت پروژه",
     "projects:portal_stage_confirmation": "تأیید دریافت",
     "projects:portal_delivery_schedule": "تعیین زمان ارسال",
+    "projects:portal_visit_request": "درخواست بازدید",
+    "projects:visit_requests": "درخواست‌های بازدید",
+    "projects:visit_request_detail": "بررسی درخواست بازدید",
     "finance:accounting_overview": "میز مالی",
     "finance:accounting_projects": "وضعیت مالی پروژه‌ها",
     "finance:accounting_project": "پرونده‌ی مالی",
@@ -338,7 +347,7 @@ PAGE_LABELS = {
 
 # مقصدهای منو: برای کارکنان فقط با next معتبر دکمه‌ی برگشت دارند
 MENU_ROOTS = {
-    "home", "finance:accounting_overview", "projects:list",
+    "home", "finance:accounting_overview", "projects:list", "projects:visit_requests",
     "dashboard:stages", "dashboard:suspended", "finance:payments_review", "people:customers",
     "finance:accounting_sales", "finance:orders_list", "finance:accounting_reports", "finance:accounting_periods",
     "finance:accounting_inventory", "finance:accounting_purchases", "tasks:list", "people:staff",
@@ -349,6 +358,7 @@ MENU_ROOTS = {
 PORTAL_PAGES = {
     "projects:portal_stage_approval", "projects:portal_project_progress", "projects:portal_stage_confirmation",
     "projects:portal_delivery_schedule",
+    "projects:portal_visit_request",
     "finance:portal_invoice_detail", "finance:portal_add_payment", "finance:portal_statement",
     "finance:portal_sale_detail",
 }
@@ -368,6 +378,7 @@ PARENT_CAPS = {
     "notifications:broadcast_form": "broadcast.use",
     "notifications:broadcast_history": "broadcast.use",
     "projects:list": "projects.view_all",
+    "projects:visit_requests": "visit_requests.manage",
     "finance:accounting_overview": "accounting.access",
     "finance:accounting_projects": "accounting.access",
     "finance:accounting_inventory": "accounting.access",

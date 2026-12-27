@@ -20,7 +20,7 @@ class Link(NamedTuple):
     cap: str
     icon: str
     url: str = ""
-    badge: str = ""           # "payments" یا "orders" ← شمارنده‌ی منتظرها
+    badge: str = ""           # "payments"، "orders" یا "visits"
     manager_label: str = ""   # برچسب برای دارنده‌ی dashboard.manager
 
 
@@ -37,6 +37,7 @@ NAV_GROUPS = (
         Link("میز مالی", "finance:accounting_overview", "accounting.access", "wallet"),
     )),
     Group("projects", "پروژه‌ها", (
+        Link("درخواست‌های بازدید", "projects:visit_requests", "visit_requests.manage", "calendar", badge="visits"),
         Link("همه‌ی پروژه‌ها", "projects:list", "projects.view_all", "folder-kanban"),
         Link("ارجاع کارها", "dashboard:stages", "stages.assign", "user-check"),
         Link("معلق و لغوشده", "dashboard:suspended", "suspended.view", "alert-triangle"),

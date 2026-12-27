@@ -889,6 +889,14 @@ def send_stage_for_approval(stage, party=None, sent_by=None):
             body=f"مرحله «{stage.client_label or stage.title}» از پروژه «{stage.project.name}» نیاز به تایید شما دارد.",
             real_target_url=f"/portal/approvals/{approval.id}/",
         )
+    billing = resolve_billing_party(stage.project)
+    if (not stage.step_template.requires_payment_selection and billing
+            and approval.sent_to_party_id == billing.pk):
+        from .supervisors import notify_supervisors
+        notify_supervisors(
+            stage.project, event=f"approval:{approval.pk}", title="مرحله منتظر تایید است",
+            body=f"مرحله «{stage.client_label or stage.title}» از پروژه «{stage.project.name}» منتظر تایید است.",
+            url=f"/portal/approvals/{approval.id}/")
     return approval
 
 

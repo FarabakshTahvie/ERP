@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load static custom_tags %}
+{% block title %}{{ vr.project_name }} | درخواست بازدید{% endblock %}
+{% block content %}
+<div class="fb-page">
+    <div>
+        <h1 class="fb-page-title">{{ vr.project_name }}</h1>
+        <div class="mt-2"><span class="fb-badge fb-badge-{{ vr.variant }}">{{ vr.get_status_display }}</span></div>
+    </div>
+
+    <section class="fb-card fb-pad flex flex-col gap-3 text-sm">
+        <div class="flex justify-between gap-2"><span class="fb-muted">طرف‌حساب</span><span class="font-semibold">{{ vr.party.name }}</span></div>
+        <div class="flex justify-between gap-2"><span class="fb-muted">شماره تماس</span>
+            {% if vr.party.phone_number %}<a href="tel:{{ vr.party.phone_number }}" dir="ltr" class="font-technical text-primary">{{ vr.party.phone_number|fa_digits }}</a>{% else %}<span class="fb-muted">ثبت نشده</span>{% endif %}
+        </div>
+        <div class="flex justify-between gap-2"><span class="fb-muted">تاریخ درخواستی</span><span class="font-technical">{{ vr.visit_date|to_jalali:"%Y/%m/%d" }}</span></div>
+        <div class="flex justify-between gap-2"><span class="fb-muted">زمان ثبت</span><span class="font-technical">{{ vr.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></div>
+        {% if vr.address_text %}<p class="fb-inset text-xs whitespace-pre-line break-words">{{ vr.address_text }}</p>{% endif %}
+        {% if vr.has_coordinates %}
+        <a href="{% map_url vr.latitude vr.longitude %}" target="_blank" rel="noopener" class="btn btn-soft btn-sm self-start">{% icon "map-pin" "w-4 h-4" %} مشاهده روی نقشه</a>
+        {% endif %}
+        {% for f in vr.files.all %}
+        <a href="{{ f.file.url }}" download="{{ f.original_name }}" class="fb-inset flex items-center gap-2 text-xs min-w-0">
+            {% icon "paperclip" "w-4 h-4 shrink-0" %}<span class="break-all" dir="auto">{{ f.original_name }}</span>
+        </a>
+        {% endfor %}
+    </section>
+
+    {% if vr.status == "pending" %}
+    <form method="post" action="{% url 'projects:visit_request_convert' vr.id %}" data-fb-dialog-form class="fb-card fb-pad flex flex-col gap-3">
+        {% csrf_token %}
+        <h2 class="fb-section-title">تبدیل به پروژه</h2>
+        <div class="fb-field">
+            <label class="fb-label" for="convert-name">نام پروژه</label>
+            <input id="convert-name" type="text" name="project_name" required maxlength="255" value="{{ vr.project_name }}" class="input w-full">
+        </div>
+        <div class="fb-field">
+            <label class="fb-label" for="convert-date">تاریخ بازدید</label>
+            <input id="convert-date" type="text" name="visit_date" required value="{{ date_value }}" dir="ltr" inputmode="none" autocomplete="off" data-jalali-date class="input w-full font-technical">
+        </div>
+        <p class="fb-error hidden" role="alert" data-fb-dialog-error></p>
+        <div class="flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">{% icon "check-circle" "w-4 h-4" %} تبدیل به پروژه</button>
+            <button type="button" class="btn btn-soft btn-error" data-fb-open="reject-dialog">{% icon "x-circle" "w-4 h-4" %} رد درخواست</button>
+        </div>
+    </form>
+
+    <dialog id="reject-dialog" class="modal">
+        <div class="modal-box max-w-sm flex flex-col gap-3">
+            <h3 class="font-bold text-base">رد درخواست بازدید</h3>
+            <form method="post" action="{% url 'projects:visit_request_reject' vr.id %}" data-fb-dialog-form class="flex flex-col gap-3">
+                {% csrf_token %}
+                <div class="fb-field">
+                    <label class="fb-label" for="reject-reason">دلیل رد (مشتری آن را می‌بیند)</label>
+                    <textarea id="reject-reason" name="reason" rows="3" required maxlength="500" class="textarea w-full"></textarea>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-soft btn-error flex-1">رد درخواست</button>
+                    <button type="button" class="btn btn-ghost" data-fb-close>انصراف</button>
+                </div>
+            </form>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+    </dialog>
+    {% elif vr.status == "rejected" %}
+    <div role="alert" class="alert alert-soft alert-error"><span class="text-sm">دلیل رد: {{ vr.reject_reason }} — {{ vr.reviewed_by|person_name }}</span></div>
+    {% elif vr.project %}
+    <a href="{% nav_url 'projects:staff_project_overview' vr.project_id %}" class="btn btn-soft btn-sm self-start">مشاهده‌ی پروژه</a>
+    {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
+{% endblock %}

@@ -28,11 +28,12 @@ def open_confirmation(stage):
         return None
     from notifications.models import NotificationType
     from notifications.services import notify_users
+    from .supervisors import notify_supervisors
     project = stage.project
     party = resolve_billing_party(project)
     user = party.users.filter(is_active=True).first() if party else None
     conf, created = StageConfirmation.objects.get_or_create(stage=stage, defaults={"recipient": user})
-    if not created or user is None:
+    if not created:
         return conf
     if stage.kind == StageKind.DELIVERY:
         kind, title = NotificationType.SHIPMENT_SENT, "اقلام پروژه ارسال شد"
@@ -40,6 +41,10 @@ def open_confirmation(stage):
     else:
         kind, title = NotificationType.INSTALL_DONE, "نصب پروژه انجام شد"
         body = f"نصب پروژه «{project.name}» انجام شد. تصاویر را ببینید و تایید کنید."
+    notify_supervisors(project, event=f"confirmation:{stage.pk}", title=title, body=body,
+                       url=confirmation_path(stage.id))
+    if user is None:
+        return conf
     notify_users([user], notification_type=kind, title=title, body=body,
                  real_target_url=confirmation_path(stage.id), extra_data={"project_name": project.name})
     return conf
@@ -71,7 +76,8 @@ def set_decision(*, stage_id, decision, actor):
     if conf is None:
         raise ValueError("این صفحه پیدا نشد.")
     stage, project = conf.stage, conf.stage.project
-    if not is_recipient_party(actor, project):
+    from .supervisors import can_act_for_customer
+    if not can_act_for_customer(actor, project):
         raise ValueError("این پاسخ را فقط خود مشتری ثبت می‌کند.")
     if project.status == Project.Status.CANCELLED:
         raise ValueError("این پروژه لغو شده است.")
