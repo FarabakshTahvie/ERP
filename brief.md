@@ -1,2196 +1,2270 @@
-# بریف اجرایی: ناظر پروژه و درخواست بازدید مشتری (FaraBakhsh)
+# بریف اجرایی: دسته‌بندی محصولات، انبارداری مدیر، بنر زیر هدر و پیامک به فهرست شماره‌ها (FaraBakhsh)
 
 ## ۰. تصمیم‌های تفسیری (مبنای این بریف)
 
 | # | موضوع | تصمیم |
 |---|---|---|
-| D1 | چه کسی ناظر تعیین می‌کند | فقط کاربرِ **طرف‌حساب صورت‌حساب** (`resolve_billing_party`). ناظر به نمایندگی از او عمل می‌کند و طرف غیرصورت‌حساب نباید دسترسی‌ای بدهد که خودش ندارد. |
-| D2 | «ناظری که اعلانش فعال است» | ناظرِ دارای دستگاه پوش فعال پوش می‌گیرد و بقیه اعلان داخل برنامه. کلید روشن/خاموش جدا ساخته **نمی‌شود**. |
-| D3 | درخواست بازدید | فقط کاربر مشتری/شریکِ دارای `party`. ناظرهای بدون طرف‌حساب و خریداران آنلاین بدون `party` آن را نمی‌بینند. |
-| D4 | مراحل مالی برای ناظر | مراحل `requires_payment_selection`، `proforma` و `final_review` کاملاً از دید ناظر حذف می‌شوند. |
-| D5 | صفحه‌ی کارت‌های بانکی | طبق کد فعلی برای هر کاربر واردشده باز است (کارت‌های دریافتی شرکت). مالیِ طرف‌حساب نیست و دست نمی‌خورد. |
-| D6 | «ناظر» در `ProjectParticipant` | `ParticipantRole.SUPERVISOR` مفهوم **دیگری** است (عامل اجرایی که `agreed_cost` آن وارد فاکتور می‌شود). از آن استفاده نکن. |
+| D1 | ردیف دایره‌ای در حالت انتخاب | همیشه اولین دایره «بازگشت» است (به والد یا همه). دسته‌ی دارای فرزند، فرزندانش را نشان می‌دهد و دسته‌ی برگ، هم‌سطح‌هایش را با علامت انتخاب. مسیر متنی هم می‌ماند. |
+| D2 | انتخاب از مودال | مقدار `cat` در فرم فیلتر گذاشته و فرم ارسال می‌شود. بنابراین متن جستجو و فیلترهای هنوز اعمال‌نشده هم حفظ و اعمال می‌شوند. |
+| D3 | دامنه‌ی انبارداری مدیر | فقط قابلیت `inventory.manage` باز می‌شود. گیرندگان اعلان کمبود موجودی (`warehouse_keepers`) تغییر نمی‌کنند. |
+| D4 | محل کد بنر | اپ تازه و مستقل `banners`، پیش از `website` در ترتیب وابستگی. |
+| D5 | تقویم قمری | تقویم حسابی (مدنی)، بدون پکیج. مدیر تنظیم ‎−۲ تا ‎+۲ روز دارد و معادل شمسی را زنده می‌بیند. تاریخ قمری فقط ابزار ورود است و بازه‌ی مطلق ذخیره می‌شود؛ تکرار سالانه ندارد. |
+| D6 | محتوای بنر | عنوان اجباری، تصویر و لینک اختیاری. اگر تصویر باشد فقط تصویر دیده می‌شود و عنوان `alt` آن است. بنر برای همه (مهمان، مشتری، کارکنان) است، جز صفحه‌ی `messenger:chat`. |
+| D7 | تصویر بنر | عمومی است، پس طبق قانون ۶۱ در `PUBLIC_MEDIA_ROOT` با نام sha256 ذخیره می‌شود. |
+| D8 | گیرنده‌ی بدون حساب | `Notification.user` اختیاری می‌شود و فیلد `recipient_phone` اضافه می‌شود. کاربر ساختگی ساخته نمی‌شود. |
+| D9 | شماره‌ی عضو | اگر شماره متعلق به کاربر فعال باشد، ردیف به او وصل می‌شود و در مرکز اعلانش هم دیده می‌شود. |
+| D10 | ورودی شماره | یک خط نامعتبر کل ارسال را با ذکر شماره‌ی خط رد می‌کند. `+98`، `0098`، `98` و شماره‌ی بدون صفر اول (خروجی اکسل) پذیرفته می‌شوند. سقف ۲۰۰ شماره‌ی یکتاست. |
 
 ---
 
 ## ۱. قوانین سختگیرانه برای Claude Code
 
-1. **Read Whitelist:** فقط فایل‌های جدول ۳ و جدول ۴ را بخوان. باز کردن هر فایل دیگر بدون اجازه‌ی کاربر ممنوع است. `grep` سراسری فقط با همان دستورهای نوشته‌شده در گام صفر مجاز است.
-2. **Edit Whitelist:** فقط فایل‌های جدول ۴ را بساز یا ویرایش کن. refactor، مرتب‌سازی import، فرمت‌کردن خودکار و «بهبود» خارج از بریف ممنوع است. هیچ فایلی حذف نمی‌شود.
+1. **Read Whitelist:** فقط فایل‌های جدول ۳ و ۴ را بخوان. باز کردن هر فایل دیگر بدون اجازه‌ی کاربر ممنوع است. `grep` سراسری فقط با دستورهای نوشته‌شده در گام صفر مجاز است. اگر خروجی `grep` فایلی خارج از فهرست را لازم کرد، متوقف شو و اجازه بگیر.
+2. **Edit Whitelist:** فقط فایل‌های جدول ۴ را بساز، ویرایش یا حذف کن. refactor، مرتب‌سازی import، فرمت خودکار، تمیزکاری و «بهبود» خارج از بریف ممنوع است. تنها حذف مجاز `templates/catalog/partials/category_nav.html` است.
 3. **قفل محدوده و خطوط قرمز:**
-   - قوانین طلایی `README.md` و قواعد `docs/DESIGN_SYSTEM.md` دست نمی‌خورند.
+   - قوانین طلایی `README.md` دست نمی‌خورند.
+   - قواعد موجود `docs/DESIGN_SYSTEM.md` تغییر نمی‌کنند؛ فقط دو قانون تازه اضافه می‌شود. کلاس‌های حذف‌شده‌ی daisyUI 5 و Tailwind v4 ممنوع‌اند و قوانین `fb-*`، آپلود، مودال، ناوبری و امنیت `media` رعایت می‌شوند.
    - تصمیم دسترسی فقط در `core/capabilities.py`. مقایسه‌ی مستقیم `role` یا `is_staff` در کد تازه ممنوع است.
    - هر URL تازه باید در `utils/navigation.py` دسته‌بندی شود.
-   - ترتیب وابستگی اپ‌ها حفظ شود؛ importِ رو به جلو از `projects` به `notifications` و `finance` فقط داخل تابع.
-   - امنیت `media` شل نشود.
-   - `is_recipient_party` و `resolve_billing_party` **تغییر نمی‌کنند**.
-   - مسیر پیامک طرف‌حساب، فاکتورها و پرداخت‌ها تغییر نمی‌کند.
-4. **عدم حدس:** اگر کد واقعی با مفروضات گام صفر یا با لنگر یک ویرایش تفاوت داشت، متوقف شو و فایل، خط، انتظار و واقعیت را گزارش بده.
-5. **Git:** بدون اجازه‌ی صریح کاربر `commit`، `push`، `merge`، `rebase`، `pull`، `reset`، `checkout -- <file>`، `restore`، `stash` و `clean` ممنوع است. تنها استثنا ساخت شاخه‌ی محلی در گام صفر است. نصب پکیج (`pip` یا `pnpm install`) ممنوع است.
-6. **داده‌ی واقعی:** هیچ دستوری روی دیتابیس یا سرور production اجرا نشود. فایل `.env` را باز نکن.
+   - ترتیب وابستگی اپ‌ها حفظ شود. import به `banners` از `utils` و `website` انجام می‌شود و در `utils` فقط داخل تابع.
+   - رفتار سایر مخاطبان پیام همگانی، کانال پوش و پیامک‌های قالب‌دار تغییر نمی‌کند.
+4. **عدم حدس:** اگر کد واقعی با مفروضات گام صفر یا با لنگر یک ویرایش کوچک‌ترین تفاوتی داشت، پیش از ادامه متوقف شو و فایل، خط، انتظار و واقعیت را گزارش بده.
+5. **Git و محیط:** بدون اجازه‌ی صریح کاربر `commit`، `push`، `merge`، `rebase`، `pull`، `reset`، `checkout -- <file>`، `restore`، `stash` و `clean` ممنوع است. تنها استثنا ساخت شاخه‌ی محلی است. `pip install` و `pnpm install` ممنوع‌اند.
+6. **داده‌ی واقعی:** هیچ دستوری روی سرور یا دیتابیس production اجرا نشود. فایل `.env` را باز نکن. هیچ پیامک واقعی فرستاده نشود.
+
+**خارج از محدوده:** ثبت بنر در ادمین، آمار کلیک بنر، مخاطب‌بندی بنر، تکرار سالانه‌ی بنر، تقویم قمری در سایر فرم‌ها، لیست شماره برای پوش، دفترچه‌ی شماره‌ی ذخیره‌شده و هر تغییر مالی.
+
+---
 
 ## ۲. شاخه
 
-`feature/project-supervisors-visit-requests` از روی شاخه‌ی فعلی و تمیز.
+`feature/categories-inventory-banners-sms-list` از روی شاخه‌ی فعلی که قابلیت ناظر و درخواست بازدید را دارد.
+
+---
 
 ## ۳. Read Whitelist (فقط‌خواندنی)
 
 | فایل | هدف |
 |---|---|
 | `static/icons/sprite.svg` (فقط grep) | وجود آیکون‌ها |
-| `finance/views.py`، `finance/views_orders.py`، `finance/urls.py` | گیت دسترسی پرتال مالی |
-| `finance/models.py`، `finance/services.py`، `finance/sale_portal.py` | الگوی حساب و رمز |
-| `projects/ops.py`، `projects/stage_ops.py`، `projects/list_views.py`، `projects/admin.py`، `projects/tests.py` | گیت‌های کارکنان و الگوی تست |
-| `projects/shipping_slip.py`، `templates/projects/partials/shipping_slip_form.html` | نبودِ مبلغ در حواله |
-| `templates/projects/partials/delivery_schedule_fields.html` | فیلدهای زمان ارسال |
-| `templates/projects/portal_stage_approval.html`، `portal_stage_confirmation.html`، `portal_delivery_schedule.html` | بررسی نشت مالی |
-| `accounts/models.py`، `accounts/views.py`، `accounts/services.py` | «ورود با کد» برای حساب بدون رمز |
-| `notifications/views.py` | نمایش‌نشدن `extra_data` |
-| `utils/form_response.py`، `utils/generic_table.py`، `utils/neshan.py`، `utils/image_utils.py`، `utils/utils.py`، `utils/test_helpers.py` | API داخلی |
-| `static/js/dialog_form.js`، `dialog_open.js`، `upload_progress.js`، `reverse_address.js`، `my_location.js` | رفتار فرم |
-| `templates/base.html`، `static/src/input.css`، `package.json` | بلوک‌ها و build |
-| `utils/tests.py`، `utils/tests_ux_p2.py` (در صورت وجود)، `core/tests*.py` | تست‌های نگهبان |
-| `core/models.py`، `core/management/commands/setup_initial_data.py` | تخصص‌ها و داده‌ی پایه |
-| `docs/DESIGN_SYSTEM.md`، `docs/ICONS.md`، `docs/vendor/neshan-address-picker-guide.md` | قواعد |
+| `requirements.txt` | وجود `jdatetime`، `Pillow`، `django-simple-history` |
+| `package.json` | دستور build |
+| `core/tests*.py`، `core/models.py` | ماتریس قابلیت، `TimeStampedModel` |
+| `utils/tests.py`، `utils/tests_*.py`، `utils/tests_table_search.cjs` | تست‌های نگهبان |
+| `utils/generic_table.py`، `templates/utils/partials/generic_table.html` | API جدول |
+| `catalog/tests.py`، `catalog/views_manage.py`، `templates/catalog/manage.html`، `catalog/signals.py` | مصرف‌کننده‌ی درخت دسته و باطل‌شدن کش |
+| `inventory/bulk.py` | گیت دسترسی ورود گروهی |
+| `templates/inventory/warehouse_list.html`، `item_form.html`، `stock_movement_new.html`، `stock_transfer_new.html`، `bulk_entry.html` | پنهان‌کاری احتمالی برای مدیر |
+| `finance/views_accounting.py`، `finance/tests.py`، `projects/services.py` | مصرف‌کننده‌های دسترسی انبار |
+| `notifications/tests*.py`، `notifications/celery_tasks.py`، `notifications/management/commands/process_pending_notifications.py`، `process_notification_fallbacks.py` | دسترسی به `Notification.user` |
+| `templates/notifications/broadcast_history.html`، `center.html` | دسترسی به `user` |
+| `dashboard/urls.py` | پارامتر مسیر جزئیات اعلان |
+| `website/cache.py`، `views_public.py`، `views_api.py`، `models.py`، `tests.py` | کش صفحه و رسانه‌ی عمومی |
+| `deploy/nginx.conf`، `deploy/update.sh` | مسیر `/pub/` و اجرای migrate |
+| `static/js/remote_picker.js`، `money_input.js` | رفتار ورودی |
 
-## ۴. Edit Whitelist (خواندن و ویرایش)
+## ۴. Edit Whitelist
 
 **فایل‌های تازه**
 
 | فایل |
 |---|
-| `projects/supervisors.py` |
-| `projects/views_supervisor.py` |
-| `projects/visit_requests.py` |
-| `projects/views_visits.py` |
-| `projects/tests_supervisors_visits.py` |
-| `projects/migrations/XXXX_supervisors_visit_requests.py` (فقط خروجی `makemigrations`) |
-| `notifications/migrations/XXXX_supervisor_visit_types.py` (فقط خروجی `makemigrations`) |
-| `templates/projects/portal_visit_request.html` |
-| `templates/projects/visit_request_list.html` |
-| `templates/projects/visit_request_detail.html` |
+| `banners/__init__.py`، `apps.py`، `models.py`، `calendars.py`، `services.py`، `views.py`، `urls.py`، `tests.py` |
+| `banners/migrations/__init__.py`، `banners/migrations/0001_initial.py` (خروجی `makemigrations`) |
+| `notifications/migrations/XXXX_notification_phone_recipient.py` (خروجی `makemigrations`) |
+| `notifications/tests_number_list.py` |
+| `catalog/tests_category_picker.py` |
+| `inventory/tests_manager_access.py` |
+| `templates/banners/list.html`، `form.html`، `partials/date_field.html`، `partials/slot.html` |
+| `templates/catalog/partials/category_dialog.html`، `category_tree.html` |
+| `static/js/banner_slider.js`، `banner_dates.js` |
 
 **فایل‌های موجود**
 
 | فایل | دامنه‌ی تغییر |
 |---|---|
-| `core/capabilities.py` | یک قابلیت و یک تابع |
-| `core/tests_capabilities.py` یا `core/tests.py` | فقط یک ردیف ماتریس |
-| `projects/models.py` | چهار مدل تازه |
-| `projects/confirmations.py`، `delivery_schedule.py`، `services.py` | قلاب‌های ناظر |
-| `projects/views.py`، `views_confirm.py`، `views_schedule.py`، `urls.py` | دسترسی و مسیرها |
-| `notifications/models.py`، `services.py`، `sms_patterns.py`، `management/commands/setup_notification_policies.py` | چهار نوع اعلان و یک قالب |
-| `utils/sms.py`، `views.py`، `media_views.py`، `context_processors.py`، `nav_menu.py`، `navigation.py` | طبق گام‌ها |
-| `utils/tests.py` | فقط اگر فهرست دقیق منو را assert می‌کند: افزودن همان آیتم |
-| `dashboard/services.py` | یک آیتم «منتظر اقدام» |
-| `templates/client_home.html`، `projects/portal_progress.html`، `projects/partials/location_picker.html`، `projects/technician_home.html`، `utils/partials/nav_items.html` | طبق گام‌ها |
-| `docs/SMS_TEMPLATES.md`، `README.md` | مستندسازی |
+| `catalog/categories.py` | تابع `context` |
+| `templates/catalog/list.html`، `partials/category_circles.html` | بازنویسی |
+| `templates/catalog/partials/category_nav.html` | **حذف** |
+| `static/js/shop.js` | فقط بخش دسته‌بندی |
+| `static/src/input.css` | بلوک دسته‌بندی، بلوک بنر، دو `@source` |
+| `core/capabilities.py`، `core/tests_capabilities.py` | قابلیت‌ها و ردیف‌های ماتریس |
+| `inventory/tests.py`، `inventory/views.py` | یک assert؛ فقط یک کامنت |
+| `templates/finance/accounting_table_page.html` | حذف راهنمای منسوخ |
+| `config/settings.py`، `config/urls.py` | ثبت اپ و URL |
+| `utils/context_processors.py`، `nav_menu.py`، `navigation.py` | طبق گام‌ها |
+| `templates/base.html`، `templates/website/public_base.html` | جایگاه بنر |
+| `website/management/commands/prune_public_media.py` | فقط حالت ب در گام ۳.۸ |
+| `notifications/models.py`، `broadcast.py`، `broadcast_views.py` | فهرست شماره |
+| `templates/notifications/partials/audience_fields.html`، `broadcast_preview.html` | فهرست شماره |
+| `static/js/broadcast_form.js` | شمارنده‌ی خطوط |
+| `notifications/admin.py`، `dashboard/views.py`، `dashboard/services.py`، `templates/dashboard/notification_detail.html`، `templates/dashboard/notifications.html` | **مشروط:** فقط خطوطی که گیرنده‌ی خالی آن‌ها را می‌شکند (گام ۴.۵) |
+| `utils/tests_ux_p2.py` و هر تست دیگرِ `utils/tests_*.py` | **مشروط:** فقط فهرست مورد انتظار منو یا assert منع مدیر از انبار |
+| `catalog/tests.py` | **مشروط:** فقط assertهای وابسته به نشانه‌گذاری قدیمی دسته‌بندی |
+| `README.md`، `docs/DESIGN_SYSTEM.md` | مستندات |
 
-**خارج از محدوده:** ثبت در ادمین، نمایش ناظرها در صفحه‌ی کارکنان، حذف ناظر از فهرست ذخیره‌شده، ویرایش درخواست بازدید توسط مشتری، و هر تغییر مالی.
+`templates/notifications/broadcast_form.html` عمداً تغییر نمی‌کند؛ partial مخاطبان با `prefix="sms"` کافی است.
 
 ---
 
 ## ۵. گام صفر: راستی‌آزمایی (پیش از اولین ویرایش)
 
-### ۵.۱ Git و محیط
+اگر محیط مجازی پروژه `.venv` است، همه‌جا به‌جای `python` از مفسر همان محیط استفاده کن.
+
+### ۵.۱ Git
 
 ```bash
 git status --porcelain
 git branch --show-current
-git log --oneline -3
-python --version
-python -c "import django; print(django.get_version())"
-test -d node_modules && echo "node_modules OK" || echo "node_modules MISSING"
-python manage.py shell -c "from django.conf import settings as s; print('DEBUG', s.DEBUG, '| DB', s.DATABASES['default']['HOST'], '| SMS', bool(s.SMS_IR_API_KEY), '| NAJVA', s.NAJVA_ENABLED)"
+git log --oneline -5
 ```
 
-- اگر `git status` خالی نیست، متوقف شو.
-- اگر `node_modules` نیست، متوقف شو (نصب نکن).
-- اگر DB محلی نیست یا کلید پیامک واقعی فعال است، تست دستی را تا تأیید کاربر اجرا نکن.
+تغییرات مجازِ از پیش موجود فقط این‌هاست: `brief.md`، `dump.rdb`، `skills/` و `docs/vendor/neshan-address-picker-guide.md`. هر تغییر دیگر (از جمله کار commit‌نشده‌ی فاز قبل) یعنی **توقف**.
 
 ### ۵.۲ خط پایه
 
 ```bash
 python manage.py check
 python manage.py makemigrations --check --dry-run
-python manage.py test 2>&1 | tail -n 30
-ls projects/migrations/*.py notifications/migrations/*.py
-git ls-files projects/migrations notifications/migrations | tail -n 6
+python manage.py test --noinput 2>&1 | tail -n 60
+ls notifications/migrations/*.py
+git ls-files notifications/migrations projects/migrations | tail -n 6
+git check-ignore -v banners/migrations/0001_initial.py || echo "not ignored"
 ```
 
-- تعداد تست‌ها و شکست‌های از قبل موجود را ثبت کن. اگر تستی شکسته است، گزارش بده و منتظر بمان.
-- اگر `makemigrations --check` تغییر معلق نشان داد، متوقف شو.
-- اگر پوشه‌ی مایگریشن `projects` یا `notifications` وجود ندارد یا در Git نیست، متوقف شو.
+- تعداد تست‌ها و نام شکست‌ها را ثبت کن.
+- **اگر حتی یک تست شکسته است، گزارش بده و منتظر تصمیم کاربر بمان.** آخرین اجرای ثبت‌شده در بخش ۱۴ `brief.md` چهار شکست داشته است (`tests_setup_initial` و `test_menu_per_role`).
+- اگر `makemigrations --check` تغییر معلق نشان داد، یا مایگریشن‌های `notifications` در Git نیستند، یا `banners/migrations` نادیده گرفته می‌شود، متوقف شو.
 
-### ۵.۳ grepهای مجاز
+### ۵.۳ grep‌ها و خواندن‌های مجاز
 
 ```bash
-grep -rn "is_recipient_party" --include="*.py" .
-grep -rniE "supervisor|VisitRequest|visit_request" --include="*.py" --include="*.html" . | grep -v node_modules
-grep -nE "def |billed_party|\.party|party_id|cap_required|can\(|Http404" finance/views.py finance/views_orders.py
-grep -n "def can_view_project_internals" -A20 projects/ops.py
-grep -nE "def slip_data" -A40 projects/shipping_slip.py
-grep -nE "price|amount|total|intcomma" templates/projects/partials/shipping_slip_form.html
-grep -nE "has_usable_password|def .*otp|request_otp|verify_otp" -A8 accounts/views.py accounts/services.py
-grep -n "extra_data" notifications/views.py
-grep -rnE "projects\.create|CAPABILITIES" core/tests*.py
-grep -rlnE "NAV_GROUPS|build_menu|NON_PAGE|PAGE_LABELS" --include="tests*.py" .
-for i in users plus trash-2 send calendar paperclip map-pin check-circle x-circle; do
+EX="--exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=staticfiles --exclude-dir=skills"
+
+grep -niE "^(django|jdatetime|pillow|django-simple-history)\b" requirements.txt
+
+for i in image plus trash-2 pencil calendar chevron-left chevron-down arrow-right package x play pause send search check-circle; do
   grep -q "id=\"$i\"" static/icons/sprite.svg && echo "OK $i" || echo "MISSING $i"; done
+
+grep -rnE $EX "inventory\.manage|inventory_manage|user_can_manage_inventory|can_manage_inventory" --include="*.py" --include="*.html" .
+grep -rnE "is_manager|\.role ==|\.role !=|is_superuser" inventory finance/views_accounting.py templates/inventory
+
+grep -rn $EX "categories\." --include="*.py" .
+grep -rnE $EX "category_nav|data-cat-nav|data-cat-open|data-cat-toggle|fb-cat|cats\.options|\[.options.\]|\[.flat.\]" --include="*.py" --include="*.html" --include="*.js" --include="*.cjs" .
+
+grep -rnE "\.user\b|user__" notifications dashboard --include="*.py"
+grep -rnE "\.user\b" templates/dashboard templates/notifications
+grep -n "notification" dashboard/urls.py
+
+grep -rn $EX "PUBLIC_MEDIA" --include="*.py" .
+grep -nE "cache_page|cache\.(set|get)|HttpResponse\(|render_to_string" website/views_public.py website/cache.py
+grep -n -A6 "/pub/" deploy/nginx.conf
+grep -n "migrate" deploy/update.sh
+
+grep -rnE $EX "assertNumQueries|assertMaxNumQueries|CaptureQueriesContext" --include="test*.py" .
+grep -rnE $EX "NAV_GROUPS|build_menu|build_create_menu|test_menu_per_role|BANNER|banners" --include="*.py" .
 ```
+
+سپس `website/management/commands/prune_public_media.py` را کامل بخوان.
 
 ### ۵.۴ مفروضات
 
 | # | انتظار | در صورت مغایرت |
 |---|---|---|
-| A1 | `is_recipient_party` فقط در `confirmations`، `delivery_schedule`، `views_confirm`، `views_schedule` (و تست‌ها) استفاده می‌شود | توقف |
-| A2 | تنها «supervisor» موجود همان `ParticipantRole.SUPERVISOR` است | توقف |
-| A3 | ویوهای پرتال مالی فقط با `billed_party`، `customer_user` یا قابلیت مالی باز می‌شوند، نه با عضویت در پروژه | توقف |
-| A4 | `can_view_project_internals` به کارفرمای بی‌ارتباط دسترسی نمی‌دهد | توقف |
-| A5 | حواله هیچ مبلغ یا قیمتی ندارد | توقف |
-| A6 | «ورود با کد» برای کاربر فعالِ بدون رمز کار می‌کند | توقف |
-| A7 | مرکز اعلان `extra_data` را نمایش نمی‌دهد | توقف |
-| A8 | همه‌ی آیکون‌ها در sprite هستند | توقف |
-| A9 | `create_project_from_technician_intake` پارامترهای `issue_proforma`، `project_name` و `uploaded_files` را دارد | توقف |
-| A10 | ماتریس قابلیت در `core/tests_capabilities.py` یا `core/tests.py` است (فایل اول در درخت ارسالی نبود) | اگر ماتریسی نیست، فایل نساز؛ در گزارش بنویس و ادامه بده |
-| A11 | اگر تست نگهبان ناوبری خارج از فهرست خواندن است | توقف و اجازه بگیر |
+| A1 | `requirements.txt` هر چهار پکیج را دارد | توقف |
+| A2 | همه‌ی آیکون‌ها در sprite هستند | توقف و فهرست MISSING |
+| A3 | دسترسی‌های انبار فقط از `inventory.manage` یا `user_can_manage_inventory` می‌آیند و هیچ شرط جداگانه‌ای مدیر را کنار نمی‌گذارد | توقف |
+| A4 | تنها تست‌هایی که منع مدیر از انبار را assert می‌کنند در `inventory/tests.py`، `core/tests_capabilities.py` یا `utils/tests_*.py` هستند | توقف |
+| A5 | `categories.context` فقط در `catalog/views_public.py` مصرف می‌شود | توقف |
+| A6 | `shop.js` فقط در صفحه‌های محصول بارگذاری می‌شود | توقف |
+| A7 | `Notification.user` اجباری است و `Broadcast.audience_ids` از نوع JSON | توقف |
+| A8 | `process_pending_notifications` و `process_notification_fallbacks` ردیف‌های پیامک همگانی را با `user` خالی نمی‌شکنند (فقط ردیف‌های غیرهمگانی یا `PUSH_SENT`) | توقف |
+| A9 | مسیرهای `banners:*` و پوشه‌ی `banners/` وجود ندارند | توقف |
+| A10 | صفحه‌های عمومی کش تمام‌صفحه ندارند (وگرنه بنر زمان‌بندی‌شده کهنه می‌ماند) | توقف |
+| A11 | nginx مسیر `/pub/` را از `media/public/` سرو می‌کند و پسوندهای `webp/png/jpg` را نمی‌بندد | توقف |
+| A12 | `prune_public_media` با یکی از دو حالت گام ۳.۸ منطبق است | توقف |
+| A13 | هیچ `assertNumQueries` روی رندر کامل صفحه نیست (بنر یک کوئری اضافه می‌کند) | توقف |
 
 ### ۵.۵ ساخت شاخه
 
 ```bash
-git switch -c feature/project-supervisors-visit-requests
+git switch -c feature/categories-inventory-banners-sms-list
 ```
 
 ---
 
 ## ۶. سیاهه‌ی داده
 
-### ۶.۱ مدل‌ها
+### ۶.۱ مسیرهای تازه
 
-| مدل | فیلدها | قیدها |
+| نام | مسیر | متد | دسترسی | طبقه در `navigation.py` |
+|---|---|---|---|---|
+| `banners:list` | `banners/` | GET | `banners.manage` | صفحه + `MENU_ROOTS` |
+| `banners:table` | `banners/table/` | GET | همان | `NON_PAGE` |
+| `banners:create` | `banners/new/` | GET, POST | همان | صفحه |
+| `banners:edit` | `banners/<id>/edit/` | GET, POST | همان | صفحه |
+| `banners:toggle` | `banners/<id>/toggle/` | POST | همان | `NON_PAGE` |
+| `banners:delete` | `banners/<id>/delete/` | POST | همان | `NON_PAGE` |
+| `banners:convert_date` | `banners/convert-date/` | GET | همان | `NON_PAGE` |
+
+هیچ‌کدام در `MULTI_ENTRY` نیستند.
+
+### ۶.۲ مدل‌ها
+
+| مدل | فیلد | توضیح |
 |---|---|---|
-| `PartySupervisor` | `party`، `user`، `full_name(120)`، `phone_number(11)`، زمان‌ها | یکتا: (party, phone)، (party, user) |
-| `ProjectSupervisor` | `project`، `supervisor`، `added_by`، `created_at`، `history` | یکتا: (project, supervisor) |
-| `VisitRequest` | `party`، `requested_by`، `project_name`، `address_text`، `city`، `latitude`، `longitude`، `visit_date`، `status`، `reject_reason(500)`، `reviewed_by`، `reviewed_at`، `project`، زمان‌ها، `history` | ایندکس (status, visit_date) |
-| `VisitRequestFile` | `visit_request`، `file`، `original_name(255)`، `created_at` | |
-
-### ۶.۲ مسیرها
-
-| نام | مسیر | متد | دسترسی |
-|---|---|---|---|
-| `projects:supervisor_add` | `portal/<pid>/supervisors/add/` | POST | طرف‌حساب صورت‌حساب |
-| `projects:supervisor_remove` | `portal/<pid>/supervisors/<lid>/remove/` | POST | همان |
-| `projects:supervisor_resend` | `portal/<pid>/supervisors/<lid>/resend/` | POST | همان |
-| `projects:portal_visit_request` | `portal/visit-requests/new/` | GET, POST | مشتری دارای party |
-| `projects:portal_reverse_geocode` | `portal/visit-requests/reverse-geocode/` | GET | مشتری دارای party |
-| `projects:visit_requests` | `staff/visit-requests/` | GET | `visit_requests.manage` |
-| `projects:visit_requests_table` | `staff/visit-requests/table/` | GET | همان |
-| `projects:visit_request_detail` | `staff/visit-requests/<id>/` | GET | همان |
-| `projects:visit_request_convert` | `staff/visit-requests/<id>/convert/` | POST | همان |
-| `projects:visit_request_reject` | `staff/visit-requests/<id>/reject/` | POST | همان |
+| `Banner` (تازه) | `title(120)`، `tone`، `image(80)`، `link_url(300)`، `starts_at`، `ends_at`، `start_calendar`، `end_calendar`، `hijri_offset`، `priority`، `is_active`، `created_by`، زمان‌ها، `history` | قید: `ends_at > starts_at` |
+| `Notification` | `user` اختیاری؛ `recipient_phone(11)` تازه | قید: `user` یا `recipient_phone` |
+| `Broadcast` | بدون تغییر | `audience_kind="numbers"`، `audience_ids` = فهرست شماره |
 
 ### ۶.۳ تمپلیت‌ها
 
 | تمپلیت | context | کلاس‌ها | آیکون‌ها |
 |---|---|---|---|
-| `portal_progress` | `can_manage_supervisors`، `can_add_supervisor`، `supervisor_links`، `saved_supervisors`، `stages[].confirm_url` | `fb-card fb-pad fb-inset fb-field fb-label fb-hint modal modal-box btn-*` | `users plus send trash-2 check-circle` |
-| `portal_visit_request` | `reverse_url` | `fb-page--sm fb-card fb-field fb-sticky-bar file-input input fb-error` | `map-pin` (از partial) |
-| `visit_request_list` | `table_html` | `fb-page--lg fb-page-title` + `generic_table` | موتور جدول |
-| `visit_request_detail` | `vr`، `date_value` | `fb-card fb-inset fb-badge-* textarea modal` | `map-pin paperclip check-circle x-circle` |
-| `client_home` | `supervises`، `can_request_visit`، `visit_requests`، `project.as_supervisor` | `fb-badge fb-badge-primary` | `calendar` |
-| `technician_home` | `caps.visit_requests_manage`، `new_visit_requests_nav_count` | `fb-card fb-pad` | `calendar` |
+| `catalog/list.html` | همان قبلی + `cats`، `filters` | `fb-card fb-pad btn-soft fb-choice` | `search phone alert-triangle chevron-down` |
+| `category_circles.html` | `cats.{roots,path,selected,row,back_id}`، `keep_qs` | `fb-cat-circles fb-cat-circle fb-cat-circle-logo` | `arrow-right chevron-left package` |
+| `category_dialog.html`، `category_tree.html` | `cats.{roots,selected,open_ids}`، `filters`، `nodes` | `modal modal-box fb-tree*` | `x chevron-down` |
+| `banners/partials/slot.html` | `active_banners` | `fb-banner*` | `chevron-left pause play` |
+| `banners/list.html` | `table_html` | `fb-page--lg btn-primary` | `plus` |
+| `banners/form.html` | `banner`، `values`، `action_url`، `tones`، `hijri_years`، `hijri_months`، `days`، `offsets`، `state` | `fb-page--sm fb-card fb-field fb-sticky-bar fb-badge toggle` | `trash-2 pause play` |
+| `audience_fields.html` | `st.numbers` | `textarea fb-choice` | — |
+| `broadcast_preview.html` | `audience_kind`، `audience_ids`، `unregistered_count` | `fb-inset` | — |
 
-پیام‌های فارسی دقیقاً همان رشته‌های کدهای بخش ۷ هستند. JS تازه‌ای ساخته نمی‌شود، پس `static/src/input.css` **تغییر نمی‌کند** (تمپلیت‌ها و `*.py` با `@source` موجود پوشش دارند).
+پیام‌های فارسی دقیقاً همان رشته‌های کدهای بخش ۷ هستند.
 
 ---
 
 ## ۷. گام‌های اجرایی
 
-### گام ۱: قابلیت
+### گام ۱: قابلیت‌ها و انبارداری مدیر
 
-`core/capabilities.py`، داخل `CAPABILITIES` بعد از `"projects.view_all"`:
+**`core/capabilities.py`**، در بلوک `# --- مدیر ---` بعد از `"tasks.view_all"`:
 
 ```python
-    # درخواست بازدید مشتریان: دیدن، تبدیل به پروژه و رد
-    "visit_requests.manage": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_INTAKE, SPECIALTY_ACCOUNTANT})),
+    "banners.manage": _manager,   # ساخت و زمان‌بندی بنر زیر هدر
 ```
 
-بعد از تابع `is_accountant`:
+این بخش را:
 
 ```python
-def is_customer_account(user):
-    """حساب مشتری (کارفرما یا شریک)، نه کارکنان؛ برای ناظر پروژه و درخواست بازدید."""
-    return bool(user is not None and user.is_authenticated and not user.is_superuser
-                and user.role in ("client", "partner"))
-```
-
-در ماتریس تست قابلیت، با همان قالب موجود، یک ردیف اضافه کن: `visit_requests.manage` برای مدیر، حسابدار و پذیرش `True` و برای بقیه `False`.
-
-### گام ۲: اعلان و پیامک
-
-**`notifications/models.py`**، انتهای `NotificationType`:
-
-```python
-    SUPERVISOR_INVITED = "supervisor_invited", "معرفی ناظر پروژه"
-    SUPERVISOR_UPDATE = "supervisor_update", "رویداد پروژه برای ناظر"
-    VISIT_REQUEST_NEW = "visit_request_new", "درخواست بازدید جدید"
-    VISIT_REQUEST_REVIEWED = "visit_request_reviewed", "نتیجه‌ی درخواست بازدید"
-```
-
-**`notifications/sms_patterns.py`**، داخل `SMS_PATTERNS`:
-
-```python
-    # قالب هنوز در sms.ir ساخته نشده. فقط کد عددی را در pattern_code بگذارید.
-    "project_supervisor_invite": {
-        "pattern_code": "",
-        "parameters": ["PROJECT", "username", "password", "LINK"],
-        "reference_text": (
-            "شما ناظر پروژه %PROJECT% شدید.\n"
-            "یوزرنیم: %username%\nپسورد: %password%\n"
-            "لینک: farabakhshtahvieh.com/%LINK%\nفرابخش تهویه"
-        ),
-    },
-```
-
-**`utils/sms.py`**، انتهای `SMSService`:
-
-```python
-    def send_supervisor_invite(self, mobile, project, username, password, link):
-        return self.send_pattern(mobile, "project_supervisor_invite",
-                                 PROJECT=project, username=username, password=password, LINK=link)
-```
-
-**`notifications/services.py`**
-
-۱) در `SMS_TEMPLATE_TYPES` مقدار `NotificationType.SUPERVISOR_INVITED` را اضافه کن و بلافاصله زیر آن بنویس:
-
-```python
-# رمز دارند: فقط پیامک، و اگر نرسید رمز تازه باطل می‌شود
-PASSWORD_SMS_TYPES = {NotificationType.SALE_INVOICE_ISSUED, NotificationType.SUPERVISOR_INVITED}
-# هرگز پیامک نمی‌شوند، حتی اگر سیاست ادمین عوض شود
-PUSH_ONLY_TYPES = {NotificationType.SUPERVISOR_UPDATE, NotificationType.VISIT_REQUEST_NEW,
-                   NotificationType.VISIT_REQUEST_REVIEWED}
-```
-
-۲) در `dispatch_notification` این دو خط را:
-
-```python
-        if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
-            cp = ChannelPolicy.SMS_ONLY   # رمز دارد؛ هرگز پوش نمی‌شود
+    # --- تکنسین با تخصص (مدیر عمداً نه؛ مدیر از ادمین استفاده می‌کند) ---
+    "inventory.manage": lambda f: f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT}),
+    # ثبت خرید: برخلاف inventory.manage مدیر هم می‌تواند. ویرایش کالا و تغییر موجودی همان inventory.manage است
 ```
 
 با این جایگزین کن:
 
 ```python
-        if notification.notification_type in PASSWORD_SMS_TYPES:
-            cp = ChannelPolicy.SMS_ONLY   # رمز دارد؛ هرگز پوش نمی‌شود
-        elif notification.notification_type in PUSH_ONLY_TYPES:
-            cp = ChannelPolicy.PUSH_ONLY
+    # --- انبار: مدیر، انباردار و حسابدار ---
+    "inventory.manage": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT})),
+    # ثبت خرید. ویرایش کالا و تغییر موجودی همان inventory.manage است
 ```
 
-۳) در `_call_sms_template`، **قبل از** `return` پایانی (`send_invoice_issued`):
+**`core/tests_capabilities.py`:**
+- مقدار ردیف `"inventory.manage"` در `EXPECTED` باید دقیقاً مثل مقدار ردیف `"purchases.create"` شود.
+- ردیف `"banners.manage": MGR,` اضافه شود.
+
+**`inventory/tests.py`**، در `test_user_can_manage_inventory` این خط:
 
 ```python
-    if notification.notification_type == NotificationType.SUPERVISOR_INVITED:
-        return sms.send_supervisor_invite(
-            mobile=phone, project=fit_param(data.get("project_name")), username=data.get("username", ""),
-            password=data.get("password") or "رمز فعلی شما", link=notification.short_path)
-```
-
-۴) در انتهای `send_sms_channel`:
-
-```python
-    if not ok and raw_password and notification.notification_type in PASSWORD_SMS_TYPES:
-        notification.user.set_unusable_password()
-        notification.user.save(update_fields=["password"])
-    return ok
-```
-
-۵) در `resend_notification`، کنار بررسی‌های نوع:
-
-```python
-    if notification.notification_type == NotificationType.SUPERVISOR_INVITED:
-        raise ValueError("پیامک ناظر حاوی رمز است؛ طرف‌حساب آن را از صفحه‌ی پروژه دوباره می‌فرستد.")
-```
-
-**`setup_notification_policies.py`**، داخل `DEFAULTS`:
-
-```python
-    T.SUPERVISOR_INVITED: (C.SMS_ONLY, 15),
-    T.SUPERVISOR_UPDATE: (C.PUSH_ONLY, 15),
-    T.VISIT_REQUEST_NEW: (C.PUSH_ONLY, 15),
-    T.VISIT_REQUEST_REVIEWED: (C.PUSH_ONLY, 15),
-```
-
-### گام ۳: مدل‌ها و مایگریشن
-
-در `projects/models.py` بعد از `import os` خط `import uuid` را اضافه کن و این‌ها را به **انتهای فایل** بیفزا:
-
-```python
-# ----------------- ناظر پروژه -----------------
-
-class PartySupervisor(TimeStampedModel):
-    """ناظر ذخیره‌شده‌ی یک طرف‌حساب؛ در پروژه‌های بعدی همان طرف‌حساب دوباره انتخاب می‌شود."""
-    party = models.ForeignKey('core.Party', on_delete=models.CASCADE, related_name="supervisors", verbose_name="طرف‌حساب")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="supervisor_profiles", verbose_name="حساب ورود")
-    full_name = models.CharField(max_length=120, verbose_name="نام")
-    phone_number = models.CharField(max_length=11, verbose_name="شماره موبایل")
-
-    class Meta:
-        verbose_name = "ناظر طرف‌حساب"
-        verbose_name_plural = "ناظرهای طرف‌حساب"
-        ordering = ["full_name", "pk"]
-        constraints = [
-            models.UniqueConstraint(fields=["party", "phone_number"], name="unique_supervisor_phone_per_party"),
-            models.UniqueConstraint(fields=["party", "user"], name="unique_supervisor_user_per_party"),
-        ]
-
-    def __str__(self):
-        return f"{self.full_name} ({self.phone_number})"
-
-
-class ProjectSupervisor(models.Model):
-    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="supervisor_links", verbose_name="پروژه")
-    supervisor = models.ForeignKey(PartySupervisor, on_delete=models.CASCADE, related_name="project_links", verbose_name="ناظر")
-    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-                                 related_name="+", verbose_name="ثبت‌کننده")
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="زمان")
-    history = HistoricalRecords()
-
-    class Meta:
-        verbose_name = "ناظر پروژه"
-        verbose_name_plural = "ناظرهای پروژه"
-        ordering = ["created_at", "pk"]
-        constraints = [models.UniqueConstraint(fields=["project", "supervisor"], name="unique_project_supervisor")]
-
-
-# ----------------- درخواست بازدید -----------------
-
-def visit_request_file_path(instance, filename):
-    ext = os.path.splitext(filename)[1].lower()
-    return f"visit-requests/{instance.visit_request_id}/{uuid.uuid4().hex[:16]}{ext}"
-
-
-class VisitRequest(TimeStampedModel):
-    class Status(models.TextChoices):
-        PENDING = "pending", "در انتظار بررسی"
-        CONVERTED = "converted", "به پروژه تبدیل شد"
-        REJECTED = "rejected", "رد شد"
-
-    party = models.ForeignKey('core.Party', on_delete=models.PROTECT, related_name="visit_requests", verbose_name="طرف‌حساب")
-    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-                                     related_name="+", verbose_name="ثبت‌کننده")
-    project_name = models.CharField(max_length=255, verbose_name="نام پروژه")
-    address_text = models.TextField(blank=True, verbose_name="آدرس")
-    city = models.CharField(max_length=100, blank=True, verbose_name="شهر")
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, verbose_name="عرض جغرافیایی")
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True, verbose_name="طول جغرافیایی")
-    visit_date = models.DateField(verbose_name="تاریخ بازدید")
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING, verbose_name="وضعیت")
-    reject_reason = models.CharField(max_length=500, blank=True, verbose_name="دلیل رد")
-    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-                                    related_name="+", verbose_name="بررسی‌کننده")
-    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان بررسی")
-    project = models.OneToOneField(Project, null=True, blank=True, on_delete=models.SET_NULL,
-                                   related_name="source_visit_request", verbose_name="پروژه")
-    history = HistoricalRecords()
-
-    class Meta:
-        verbose_name = "درخواست بازدید"
-        verbose_name_plural = "درخواست‌های بازدید"
-        ordering = ["-created_at"]
-        indexes = [models.Index(fields=["status", "visit_date"])]
-
-    def __str__(self):
-        return self.project_name
-
-    @property
-    def variant(self):
-        return {"pending": "warning", "converted": "success", "rejected": "error"}.get(self.status, "neutral")
-
-    @property
-    def has_coordinates(self):
-        return self.latitude is not None and self.longitude is not None
-
-
-class VisitRequestFile(models.Model):
-    visit_request = models.ForeignKey(VisitRequest, on_delete=models.CASCADE, related_name="files", verbose_name="درخواست")
-    file = models.FileField(upload_to=visit_request_file_path, verbose_name="فایل")
-    original_name = models.CharField(max_length=255, verbose_name="نام اصلی")
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        verbose_name = "پیوست درخواست بازدید"
-        verbose_name_plural = "پیوست‌های درخواست بازدید"
-        ordering = ["pk"]
-```
-
-```bash
-python manage.py makemigrations projects --name supervisors_visit_requests
-python manage.py makemigrations notifications --name supervisor_visit_types
-```
-
-انتظار: در `projects` فقط ساخت مدل‌های تازه (و تاریخچه‌ها)، و در `notifications` فقط دو `AlterField` روی `notification_type`. هر عملیات دیگری یعنی توقف.
-
-### گام ۴: سرویس ناظر، فایل تازه `projects/supervisors.py`
-
-```python
-"""
-ناظر پروژه: تنها جای قوانین ناظر.
-ناظر کارهای غیرمالی پرتال مشتری را انجام می‌دهد و هیچ مبلغ، فاکتور یا پرداختی نمی‌بیند.
-تعیین و حذف ناظر فقط با طرف‌حساب صورت‌حساب پروژه است.
-"""
-import re
-from datetime import timedelta
-
-from django.db import transaction
-from django.urls import reverse
-from django.utils import timezone
-
-from accounts.models import User
-from core.capabilities import is_customer_account
-from utils.sms import sms_template_ready
-from utils.utils import generate_random_code, normalize_phone
-
-from .confirmations import is_recipient_party
-from .models import PartySupervisor, Project, ProjectSupervisor, StageKind
-from .services import resolve_billing_party
-
-MAX_PER_PROJECT = 3
-MAX_INVITES_PER_DAY = 10      # سقف پیامک دعوت هر طرف‌حساب؛ جلوی پیامک انبوه
-INVITE_RESEND_SECONDS = 60
-NAME_MAX = 120
-SMS_PATTERN = "project_supervisor_invite"
-FINANCIAL_KINDS = (StageKind.PROFORMA, StageKind.FINAL_REVIEW)
-CONFLICT_TEXT = ("این شماره قابل ثبت به‌عنوان ناظر نیست (برای حساب دیگری ثبت شده). "
-                 "شماره‌ی دیگری وارد کنید یا با دفتر تماس بگیرید.")
-PENDING_TEXT = "پیامک ورود هنوز فعال نیست؛ ناظر می‌تواند با شماره‌ی خودش از «ورود با کد» وارد شود."
-SENT_TEXT = "پیامک ورود در صف ارسال است."
-
-
-def is_financial_stage(stage):
-    return stage.kind in FINANCIAL_KINDS or stage.step_template.requires_payment_selection
-
-
-def project_links(project):
-    """پیوندهای معتبر: فقط ناظرهای طرف‌حساب صورت‌حساب فعلی."""
-    party = resolve_billing_party(project)
-    if party is None:
-        return ProjectSupervisor.objects.none()
-    return (ProjectSupervisor.objects.filter(project=project, supervisor__party=party)
-            .select_related("supervisor__user"))
-
-
-def saved_supervisors(project):
-    party = resolve_billing_party(project)
-    if party is None:
-        return PartySupervisor.objects.none()
-    return (PartySupervisor.objects.filter(party=party, user__is_active=True)
-            .exclude(project_links__project=project))
-
-
-def is_supervisor(user, project):
-    if not (is_customer_account(user) and user.is_active):
-        return False
-    return project_links(project).filter(supervisor__user=user).exists()
-
-
-def can_act_for_customer(user, project):
-    """کار غیرمالی پرتال: خود طرف‌حساب یا ناظر همین پروژه."""
-    return is_recipient_party(user, project) or is_supervisor(user, project)
-
-
-def supervised_project_ids(user):
-    if not (is_customer_account(user) and user.is_active):
-        return set()
-    links = (ProjectSupervisor.objects.filter(supervisor__user=user)
-             .select_related("supervisor", "project__partner", "project__owner"))
-    result = set()
-    for link in links:
-        party = resolve_billing_party(link.project)
-        if party and party.pk == link.supervisor.party_id:
-            result.add(link.project_id)
-    return result
-
-
-def _account_for(*, party, phone, full_name):
-    """حساب ورود ناظر. حساب کارکنان، غیرفعال یا خودِ طرف‌حساب وصل نمی‌شود."""
-    user = User.objects.filter(phone_number=phone).first()
-    if user is None:
-        other = User.objects.filter(username=phone).first()
-        if other is not None:
-            if other.phone_number:
-                raise ValueError(CONFLICT_TEXT)
-            user = other
-    if user is None:
-        first, _, last = full_name.partition(" ")
-        user = User(username=phone, phone_number=phone, role=User.Role.CLIENT,
-                    first_name=first[:150], last_name=last[:150])
-        user.set_unusable_password()
-        user.save()
-        return user
-    if not user.is_active or not is_customer_account(user) or user.party_id == party.pk:
-        raise ValueError(CONFLICT_TEXT)
-    if not user.phone_number:
-        user.phone_number = phone
-        user.save(update_fields=["phone_number"])
-    return user
-
-
-def _saved_or_new(party, full_name, phone_raw):
-    name = " ".join((full_name or "").split())
-    if not name:
-        raise ValueError("نام ناظر را بنویسید.")
-    if len(name) > NAME_MAX:
-        raise ValueError("نام ناظر بیش از حد طولانی است.")
-    phone = normalize_phone(phone_raw)
-    if not re.fullmatch(r"09[0-9]{9}", phone):
-        raise ValueError("شماره‌ی موبایل ناظر معتبر نیست (۱۱ رقم و با ۰۹).")
-    if phone == normalize_phone(party.phone_number) or party.users.filter(phone_number=phone).exists():
-        raise ValueError("شماره‌ی خودتان را نمی‌توانید به‌عنوان ناظر ثبت کنید.")
-    saved = PartySupervisor.objects.filter(party=party, phone_number=phone).select_related("user").first()
-    if saved:
-        if saved.full_name != name:
-            saved.full_name = name
-            saved.save(update_fields=["full_name", "updated_at"])
-        return saved
-    user = _account_for(party=party, phone=phone, full_name=name)
-    saved, _ = PartySupervisor.objects.get_or_create(
-        party=party, user=user, defaults={"full_name": name, "phone_number": phone})
-    return saved
-
-
-@transaction.atomic
-def _send_invite(link):
-    """True = در صف رفت، False = قالب هنوز کد ندارد. رمز موجود هرگز عوض نمی‌شود."""
-    from notifications.models import Notification, NotificationType
-    from notifications.services import notify_users
-    project, supervisor = link.project, link.supervisor
-    user = User.objects.select_for_update().get(pk=supervisor.user_id)
-    if not user.is_active or not is_customer_account(user):
-        raise ValueError(CONFLICT_TEXT)
-    if not sms_template_ready(SMS_PATTERN):
-        return False
-    now = timezone.now()
-    url = reverse("projects:portal_project_progress", args=[project.pk])
-    today = Notification.objects.filter(notification_type=NotificationType.SUPERVISOR_INVITED,
-                                        created_at__gte=now - timedelta(days=1))
-    if (today.filter(user=user, real_target_url=url,
-                     created_at__gte=now - timedelta(seconds=INVITE_RESEND_SECONDS))
-            .exclude(status=Notification.Status.FAILED).exists()):
-        raise ValueError("همین پیامک لحظاتی پیش فرستاده شد؛ یک دقیقه صبر کنید.")
-    if today.filter(extra_data__party_id=supervisor.party_id).count() >= MAX_INVITES_PER_DAY:
-        raise ValueError("سقف پیامک دعوت امروز پر شده است.")
-    raw_password = ""
-    if not user.has_usable_password():
-        raw_password = generate_random_code(length=10, digits_only=False)
-        user.set_password(raw_password)
-        user.save(update_fields=["password"])
-    notify_users([user], notification_type=NotificationType.SUPERVISOR_INVITED,
-                 title="شما ناظر پروژه شدید", body=f"شما ناظر پروژه‌ی «{project.name}» شدید.",
-                 real_target_url=url,
-                 extra_data={"project_name": project.name, "party_id": supervisor.party_id,
-                             "username": user.username, "password": raw_password})
-    return True
-
-
-@transaction.atomic
-def add_supervisor(*, project, actor, supervisor_id=None, full_name="", phone_raw=""):
-    """خروجی: (پیوند، متن برای طرف‌حساب)."""
-    project = Project.objects.select_for_update(of=("self",)).get(pk=project.pk)
-    if not is_recipient_party(actor, project):
-        raise ValueError("فقط طرف‌حساب پروژه می‌تواند ناظر تعیین کند.")
-    if project.status == Project.Status.CANCELLED:
-        raise ValueError("این پروژه لغو شده است.")
-    party = resolve_billing_party(project)
-    if project_links(project).count() >= MAX_PER_PROJECT:
-        raise ValueError("برای هر پروژه حداکثر ۳ ناظر مجاز است.")
-    if supervisor_id:
-        supervisor = None
-        if str(supervisor_id).isdigit():
-            supervisor = (PartySupervisor.objects.filter(party=party, pk=int(supervisor_id))
-                          .select_related("user").first())
-        if supervisor is None:
-            raise ValueError("این ناظر پیدا نشد.")
-    else:
-        supervisor = _saved_or_new(party, full_name, phone_raw)
-    if not (supervisor.user.is_active and is_customer_account(supervisor.user)):
-        raise ValueError(CONFLICT_TEXT)
-    link, created = ProjectSupervisor.objects.get_or_create(
-        project=project, supervisor=supervisor, defaults={"added_by": actor})
-    if not created:
-        raise ValueError("این شخص همین حالا ناظر این پروژه است.")
-    try:
-        sent = _send_invite(link)
-    except ValueError as e:
-        return link, f"ناظر اضافه شد، ولی پیامک نرفت: {e}"
-    return link, "ناظر اضافه شد. " + (SENT_TEXT if sent else PENDING_TEXT)
-
-
-def _owned_link(project, actor, link_id):
-    if not is_recipient_party(actor, project):
-        raise ValueError("فقط طرف‌حساب پروژه می‌تواند ناظرها را مدیریت کند.")
-    link = project_links(project).select_related("project", "supervisor").filter(pk=link_id).first()
-    if link is None:
-        raise ValueError("این ناظر پیدا نشد.")
-    return link
-
-
-@transaction.atomic
-def remove_supervisor(*, project, actor, link_id):
-    _owned_link(project, actor, link_id).delete()
-
-
-def resend_invite(*, project, actor, link_id):
-    link = _owned_link(project, actor, link_id)
-    if project.status == Project.Status.CANCELLED:
-        raise ValueError("این پروژه لغو شده است.")
-    return SENT_TEXT if _send_invite(link) else PENDING_TEXT
-
-
-def notify_supervisors(project, *, event, title, body, url, since=None):
-    """فقط پوش/داخل برنامه؛ هر رویداد برای هر ناظر یک‌بار."""
-    from notifications.models import Notification, NotificationType
-    from notifications.services import notify_users
-    users = [link.supervisor.user for link in project_links(project)]
-    if not users:
-        return
-    sent = Notification.objects.filter(notification_type=NotificationType.SUPERVISOR_UPDATE,
-                                       user__in=users, extra_data__event=event)
-    if since:
-        sent = sent.filter(created_at__gt=since)
-    done = set(sent.values_list("user_id", flat=True))
-    notify_users([u for u in users if u.pk not in done and is_customer_account(u)],
-                 notification_type=NotificationType.SUPERVISOR_UPDATE, title=title, body=body,
-                 real_target_url=url, extra_data={"event": event, "project_id": project.pk})
-```
-
-### گام ۵: قلاب‌ها
-
-**`projects/confirmations.py`**: کل `open_confirmation`:
-
-```python
-def open_confirmation(stage):
-    """بعد از تکمیل مرحله‌ی ارسال یا نصب (داخل تراکنش complete_stage). برای هر مرحله فقط یک بار."""
-    if stage.kind not in CONFIRM_KINDS:
-        return None
-    from notifications.models import NotificationType
-    from notifications.services import notify_users
-    from .supervisors import notify_supervisors
-    project = stage.project
-    party = resolve_billing_party(project)
-    user = party.users.filter(is_active=True).first() if party else None
-    conf, created = StageConfirmation.objects.get_or_create(stage=stage, defaults={"recipient": user})
-    if not created:
-        return conf
-    if stage.kind == StageKind.DELIVERY:
-        kind, title = NotificationType.SHIPMENT_SENT, "اقلام پروژه ارسال شد"
-        body = f"اقلام پروژه «{project.name}» به محل ارسال شد. لطفا دریافت آن را تایید کنید."
-    else:
-        kind, title = NotificationType.INSTALL_DONE, "نصب پروژه انجام شد"
-        body = f"نصب پروژه «{project.name}» انجام شد. تصاویر را ببینید و تایید کنید."
-    notify_supervisors(project, event=f"confirmation:{stage.pk}", title=title, body=body,
-                       url=confirmation_path(stage.id))
-    if user is None:
-        return conf
-    notify_users([user], notification_type=kind, title=title, body=body,
-                 real_target_url=confirmation_path(stage.id), extra_data={"project_name": project.name})
-    return conf
-```
-
-در `set_decision` این دو خط:
-
-```python
-    if not is_recipient_party(actor, project):
-        raise ValueError("این پاسخ را فقط خود مشتری ثبت می‌کند.")
+        self.assertFalse(user_can_manage_inventory(self.manager))  # مدیر استثنا نیست؛ از پنل ادمین استفاده می‌کند
 ```
 
 بشود:
 
 ```python
-    from .supervisors import can_act_for_customer
-    if not can_act_for_customer(actor, project):
-        raise ValueError("این پاسخ را فقط خود مشتری ثبت می‌کند.")
+        self.assertTrue(user_can_manage_inventory(self.manager))  # مدیر همه‌ی اختیارات انبار را دارد
 ```
 
-**`projects/delivery_schedule.py`**
-
-۱) بعد از `from .confirmations import is_recipient_party`:
+**`inventory/views.py`**، در `_stock_table_context`:
 
 ```python
-from . import supervisors
+    can_edit = user_can_manage_inventory(request.user)   # ردیف فقط برای دارنده‌ی inventory.manage لینک ویرایش دارد
 ```
 
-۲) `customer_can_set` را جایگزین و `pending_for_supervisor` را زیر آن اضافه کن:
+**`templates/finance/accounting_table_page.html`:** این بلوک حذف شود، چون هر کس این صفحه را می‌بیند حالا `inventory.manage` دارد:
 
-```python
-def customer_can_set(user, stage):
-    return is_waiting(stage.project, stage) and supervisors.can_act_for_customer(user, stage.project)
-
-
-def pending_for_supervisor(user):
-    ids = supervisors.supervised_project_ids(user)
-    return list(awaiting_qs().filter(project_id__in=ids)) if ids else []
+```django
+    {% if nav_active == 'inventory' and not caps.inventory_manage %}
+    <p class="fb-hint">ثبت مصرف، تعدیل و ویرایش موجودی را انباردار یا حسابدار انجام می‌دهد.</p>
+    {% endif %}
 ```
 
-۳) در `set_schedule`:
+### گام ۲: دسته‌بندی صفحه‌ی محصولات
+
+#### ۲.۱ `catalog/categories.py`
+
+توابع `_flatten` و `context` را حذف کن و این `context` را بگذار. بقیه‌ی فایل دست نمی‌خورد.
 
 ```python
-    allowed = (supervisors.can_act_for_customer(actor, project) if as_customer
-               else can(actor, "delivery.schedule"))
-```
-
-و شاخه‌ی متن:
-
-```python
-    if as_customer and is_recipient_party(actor, project):
-        text = f"زمان ارسال توسط مشتری ثبت شد: {new}"
-    elif as_customer:
-        who = actor.get_full_name() or actor.username
-        text = f"زمان ارسال توسط ناظر ({who}) ثبت شد: {new}"
-    elif old:
-        text = f"زمان ارسال از «{old}» به «{new}» تغییر کرد — دلیل: {reason}"
+def context(scope, selected_id):
+    """درخت برای پنجره و ردیف دایره‌ای. برگ، هم‌سطح‌های خودش را نشان می‌دهد تا ردیف خالی نشود."""
+    roots = catalog_cache.remember(f"cat:tree:{scope}", lambda: _build(scope))
+    path = _path(roots, selected_id) if selected_id else []
+    selected = path[-1] if path else None
+    parent = path[-2] if len(path) > 1 else None
+    if selected and selected["children"]:
+        row = selected["children"]
+    elif parent:
+        row = parent["children"]
     else:
-        text = f"زمان ارسال توسط دفتر ثبت شد: {new} — دلیل: {reason}"
+        row = roots
+    return {"roots": roots, "path": path, "selected": selected, "row": row,
+            "back_id": parent["id"] if parent else None,
+            "open_ids": {node["id"] for node in path[:-1]}}
 ```
 
-۴) در `request_schedule` بلافاصله بعد از `if not is_waiting(...): return`:
-
-```python
-    supervisors.notify_supervisors(
-        project, event=f"schedule:{stage.pk}", since=stage.delivery_set_at,
-        title="زمان ارسال را تعیین کنید",
-        body=f"مونتاژ پروژه «{project.name}» تمام شد. تاریخ و ساعت ارسال را تعیین کنید.",
-        url=path(stage.pk))
-```
-
-**`projects/services.py`**: در `send_stage_for_approval` قبل از `return approval`:
-
-```python
-    billing = resolve_billing_party(stage.project)
-    if (not stage.step_template.requires_payment_selection and billing
-            and approval.sent_to_party_id == billing.pk):
-        from .supervisors import notify_supervisors
-        notify_supervisors(
-            stage.project, event=f"approval:{approval.pk}", title="مرحله منتظر تایید است",
-            body=f"مرحله «{stage.client_label or stage.title}» از پروژه «{stage.project.name}» منتظر تایید است.",
-            url=f"/portal/approvals/{approval.id}/")
-```
-
-### گام ۶: ویوهای پرتال
-
-**`projects/views.py`**
-
-۱) `from . import delivery_schedule` بشود `from . import confirmations, delivery_schedule, supervisors` و `StageConfirmation` به import از `.models` اضافه شود.
-
-۲) کل `portal_stage_approval`:
-
-```python
-@login_required
-def portal_stage_approval(request, approval_id):
-    from finance.services import create_customer_payment
-    from core.capabilities import can
-    from finance.deadline import deadline_info
-
-    approval = get_object_or_404(
-        StageApproval.objects.select_related("stage__project", "stage__step_template", "sent_to_party"),
-        pk=approval_id,
-    )
-    stage = approval.stage
-    project = stage.project
-    party = getattr(request.user, "party", None)
-    is_party = bool(party and party.id == approval.sent_to_party_id)
-    billing = resolve_billing_party(project)
-    as_supervisor = bool(
-        not is_party
-        and not supervisors.is_financial_stage(stage)
-        and billing and billing.pk == approval.sent_to_party_id
-        and supervisors.is_supervisor(request.user, project))
-    is_owner = is_party or as_supervisor
-    if not is_owner and not can(request.user, "accounting.access"):
-        raise Http404
-
-    invoice = None if as_supervisor else getattr(project, "invoice", None)
-    needs_payment = stage.step_template.requires_payment_selection
-    early = stage.status == ProjectStage.Status.PENDING and approval.decision == StageApproval.Decision.PENDING
-    who = request.user.get_full_name() or request.user.username
-    tag = f" [ناظر: {who}]" if as_supervisor else ""
-
-    def render_page(**extra):
-        ctx = {"approval": approval, "stage": stage, "invoice": invoice,
-               "needs_payment": needs_payment, "readonly": not is_owner, "early": early,
-               "deadline": deadline_info(invoice) if invoice else None}
-        ctx.update(extra)
-        return render(request, "projects/portal_stage_approval.html", ctx)
-
-    def finish():
-        if as_supervisor:
-            return redirect("projects:portal_project_progress", project.id)
-        return redirect("finance:portal_invoice_detail", invoice.uuid) if invoice else redirect("home")
-
-    if approval.decision != StageApproval.Decision.PENDING:
-        return render_page(already_decided=True)
-
-    if request.method == "POST":
-        if not is_owner:
-            raise Http404
-        if early and request.POST.get("action") == "reject":
-            messages.error(request, "این پیش‌فاکتور فقط تایید می‌شود؛ اگر با آن موافق نیستید با دفتر تماس بگیرید.")
-            return render_page()
-        action = request.POST.get("action")
-        comment = request.POST.get("comment", "").strip()
-
-        if action == "reject":
-            if not comment:
-                messages.error(request, "برای رد، ذکر دلیل اجباری است.")
-                return render_page()
-            with transaction.atomic():
-                locked = StageApproval.objects.select_for_update().get(pk=approval.pk)
-                if locked.decision != StageApproval.Decision.PENDING:
-                    messages.info(request, "این درخواست قبلاً بررسی شده است.")
-                    return finish()
-                decide_stage_approval(locked, actor=request.user, decision=StageApproval.Decision.REJECTED,
-                                      comment=comment + tag)
-            messages.success(request, "پاسخ شما ثبت شد.")
-            return finish()
-
-        if action == "approve":
-            if needs_payment and invoice and request.POST.get("seen_total") != str(int(invoice.total_amount)):
-                messages.warning(request, "مبلغ فاکتور از زمان باز شدن این صفحه تغییر کرده است. مبلغ جدید را بررسی کنید و دوباره تایید بزنید.")
-                return redirect("projects:portal_stage_approval", approval.id)
-            try:
-                with transaction.atomic():
-                    locked = StageApproval.objects.select_for_update().get(pk=approval.pk)
-                    if locked.decision != StageApproval.Decision.PENDING:
-                        messages.info(request, "این درخواست قبلاً بررسی شده است.")
-                        return finish()
-                    if needs_payment and invoice:
-                        create_customer_payment(
-                            invoice=invoice,
-                            method=request.POST.get("payment_method"),
-                            amount_raw=request.POST.get("payment_amount"),
-                            reference_number=request.POST.get("reference_number", ""),
-                            note=comment,
-                            receipt_file=request.FILES.get("receipt_file"),
-                            cheque_number=request.POST.get("cheque_number", ""),
-                            cheque_bank=request.POST.get("cheque_bank", ""),
-                        )
-                    default = "تایید شد توسط ناظر" if as_supervisor else "تایید شد توسط طرف‌حساب"
-                    decide_stage_approval(
-                        locked, actor=request.user, decision=StageApproval.Decision.APPROVED,
-                        comment=(comment or default) + tag,
-                    )
-            except ValueError as e:
-                messages.error(request, str(e))
-                return render_page()
-            messages.success(request, "تایید شما با موفقیت ثبت شد.")
-            return finish()
-
-    return render_page()
-```
-
-۳) کل `project_progress` و `portal_project_file`:
-
-```python
-@login_required
-def project_progress(request, project_id):
-    project = get_object_or_404(Project.objects.select_related("partner", "owner"), id=project_id)
-    party = getattr(request.user, "party", None)
-    is_member = bool(party and party.id in (project.partner_id, project.owner_id))
-    is_supervisor = supervisors.is_supervisor(request.user, project)
-    if not (is_member or is_supervisor):
-        raise Http404
-    can_manage = confirmations.is_recipient_party(request.user, project)
-    as_supervisor = is_supervisor and not can_manage
-
-    invoice = None if as_supervisor else getattr(project, "invoice", None)
-    schedule = delivery_schedule.schedule_stage(project)
-    pending_confirmations = set()
-    if as_supervisor and project.status != Project.Status.CANCELLED:
-        pending_confirmations = set(StageConfirmation.objects.filter(
-            stage__project=project, stage__status=ProjectStage.Status.DONE,
-            decision=StageConfirmation.Decision.PENDING).values_list("stage_id", flat=True))
-    stages = []
-    for s in project.stages.filter(client_visible=True).select_related("step_template").order_by("order"):
-        if as_supervisor and supervisors.is_financial_stage(s):
-            continue
-        action_url, action_label = stage_approval_action(s, invoice)
-        stages.append({
-            "title": s.client_label or s.title,
-            "status": s.status,
-            "waiting_schedule": (s.kind == StageKind.SHIP_SCHEDULE
-                                 and delivery_schedule.is_waiting(project, s)),
-            "hint": _duration_hint(s.step_template.estimated_duration_hours),
-            "action_url": action_url,
-            "action_label": action_label,
-            "confirm_url": (reverse("projects:portal_stage_confirmation", args=[s.id])
-                            if s.id in pending_confirmations else None),
-            "files": [{
-                "name": f.display_name, "kind": f.kind, "inline": f.kind in ("pdf", "image"),
-                "url": reverse("projects:portal_project_file", args=[project.id, f.id]),
-            } for f in client_preview_files(s)],
-        })
-    links = list(supervisors.project_links(project)) if can_manage else []
-    return render(request, "projects/portal_progress.html", {
-        "project": project, "stages": stages,
-        "schedule_stage": schedule,
-        "schedule_label": delivery_schedule.label(schedule),
-        "can_schedule": bool(schedule and delivery_schedule.customer_can_set(request.user, schedule)),
-        "can_manage_supervisors": can_manage,
-        "can_add_supervisor": (can_manage and project.status != Project.Status.CANCELLED
-                               and len(links) < supervisors.MAX_PER_PROJECT),
-        "supervisor_links": links,
-        "saved_supervisors": supervisors.saved_supervisors(project) if can_manage else [],
-    })
-
-
-@login_required
-def portal_project_file(request, project_id, file_id):
-    project = get_object_or_404(Project.objects.select_related("partner", "owner"), id=project_id)
-    party = getattr(request.user, "party", None)
-    is_member = bool(party and party.id in (project.partner_id, project.owner_id))
-    is_supervisor = supervisors.is_supervisor(request.user, project)
-    if not (is_member or is_supervisor):
-        raise Http404
-    f = ProjectFile.objects.filter(pk=file_id, stage__project=project).select_related("stage__step_template").first()
-    if f is None or f not in client_preview_files(f.stage):
-        raise Http404
-    if (is_supervisor and not confirmations.is_recipient_party(request.user, project)
-            and supervisors.is_financial_stage(f.stage)):
-        raise Http404
-    inline = f.kind in ("pdf", "image")
-    response = FileResponse(f.file.open("rb"), as_attachment=not inline, filename=f.display_name)
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
-```
-
-**`projects/views_confirm.py`**
-
-- import بشود: `from . import confirmations, delivery_schedule, shipping_slip, supervisors`
-- در `stage_confirmation` فقط مقداردهی `is_owner`:
-
-```python
-    is_owner = supervisors.can_act_for_customer(request.user, project)
-```
-
-- در `confirmation_image`:
-
-```python
-    if not (supervisors.can_act_for_customer(request.user, conf.stage.project)
-            or can(request.user, "accounting.access")):
-        raise Http404
-```
-
-**`projects/views_schedule.py`**
-
-- import بشود: `from . import delivery_schedule, supervisors` (`confirmations` دیگر استفاده نمی‌شود؛ از همان خط حذف شود).
-- در `portal_delivery_schedule`:
-
-```python
-    is_owner = supervisors.can_act_for_customer(request.user, project)
-```
-
-**فایل تازه `projects/views_supervisor.py`**
-
-```python
-from django.contrib.auth.decorators import login_required
-from django.http import Http404
-from django.shortcuts import get_object_or_404
-from django.urls import reverse
-from django.views.decorators.http import require_POST
-
-from utils import form_response
-
-from . import supervisors
-from .confirmations import is_recipient_party
-from .models import Project
-
-
-def _owned_project(request, project_id):
-    project = get_object_or_404(Project.objects.select_related("partner", "owner"), pk=project_id)
-    if not is_recipient_party(request.user, project):
-        raise Http404
-    return project, reverse("projects:portal_project_progress", args=[project.pk]) + "#supervisors"
-
-
-@login_required
-@require_POST
-def supervisor_add(request, project_id):
-    project, url = _owned_project(request, project_id)
-    try:
-        _link, text = supervisors.add_supervisor(
-            project=project, actor=request.user, supervisor_id=request.POST.get("supervisor_id"),
-            full_name=request.POST.get("full_name", ""), phone_raw=request.POST.get("phone_number", ""))
-    except ValueError as e:
-        return form_response.fail(request, url, e)
-    return form_response.done(request, url, text)
-
-
-@login_required
-@require_POST
-def supervisor_remove(request, project_id, link_id):
-    project, url = _owned_project(request, project_id)
-    try:
-        supervisors.remove_supervisor(project=project, actor=request.user, link_id=link_id)
-    except ValueError as e:
-        return form_response.fail(request, url, e)
-    return form_response.done(request, url, "ناظر از این پروژه حذف شد.")
-
-
-@login_required
-@require_POST
-def supervisor_resend(request, project_id, link_id):
-    project, url = _owned_project(request, project_id)
-    try:
-        text = supervisors.resend_invite(project=project, actor=request.user, link_id=link_id)
-    except ValueError as e:
-        return form_response.fail(request, url, e)
-    return form_response.done(request, url, text)
-```
-
-### گام ۷: `templates/projects/portal_progress.html`
-
-۱) در خط زمانی، بعد از بلوک `{% if stage.action_url %}…{% endif %}`:
+#### ۲.۲ `templates/catalog/partials/category_circles.html` (کل فایل)
 
 ```django
-                    {% if stage.confirm_url %}
-                    <a href="{{ stage.confirm_url }}" class="btn btn-primary btn-sm self-start">{% icon "check-circle" "w-4 h-4" %} ثبت تایید</a>
-                    {% endif %}
-```
-
-۲) قبل از آخرین `</div>` صفحه (بعد از کارت مراحل):
-
-```django
-    {% if can_manage_supervisors %}
-    <section id="supervisors" class="fb-card fb-pad flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-            <h2 class="fb-section-title flex items-center gap-2">{% icon "users" "w-4 h-4" %} ناظران پروژه</h2>
-            {% if can_add_supervisor %}
-            <button type="button" class="btn btn-soft btn-sm" data-fb-open="supervisor-dialog">{% icon "plus" "w-4 h-4" %} افزودن ناظر</button>
-            {% endif %}
-        </div>
-        <p class="fb-hint">ناظر روند پروژه را می‌بیند و زمان ارسال، دریافت اقلام و نصب را ثبت می‌کند. مبالغ و فاکتورها را نمی‌بیند. حداکثر ۳ نفر.</p>
-        {% for link in supervisor_links %}
-        <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
-            <div class="min-w-0">
-                <p class="text-sm font-semibold break-words">{{ link.supervisor.full_name }}</p>
-                <span dir="ltr" class="text-xs fb-muted font-technical">{{ link.supervisor.phone_number|fa_digits }}</span>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <form method="post" action="{% url 'projects:supervisor_resend' project.id link.id %}" data-fb-once>
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-ghost btn-xs">{% icon "send" "w-4 h-4" %} ارسال پیامک ورود</button>
-                </form>
-                <form method="post" action="{% url 'projects:supervisor_remove' project.id link.id %}" data-fb-once
-                      data-fb-confirm="دسترسی این ناظر به پروژه قطع می‌شود." data-fb-confirm-title="حذف ناظر"
-                      data-fb-confirm-label="حذف" data-fb-confirm-danger>
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-soft btn-error btn-xs">{% icon "trash-2" "w-4 h-4" %} حذف</button>
-                </form>
-            </div>
-        </div>
-        {% empty %}
-        <p class="fb-hint">هنوز ناظری برای این پروژه تعیین نشده است.</p>
+{% load custom_tags %}
+{% if cats.roots %}
+<nav aria-label="دسته‌بندی محصولات" class="flex flex-col gap-2 min-w-0">
+    {% if cats.path %}
+    <div class="flex flex-wrap items-center gap-1 text-xs fb-muted">
+        <a href="?{{ keep_qs }}" class="link link-hover">همه‌ی محصولات</a>
+        {% for p in cats.path %}
+        {% icon "chevron-left" "w-4 h-4" %}
+        {% if forloop.last %}<span class="font-semibold text-base-content">{{ p.name }}</span>
+        {% else %}<a href="?{{ keep_qs }}cat={{ p.id }}" class="link link-hover">{{ p.name }}</a>{% endif %}
         {% endfor %}
-    </section>
+    </div>
+    {% endif %}
+    <div class="fb-cat-circles">
+        {% if cats.selected %}
+        <a href="?{{ keep_qs }}{% if cats.back_id %}cat={{ cats.back_id }}{% endif %}" class="fb-cat-circle" data-cat-back>
+            <span class="fb-cat-circle-logo">{% icon "arrow-right" "w-5 h-5" %}</span>
+            <span class="text-xs">بازگشت</span>
+        </a>
+        {% endif %}
+        {% for s in cats.row %}
+        <a href="?{{ keep_qs }}cat={{ s.id }}" class="fb-cat-circle"{% if cats.selected.id == s.id %} aria-current="true"{% endif %}>
+            <span class="fb-cat-circle-logo">
+                {% if s.logo_url %}<img src="{{ s.logo_url }}" alt="" loading="lazy">{% else %}{% icon "package" "w-5 h-5" %}{% endif %}
+            </span>
+            <span class="text-xs line-clamp-2">{{ s.name }}</span>
+        </a>
+        {% endfor %}
+    </div>
+</nav>
+{% endif %}
+```
 
-    {% if can_add_supervisor %}
-    <dialog id="supervisor-dialog" class="modal">
-        <div class="modal-box max-w-sm flex flex-col gap-4">
-            <h3 class="font-bold text-base">افزودن ناظر</h3>
-            {% if saved_supervisors %}
-            <form method="post" action="{% url 'projects:supervisor_add' project.id %}" data-fb-dialog-form class="flex flex-col gap-2">
-                {% csrf_token %}
-                <span class="fb-label">از ناظرهای قبلی شما</span>
-                {% for s in saved_supervisors %}
-                <button type="submit" name="supervisor_id" value="{{ s.id }}" class="btn btn-soft btn-sm justify-between">
-                    <span class="truncate">{{ s.full_name }}</span>
-                    <span dir="ltr" class="font-technical">{{ s.phone_number|fa_digits }}</span>
-                </button>
-                {% endfor %}
-            </form>
-            {% endif %}
-            <form method="post" action="{% url 'projects:supervisor_add' project.id %}" data-fb-dialog-form class="flex flex-col gap-3">
-                {% csrf_token %}
-                <span class="fb-section-title">ناظر جدید</span>
-                <div class="fb-field">
-                    <label class="fb-label" for="supervisor-name">نام و نام خانوادگی</label>
-                    <input id="supervisor-name" type="text" name="full_name" required maxlength="120" class="input w-full" autocomplete="off">
-                </div>
-                <div class="fb-field">
-                    <label class="fb-label" for="supervisor-phone">شماره موبایل</label>
-                    <input id="supervisor-phone" type="tel" name="phone_number" required maxlength="11" inputmode="numeric"
-                           dir="ltr" data-digits class="input w-full font-technical" autocomplete="off">
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm flex-1">افزودن</button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-fb-close>انصراف</button>
-                </div>
-            </form>
+#### ۲.۳ `templates/catalog/partials/category_dialog.html` (تازه)
+
+پنجره بیرون از فرم است (قانون ۲۸).
+
+```django
+{% load custom_tags %}
+<dialog id="category-dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="category-dialog-title">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+            <h3 id="category-dialog-title" class="font-bold text-base">دسته‌بندی محصولات</h3>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" data-fb-close aria-label="بستن">{% icon "x" "w-4 h-4" %}</button>
         </div>
-        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
-    </dialog>
+        <ul class="fb-tree">
+            <li>
+                <div class="fb-tree-row">
+                    <button type="button" class="fb-tree-pick" data-cat-pick=""{% if not filters.cat %} aria-current="true"{% endif %}>همه‌ی دسته‌ها</button>
+                </div>
+            </li>
+            {% include "catalog/partials/category_tree.html" with nodes=cats.roots %}
+        </ul>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>
+```
+
+#### ۲.۴ `templates/catalog/partials/category_tree.html` (تازه، بازگشتی)
+
+```django
+{% load custom_tags %}
+{% for c in nodes %}
+<li>
+    <div class="fb-tree-row">
+        <button type="button" class="fb-tree-pick" data-cat-pick="{{ c.id }}"{% if cats.selected.id == c.id %} aria-current="true"{% endif %}>{{ c.name }}</button>
+        {% if c.children %}
+        <button type="button" class="fb-tree-toggle" data-cat-toggle="cat-sub-{{ c.id }}" aria-controls="cat-sub-{{ c.id }}"
+                aria-expanded="{% if c.id in cats.open_ids %}true{% else %}false{% endif %}" aria-label="زیردسته‌های {{ c.name }}">
+            {% icon "chevron-down" "w-4 h-4" %}
+        </button>
+        {% endif %}
+    </div>
+    {% if c.children %}
+    <ul id="cat-sub-{{ c.id }}" class="fb-tree-sub{% if c.id not in cats.open_ids %} hidden{% endif %}">
+        {% include "catalog/partials/category_tree.html" with nodes=c.children %}
+    </ul>
     {% endif %}
-    {% endif %}
+</li>
+{% endfor %}
 ```
 
-۳) بعد از `{% endblock %}` محتوا:
-
-```django
-{% block extra_js %}
-<script src="{% static_v 'js/dialog_open.js' %}"></script>
-{% endblock %}
-```
-
-### گام ۸: درخواست بازدید
-
-**فایل تازه `projects/visit_requests.py`**
-
-```python
-"""درخواست بازدید مشتری: تنها جای قوانین ثبت، تبدیل به پروژه و رد."""
-import os
-from datetime import timedelta
-from decimal import InvalidOperation
-
-from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
-from django.urls import reverse
-from django.utils import timezone
-
-from core.capabilities import can, is_customer_account
-from core.models import Party
-from utils.image_utils import optimize_named
-from utils.jalali import jalali_str
-from utils.jalali_forms import JalaliDateField
-
-from .models import VisitRequest, VisitRequestFile
-from .services import _to_coordinate, clean_project_name, create_project_from_technician_intake
-
-MAX_PENDING = 3
-MAX_FILES = 10
-MAX_TOTAL_BYTES = 24 * 1024 * 1024
-MAX_DAYS_AHEAD = 90
-ADDRESS_MAX = 1000
-REASON_MAX = 500
-ALLOWED_EXT = ("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "pdf", "dwg", "dxf")
-
-
-def can_request_visit(user):
-    return bool(is_customer_account(user) and user.is_active and user.party_id)
-
-
-def recent_for_party(party, limit=5):
-    return list(VisitRequest.objects.filter(party=party).order_by("-created_at")[:limit])
-
-
-def _parse_date(raw):
-    if not (raw or "").strip():
-        raise ValueError("تاریخ بازدید را مشخص کنید.")
-    try:
-        return JalaliDateField().clean(raw.strip())
-    except ValidationError as e:
-        raise ValueError(" ".join(e.messages))
-
-
-def _coordinates(lat_raw, lng_raw):
-    try:
-        lat, lng = _to_coordinate(lat_raw, 90), _to_coordinate(lng_raw, 180)
-    except InvalidOperation:
-        raise ValueError("مختصات نامعتبر است.")
-    return (lat, lng) if lat is not None and lng is not None else (None, None)
-
-
-def _prepare_files(files):
-    files = [f for f in (files or []) if f]
-    if len(files) > MAX_FILES:
-        raise ValueError("حداکثر ۱۰ فایل می‌توانید پیوست کنید.")
-    if sum(f.size for f in files) > MAX_TOTAL_BYTES:
-        raise ValueError("حجم مجموع فایل‌ها بیشتر از ۲۴ مگابایت است.")
-    prepared = []
-    for f in files:
-        name = os.path.basename(f.name or "")[-255:]
-        ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
-        if ext not in ALLOWED_EXT:
-            raise ValueError("فقط عکس، PDF یا نقشه (DWG و DXF) قابل پیوست است.")
-        if ext == "pdf":
-            head = f.read(5)
-            f.seek(0)
-            if head != b"%PDF-":
-                raise ValueError("فایل PDF معتبر نیست.")
-        prepared.append(optimize_named(f, name))
-    return prepared
-
-
-@transaction.atomic
-def create_visit_request(*, actor, project_name, date_raw, address_text="", city="",
-                         lat_raw=None, lng_raw=None, files=None):
-    from notifications.models import NotificationType
-    from notifications.services import notify_staff
-    if not can_request_visit(actor):
-        raise ValueError("ثبت درخواست بازدید برای این حساب فعال نیست.")
-    party = Party.objects.select_for_update().get(pk=actor.party_id)
-    name = clean_project_name(project_name)
-    day = _parse_date(date_raw)
-    today = timezone.localdate()
-    if day < today:
-        raise ValueError("تاریخ بازدید نمی‌تواند در گذشته باشد.")
-    if day > today + timedelta(days=MAX_DAYS_AHEAD):
-        raise ValueError("تاریخ بازدید حداکثر تا ۹۰ روز آینده قابل انتخاب است.")
-    lat, lng = _coordinates(lat_raw, lng_raw)
-    address = (address_text or "").strip()
-    if lat is None and not address:
-        raise ValueError("آدرس را بنویسید یا موقعیت را روی نقشه انتخاب کنید.")
-    if len(address) > ADDRESS_MAX:
-        raise ValueError("آدرس بیش از حد طولانی است.")
-    pending = VisitRequest.objects.filter(party=party, status=VisitRequest.Status.PENDING)
-    if pending.filter(project_name=name, visit_date=day,
-                      created_at__gte=timezone.now() - timedelta(seconds=60)).exists():
-        raise ValueError("همین درخواست لحظاتی پیش ثبت شده است.")
-    if pending.count() >= MAX_PENDING:
-        raise ValueError("چند درخواست منتظر بررسی دارید؛ تا بررسی آن‌ها صبر کنید.")
-    prepared = _prepare_files(files)
-
-    obj = VisitRequest.objects.create(
-        party=party, requested_by=actor, project_name=name, visit_date=day, address_text=address,
-        city=(city or "").strip()[:100], latitude=lat, longitude=lng)
-    for uploaded, original in prepared:
-        VisitRequestFile.objects.create(visit_request=obj, file=uploaded, original_name=original)
-    notify_staff("visit_requests.manage", notification_type=NotificationType.VISIT_REQUEST_NEW,
-                 title="درخواست بازدید جدید",
-                 body=f"{party.name} برای «{name}» در تاریخ {jalali_str(day, fmt='%Y/%m/%d')} درخواست بازدید داد.",
-                 real_target_url=reverse("projects:visit_request_detail", args=[obj.pk]))
-    return obj
-
-
-def _locked_pending(request_id, actor):
-    if not can(actor, "visit_requests.manage"):
-        raise ValueError("اجازه‌ی بررسی درخواست بازدید را ندارید.")
-    obj = VisitRequest.objects.select_for_update(of=("self",)).filter(pk=request_id).first()
-    if obj is None:
-        raise ValueError("این درخواست پیدا نشد.")
-    if obj.status != VisitRequest.Status.PENDING:
-        raise ValueError("این درخواست قبلاً بررسی شده است.")
-    return obj
-
-
-def _notify_requester(obj, *, body, url):
-    from notifications.models import NotificationType
-    from notifications.services import notify_users
-    notify_users([obj.requested_by], notification_type=NotificationType.VISIT_REQUEST_REVIEWED,
-                 title="درخواست بازدید شما بررسی شد", body=body, real_target_url=url)
-
-
-@transaction.atomic
-def convert_visit_request(*, request_id, actor, project_name, date_raw):
-    obj = _locked_pending(request_id, actor)
-    name = clean_project_name(project_name)
-    day = _parse_date(date_raw)
-    uploads = []
-    for item in obj.files.all():
-        try:
-            with item.file.open("rb") as handle:
-                uploads.append(SimpleUploadedFile(item.original_name, handle.read()))
-        except FileNotFoundError:
-            raise ValueError(f"فایل «{item.original_name}» روی سرور پیدا نشد.")
-    project, _invoice, _conflict = create_project_from_technician_intake(
-        created_by=actor, party_id=obj.party_id,
-        location_lat=obj.latitude, location_lng=obj.longitude,
-        location_address=obj.address_text, city=obj.city,
-        notes=f"ثبت‌شده از درخواست بازدید شماره‌ی {obj.pk}.",
-        visit_date=day, uploaded_files=uploads, issue_proforma=False, project_name=name)
-    obj.status, obj.project = VisitRequest.Status.CONVERTED, project
-    obj.reviewed_by, obj.reviewed_at = actor, timezone.now()
-    obj.save(update_fields=["status", "project", "reviewed_by", "reviewed_at", "updated_at"])
-    _notify_requester(obj, body=f"درخواست بازدید «{obj.project_name}» پذیرفته شد؛ تاریخ بازدید: {jalali_str(day, fmt='%Y/%m/%d')}.",
-                      url=reverse("projects:portal_project_progress", args=[project.pk]))
-    return project
-
-
-@transaction.atomic
-def reject_visit_request(*, request_id, actor, reason):
-    obj = _locked_pending(request_id, actor)
-    reason = " ".join((reason or "").split())
-    if not reason:
-        raise ValueError("برای رد درخواست، نوشتن دلیل اجباری است.")
-    if len(reason) > REASON_MAX:
-        raise ValueError("دلیل بیش از حد طولانی است.")
-    obj.status, obj.reject_reason = VisitRequest.Status.REJECTED, reason
-    obj.reviewed_by, obj.reviewed_at = actor, timezone.now()
-    obj.save(update_fields=["status", "reject_reason", "reviewed_by", "reviewed_at", "updated_at"])
-    _notify_requester(obj, body=f"درخواست بازدید «{obj.project_name}» رد شد: {reason}", url=reverse("home"))
-    return obj
-```
-
-**فایل تازه `projects/views_visits.py`**
-
-```python
-from urllib.parse import quote
-
-from django.contrib.auth.decorators import login_required
-from django.db.models import Case, IntegerField, Value, When
-from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
-from django.template.loader import render_to_string
-from django.urls import reverse
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
-
-from core.capabilities import cap_required
-from utils import form_response, neshan
-from utils.generic_table import build_table_context, render_table
-from utils.jalali import jalali_str
-from utils.navigation import set_crumb
-
-from . import visit_requests
-from .models import VisitRequest
-
-
-@login_required
-@require_http_methods(["GET", "POST"])
-def portal_visit_request(request):
-    if not visit_requests.can_request_visit(request.user):
-        raise Http404
-    here = reverse("projects:portal_visit_request")
-    if request.method == "POST":
-        try:
-            visit_requests.create_visit_request(
-                actor=request.user, project_name=request.POST.get("project_name"),
-                date_raw=request.POST.get("visit_date"), address_text=request.POST.get("address_text", ""),
-                city=request.POST.get("city", ""), lat_raw=request.POST.get("latitude"),
-                lng_raw=request.POST.get("longitude"), files=request.FILES.getlist("files"))
-        except ValueError as e:
-            return form_response.fail(request, here, e)
-        return form_response.done(request, reverse("home"), "درخواست بازدید ثبت شد.")
-    return render(request, "projects/portal_visit_request.html",
-                  {"reverse_url": reverse("projects:portal_reverse_geocode")})
-
-
-@login_required
-@require_GET
-def portal_reverse_geocode(request):
-    if not visit_requests.can_request_visit(request.user):
-        raise Http404
-    try:
-        data = neshan.reverse_geocode(request.GET.get("lat"), request.GET.get("lng"), user_id=request.user.pk)
-    except ValueError as e:
-        return JsonResponse({"ok": False, "error": str(e)}, status=400)
-    return JsonResponse({"ok": True, **data})
-
-
-def _table_context(request):
-    queryset = (VisitRequest.objects.select_related("party")
-                .annotate(rank=Case(When(status=VisitRequest.Status.PENDING, then=Value(0)),
-                                    default=Value(1), output_field=IntegerField()))
-                .order_by("rank", "visit_date", "-created_at"))
-
-    def row(obj):
-        return {
-            "url": reverse("projects:visit_request_detail", args=[obj.pk]),
-            "cells": [
-                {"type": "text", "value": obj.project_name},
-                {"type": "text", "value": obj.party.name},
-                {"type": "muted", "value": jalali_str(obj.visit_date, fmt="%Y/%m/%d")},
-                {"type": "badge", "value": obj.get_status_display(), "variant": obj.variant},
-            ],
-        }
-
-    return build_table_context(
-        request, queryset,
-        columns=[
-            {"label": "پروژه", "sort_field": "project_name"},
-            {"label": "طرف‌حساب", "sort_field": "party__name"},
-            {"label": "تاریخ بازدید", "sort_field": "visit_date", "filter_key": "date",
-             "filter_type": "date_range", "filter_field": "visit_date", "date_only": True, "allow_future": True},
-            {"label": "وضعیت", "filter_key": "status", "filter_type": "select",
-             "choices": VisitRequest.Status.choices},
-        ],
-        row_builder=row, container_id="table-visit-requests", param_prefix="vr_", export_enabled=False,
-        empty_icon="calendar", empty_text="درخواست بازدیدی ثبت نشده است.",
-        list_url=reverse("projects:visit_requests_table"),
-        search_fields=["project_name", "party__name", "party__phone_number", "address_text"],
-    )
-
-
-@cap_required("visit_requests.manage")
-def visit_request_list(request):
-    table_html = render_to_string("utils/partials/generic_table.html", _table_context(request), request=request)
-    return render(request, "projects/visit_request_list.html", {"table_html": table_html})
-
-
-@cap_required("visit_requests.manage")
-def visit_requests_table(request):
-    return render_table(request, _table_context(request))
-
-
-@cap_required("visit_requests.manage")
-def visit_request_detail(request, request_id):
-    obj = get_object_or_404(
-        VisitRequest.objects.select_related("party", "project", "reviewed_by").prefetch_related("files"),
-        pk=request_id)
-    set_crumb(request, "projects:visit_request_detail", obj.project_name)
-    return render(request, "projects/visit_request_detail.html", {
-        "vr": obj, "date_value": jalali_str(obj.visit_date, fmt="%Y/%m/%d")})
-
-
-@cap_required("visit_requests.manage")
-@require_POST
-def visit_request_convert(request, request_id):
-    here = reverse("projects:visit_request_detail", args=[request_id])
-    try:
-        project = visit_requests.convert_visit_request(
-            request_id=request_id, actor=request.user,
-            project_name=request.POST.get("project_name"), date_raw=request.POST.get("visit_date"))
-    except ValueError as e:
-        return form_response.fail(request, here, e)
-    url = reverse("projects:staff_project_overview", args=[project.pk])
-    return form_response.done(request, f"{url}?next={quote(reverse('projects:visit_requests'), safe='')}",
-                              "پروژه ساخته شد و مرحله‌ی بازدید باز است.")
-
-
-@cap_required("visit_requests.manage")
-@require_POST
-def visit_request_reject(request, request_id):
-    here = reverse("projects:visit_request_detail", args=[request_id])
-    try:
-        visit_requests.reject_visit_request(request_id=request_id, actor=request.user,
-                                            reason=request.POST.get("reason"))
-    except ValueError as e:
-        return form_response.fail(request, here, e)
-    return form_response.done(request, here, "درخواست رد شد.")
-```
-
-**`projects/urls.py`**: `views_supervisor` و `views_visits` را به import اضافه کن و در انتهای `urlpatterns`:
-
-```python
-    path("portal/<int:project_id>/supervisors/add/", views_supervisor.supervisor_add, name="supervisor_add"),
-    path("portal/<int:project_id>/supervisors/<int:link_id>/remove/", views_supervisor.supervisor_remove, name="supervisor_remove"),
-    path("portal/<int:project_id>/supervisors/<int:link_id>/resend/", views_supervisor.supervisor_resend, name="supervisor_resend"),
-    path("portal/visit-requests/new/", views_visits.portal_visit_request, name="portal_visit_request"),
-    path("portal/visit-requests/reverse-geocode/", views_visits.portal_reverse_geocode, name="portal_reverse_geocode"),
-    path("staff/visit-requests/", views_visits.visit_request_list, name="visit_requests"),
-    path("staff/visit-requests/table/", views_visits.visit_requests_table, name="visit_requests_table"),
-    path("staff/visit-requests/<int:request_id>/", views_visits.visit_request_detail, name="visit_request_detail"),
-    path("staff/visit-requests/<int:request_id>/convert/", views_visits.visit_request_convert, name="visit_request_convert"),
-    path("staff/visit-requests/<int:request_id>/reject/", views_visits.visit_request_reject, name="visit_request_reject"),
-```
-
-**`templates/projects/partials/location_picker.html`**: بعد از `{% load custom_tags %}`:
-
-```django
-{% url 'projects:reverse_geocode' as default_reverse_url %}
-```
-
-و در textarea، مقدار `data-reverse-url="{% url 'projects:reverse_geocode' %}"` بشود:
-
-```django
-data-reverse-url="{{ reverse_url|default:default_reverse_url }}"
-```
-
-**فایل تازه `templates/projects/portal_visit_request.html`**
+#### ۲.۵ `templates/catalog/list.html` (کل فایل)
 
 ```django
 {% extends "base.html" %}
 {% load static custom_tags %}
-{% block title %}درخواست بازدید | فرابخش{% endblock %}
+{% block header %}{% if shell_staff %}{{ block.super }}{% else %}{% include "website/partials/site_header.html" %}{% endif %}{% endblock %}
+{% block title %}{{ title }} | فرابخش تهویه{% endblock %}
+{% block main_class %}flex-1 flex flex-col{% endblock %}
 {% block content %}
-<div class="fb-page fb-page--sm">
-    <div>
-        <a href="{% url 'home' %}" class="link link-hover text-sm fb-muted">بازگشت به خانه</a>
-        <h1 class="fb-page-title mt-2">درخواست بازدید</h1>
-        <p class="fb-page-sub">دفتر درخواست را بررسی می‌کند و نتیجه در صفحه‌ی اصلی شما دیده می‌شود.</p>
+<div class="fb-page fb-page--lg">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+            <h1 class="fb-page-title">{{ title }}</h1>
+            <p class="fb-page-sub">{{ sub }}</p>
+        </div>
+        <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-soft btn-sm">{% icon "phone" "w-4 h-4" %} تماس با دفتر</a>
     </div>
-    <form method="post" action="{% url 'projects:portal_visit_request' %}" enctype="multipart/form-data"
-          data-fb-dialog-form data-upload-progress class="flex flex-col gap-5">
-        {% csrf_token %}
-        <section class="fb-card fb-pad flex flex-col gap-3">
-            <div class="fb-field">
-                <label class="fb-label" for="vr-name">نام پروژه (اجباری)</label>
-                <input id="vr-name" type="text" name="project_name" required maxlength="255" autocomplete="off"
-                       placeholder="مثلاً: برج مسکونی نگین" class="input w-full">
-            </div>
-        </section>
 
-        {% include "projects/partials/location_picker.html" %}
-        <p class="fb-hint">دست‌کم یکی از «آدرس» یا «نقطه روی نقشه» لازم است.</p>
+    {% if kind == 'item' %}{% include "catalog/partials/category_circles.html" %}{% endif %}
 
-        <section class="fb-card fb-pad flex flex-col gap-3">
-            <div class="fb-field">
-                <label class="fb-label" for="vr-date">تاریخ بازدید (اجباری)</label>
-                <input id="vr-date" type="text" name="visit_date" required dir="ltr" inputmode="none" autocomplete="off"
-                       data-jalali-date class="input w-full font-technical">
-            </div>
-            <div class="fb-field">
-                <label class="fb-label" for="vr-files">عکس یا فایل (اختیاری)</label>
-                <input id="vr-files" type="file" name="files" multiple class="file-input w-full"
-                       accept=".jpg,.jpeg,.png,.webp,.gif,.bmp,.heic,.heif,.pdf,.dwg,.dxf">
-                <span class="fb-hint">حداکثر ۱۰ فایل و مجموعاً ۲۴ مگابایت.</span>
-            </div>
-        </section>
+    {% if review_count and not filters.review %}
+    <div role="alert" class="alert alert-soft alert-warning">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}
+        <span class="text-sm flex-1">میانگین خرید {{ review_count|fa_digits }} محصول منتشرشده تغییر کرده؛ این محصولات اول فهرست‌اند.</span>
+        <a href="?review=1" class="btn btn-soft btn-sm">فقط همین‌ها</a>
+    </div>
+    {% endif %}
 
-        <p class="fb-error hidden" role="alert" data-fb-dialog-error></p>
-        <div class="fb-sticky-bar">
-            <div></div>
-            <button type="submit" class="btn btn-primary">ثبت درخواست</button>
+    <form id="catalog-filter" method="get" role="search" class="fb-card fb-pad flex flex-col gap-3">
+        <div class="relative">
+            <input type="text" name="q" value="{{ filters.q }}" placeholder="جستجو در نام{% if kind == 'item' %} یا دسته‌بندی{% endif %}..." autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="جستجو" class="input input-sm w-full pl-11">
+            <button type="submit" aria-label="جستجو" class="btn btn-ghost btn-xs btn-square absolute left-1.5 top-1/2 -translate-y-1/2 text-base-content/50">{% icon "search" "w-4 h-4" %}</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {% if kind == 'item' %}
+            <input type="hidden" name="cat" value="{{ filters.cat|default_if_none:'' }}" data-cat-input>
+            <button type="button" class="btn btn-soft btn-sm w-full min-w-0 justify-between" data-fb-open="category-dialog" aria-haspopup="dialog">
+                <span class="truncate">{{ cats.selected.name|default:"همه‌ی دسته‌ها" }}</span>
+                {% icon "chevron-down" "w-4 h-4 shrink-0" %}
+            </button>
+            <select name="price" aria-label="قیمت" class="select select-sm w-full">
+                <option value="">قیمت: همه</option>
+                <option value="set" {% if filters.price == 'set' %}selected{% endif %}>با قیمت</option>
+                <option value="none" {% if filters.price == 'none' %}selected{% endif %}>بدون قیمت</option>
+            </select>
+            {% endif %}
+            {% if can_edit %}
+            <select name="vis" aria-label="وضعیت انتشار" class="select select-sm w-full">
+                <option value="">انتشار: همه</option>
+                <option value="pub" {% if filters.vis == 'pub' %}selected{% endif %}>منتشرشده</option>
+                <option value="hidden" {% if filters.vis == 'hidden' %}selected{% endif %}>مخفی</option>
+            </select>
+            {% if kind == 'item' %}
+            <label class="fb-choice"><input type="checkbox" name="review" value="1" class="sr-only" {% if filters.review %}checked{% endif %}> نیازمند بررسی قیمت</label>
+            {% endif %}
+            {% endif %}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" class="btn btn-primary btn-sm">اعمال</button>
+            {% if filters.active %}<a href="{{ request.path }}" class="btn btn-ghost btn-sm">پاک‌کردن فیلترها</a>{% endif %}
         </div>
     </form>
+
+    <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+        {% include "catalog/partials/grid_page.html" %}
+    </div>
 </div>
+{% if kind == 'item' %}
+{% include "catalog/partials/category_dialog.html" %}
+{% include "catalog/partials/cart.html" %}
+{% endif %}
 {% endblock %}
 {% block extra_js %}
-<script src="{% static_v 'js/my_location.js' %}"></script>
-<script src="{% static_v 'js/reverse_address.js' %}"></script>
+{% if kind == 'item' %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
+<script src="{% static_v 'js/shop.js' %}"></script>
+{% endif %}
 {% endblock %}
 ```
 
-**فایل تازه `templates/projects/visit_request_list.html`**
+سپس `templates/catalog/partials/category_nav.html` حذف شود.
+
+#### ۲.۶ `static/js/shop.js`
+
+از خط `/* ---------- منوی دسته‌بندی ---------- */` تا پیش از `/* ---------- سبد خرید ---------- */` را با این جایگزین کن:
+
+```javascript
+  /* ---------- دسته‌بندی: درخت داخل پنجره و ردیف دایره‌ای ---------- */
+  var filterForm = document.getElementById('catalog-filter');
+  var catInput = filterForm ? filterForm.querySelector('[data-cat-input]') : null;
+
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var toggle = e.target.closest('[data-cat-toggle]');
+    if (toggle) {
+      var sub = document.getElementById(toggle.getAttribute('data-cat-toggle'));
+      if (!sub) return;
+      var open = sub.classList.contains('hidden');
+      sub.classList.toggle('hidden', !open);
+      toggle.setAttribute('aria-expanded', String(open));
+      return;
+    }
+    var pick = e.target.closest('[data-cat-pick]');
+    if (pick && catInput) {
+      catInput.value = pick.getAttribute('data-cat-pick');
+      var host = pick.closest('dialog');
+      if (host) host.close();
+      filterForm.requestSubmit();
+    }
+  });
+
+  var currentCircle = document.querySelector('.fb-cat-circle[aria-current="true"]');
+  if (currentCircle) currentCircle.scrollIntoView({ block: 'nearest', inline: 'center' });
+```
+
+خط اول فایل هم بشود:
+
+```javascript
+// فروشگاه عمومی: انتخاب دسته‌بندی و سبد خرید. فقط در /products/ و /products/<id>/ بارگذاری می‌شود.
+```
+
+#### ۲.۷ `static/src/input.css`
+
+کل بلوک `/* ---------- درخت دسته‌بندی ---------- */` (از کامنت تا آکولاد پایانی `@layer components` آن) با این جایگزین شود:
+
+```css
+/* ---------- دسته‌بندی ویترین: ردیف دایره‌ای و درخت پنجره ---------- */
+@layer components {
+  .fb-cat-circles {
+    display: flex; flex-wrap: nowrap; gap: .75rem; min-width: 0; max-width: 100%;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+    scrollbar-width: thin; padding: .25rem .125rem .5rem;
+  }
+  .fb-cat-circle { display: flex; flex-direction: column; align-items: center; gap: .375rem; flex: none; width: 5.5rem; text-align: center; scroll-snap-align: start; }
+  .fb-cat-circle-logo {
+    display: grid; place-items: center; width: 4.5rem; height: 4.5rem; overflow: hidden;
+    border-radius: 9999px; background: #fff; color: #64748b; border: 1px solid var(--fb-line);
+  }
+  .fb-cat-circle-logo img { width: 100%; height: 100%; object-fit: contain; padding: .5rem; }
+  .fb-cat-circle:hover .fb-cat-circle-logo { border-color: var(--color-primary); }
+  .fb-cat-circle[aria-current="true"] { color: var(--color-primary); font-weight: 700; }
+  .fb-cat-circle[aria-current="true"] .fb-cat-circle-logo { border: 2px solid var(--color-primary); }
+  .fb-cat-circle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; border-radius: var(--radius-field); }
+
+  .fb-tree, .fb-tree-sub { list-style: none; margin: 0; padding: 0; }
+  .fb-tree > li + li, .fb-tree-sub > li + li { margin-top: .25rem; }
+  .fb-tree-sub { margin-top: .25rem; padding-inline-start: 1rem; }
+  .fb-tree-row { display: flex; align-items: stretch; gap: .25rem; }
+  .fb-tree-pick {
+    flex: 1; min-width: 0; min-height: 2.75rem; padding: .5rem .75rem; text-align: start; cursor: pointer;
+    font-size: .875rem; overflow-wrap: anywhere; border-radius: var(--radius-field);
+  }
+  .fb-tree-pick:hover { background: var(--color-base-200); }
+  .fb-tree-pick[aria-current="true"] { color: var(--color-primary); font-weight: 700; background: color-mix(in oklab, var(--color-primary) 10%, transparent); }
+  .fb-tree-toggle {
+    display: grid; place-items: center; flex: none; width: 2.75rem; cursor: pointer;
+    border: 1px solid var(--fb-line); border-radius: var(--radius-field);
+  }
+  .fb-tree-toggle:hover { background: var(--color-base-200); }
+  .fb-tree-toggle svg { transition: transform .15s; }
+  .fb-tree-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .fb-tree-pick:focus-visible, .fb-tree-toggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+}
+```
+
+### گام ۳: بنر زیر هدر
+
+#### ۳.۱ اپ و ثبت
+
+**`banners/__init__.py`** و **`banners/migrations/__init__.py`** خالی‌اند.
+
+**`banners/apps.py`**
+
+```python
+from django.apps import AppConfig
+
+
+class BannersConfig(AppConfig):
+    name = "banners"
+    verbose_name = "بنرها"
+    default_auto_field = "django.db.models.BigAutoField"
+```
+
+**`config/settings.py`**: در `INSTALLED_APPS` بلافاصله قبل از `'website',` خط `'banners',` اضافه شود.
+
+**`config/urls.py`**: قبل از خط `website.urls`:
+
+```python
+    path('', include('banners.urls', namespace='banners')),
+```
+
+#### ۳.۲ `banners/calendars.py`
+
+```python
+"""تبدیل تاریخ قمری حسابی (مدنی) به میلادی و برعکس، بدون پکیج تازه.
+تقویم رسمی ایران بر رؤیت هلال است و ممکن است فرق کند؛ offset روز همین اختلاف را جبران می‌کند."""
+from datetime import date
+
+JALALI, HIJRI = "jalali", "hijri"
+HIJRI_EPOCH_JDN = 1948440
+ORDINAL_TO_JDN = 1721425
+MAX_OFFSET = 2
+HIJRI_MONTHS = ("محرم", "صفر", "ربیع‌الاول", "ربیع‌الثانی", "جمادی‌الاول", "جمادی‌الثانی",
+                "رجب", "شعبان", "رمضان", "شوال", "ذی‌القعده", "ذی‌الحجه")
+
+
+def hijri_month_days(year, month):
+    if month % 2 == 1:
+        return 30
+    if month == 12 and (11 * year + 14) % 30 < 11:
+        return 30
+    return 29
+
+
+def _jdn(year, month, day):
+    return (11 * year + 3) // 30 + 354 * year + 30 * month - (month - 1) // 2 + day + HIJRI_EPOCH_JDN - 385
+
+
+def hijri_to_gregorian(year, month, day, offset=0):
+    if not (1300 <= year <= 1600 and 1 <= month <= 12 and 1 <= day <= hijri_month_days(year, month)):
+        raise ValueError("تاریخ قمری نامعتبر است.")
+    return date.fromordinal(_jdn(year, month, day) - ORDINAL_TO_JDN + offset)
+
+
+def gregorian_to_hijri(value, offset=0):
+    jdn = value.toordinal() - offset + ORDINAL_TO_JDN
+    year = (30 * (jdn - HIJRI_EPOCH_JDN) + 10646) // 10631
+    month = 12
+    while month > 1 and _jdn(year, month, 1) > jdn:
+        month -= 1
+    return year, month, jdn - _jdn(year, month, 1) + 1
+```
+
+#### ۳.۳ `banners/models.py`
+
+```python
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+from django.utils import timezone
+from simple_history.models import HistoricalRecords
+
+from core.models import TimeStampedModel
+
+
+class Banner(TimeStampedModel):
+    class Calendar(models.TextChoices):
+        JALALI = "jalali", "شمسی"
+        HIJRI = "hijri", "قمری"
+
+    class Tone(models.TextChoices):
+        PRIMARY = "primary", "آبی برند"
+        INFO = "info", "اطلاع"
+        SUCCESS = "success", "سبز"
+        WARNING = "warning", "هشدار"
+
+    title = models.CharField(max_length=120, verbose_name="متن بنر")
+    tone = models.CharField(max_length=10, choices=Tone.choices, default=Tone.PRIMARY, verbose_name="رنگ")
+    image = models.CharField(max_length=80, blank=True, editable=False, verbose_name="نام فایل تصویر")
+    link_url = models.CharField(max_length=300, blank=True, verbose_name="لینک")
+    starts_at = models.DateTimeField(verbose_name="شروع")
+    ends_at = models.DateTimeField(verbose_name="پایان")
+    start_calendar = models.CharField(max_length=10, choices=Calendar.choices, default=Calendar.JALALI)
+    end_calendar = models.CharField(max_length=10, choices=Calendar.choices, default=Calendar.JALALI)
+    hijri_offset = models.SmallIntegerField(default=0, verbose_name="تنظیم روز قمری")
+    priority = models.PositiveSmallIntegerField(default=0, verbose_name="اولویت")
+    is_active = models.BooleanField(default=True, verbose_name="روشن")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+", verbose_name="سازنده")
+    history = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "بنر"
+        verbose_name_plural = "بنرها"
+        ordering = ["-priority", "starts_at", "pk"]
+        indexes = [models.Index(fields=["is_active", "starts_at", "ends_at"])]
+        constraints = [models.CheckConstraint(condition=Q(ends_at__gt=F("starts_at")),
+                                              name="banner_ends_after_start")]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def image_url(self):
+        return f"{settings.PUBLIC_MEDIA_URL}{self.image}" if self.image else ""
+
+    @property
+    def state(self):
+        now = timezone.now()
+        if not self.is_active:
+            return "off"
+        if now < self.starts_at:
+            return "scheduled"
+        return "live" if now < self.ends_at else "ended"
+```
+
+#### ۳.۴ `banners/services.py`
+
+```python
+"""تنها جای قوانین بنر: اعتبارسنجی، ذخیره‌ی تصویر عمومی و انتخاب بنرهای فعال."""
+import hashlib
+import os
+import re
+import secrets
+from datetime import datetime
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+from PIL import Image
+
+from core.capabilities import can
+from utils.image_utils import optimize_upload
+from utils.jalali import jalali_str, to_fa_digits
+from utils.jalali_forms import JalaliDateField
+from utils.utils import to_latin_digits
+
+from . import calendars
+from .models import Banner
+
+MAX_SLIDES = 8
+TITLE_MAX = 120
+LINK_MAX = 300
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+IMAGE_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
+
+
+def active_banners(now=None):
+    now = now or timezone.now()
+    return list(Banner.objects.filter(is_active=True, starts_at__lte=now, ends_at__gt=now)
+                .order_by("-priority", "starts_at", "pk")[:MAX_SLIDES])
+
+
+def referenced_public_names():
+    """نام فایل‌هایی که پاک‌سازی رسانه‌ی عمومی نباید حذف کند."""
+    return set(Banner.objects.exclude(image="").values_list("image", flat=True))
+
+
+def _int(raw, label, low, high):
+    try:
+        value = int(to_latin_digits(raw).strip())
+    except ValueError:
+        raise ValueError(f"{label} باید عدد باشد.")
+    if not low <= value <= high:
+        raise ValueError(f"{label} خارج از بازه‌ی مجاز است.")
+    return value
+
+
+def parse_offset(raw):
+    return _int(raw or "0", "تنظیم روز قمری", -calendars.MAX_OFFSET, calendars.MAX_OFFSET)
+
+
+def resolve_day(*, calendar, jalali_raw="", hy=None, hm=None, hd=None, offset=0, label=""):
+    if calendar == calendars.JALALI:
+        raw = (jalali_raw or "").strip()
+        if not raw:
+            raise ValueError(f"تاریخ {label} را انتخاب کنید.")
+        try:
+            return JalaliDateField().clean(raw)
+        except ValidationError as e:
+            raise ValueError(" ".join(e.messages))
+    if calendar == calendars.HIJRI:
+        return calendars.hijri_to_gregorian(
+            _int(hy, "سال قمری", 1300, 1600), _int(hm, "ماه قمری", 1, 12), _int(hd, "روز قمری", 1, 30), offset)
+    raise ValueError("نوع تقویم نامعتبر است.")
+
+
+def describe_day(day, offset=0):
+    year, month, dom = calendars.gregorian_to_hijri(day, offset)
+    jalali = jalali_str(day, fmt="%Y/%m/%d")
+    return {"jalali": jalali, "hy": year, "hm": month, "hd": dom,
+            "label": f"شمسی: {jalali} — قمری: {to_fa_digits(dom)} {calendars.HIJRI_MONTHS[month - 1]} {to_fa_digits(year)}"}
+
+
+def _combine(day, raw_time, label):
+    try:
+        moment = datetime.strptime(to_latin_digits(raw_time).strip(), "%H:%M").time()
+    except ValueError:
+        raise ValueError(f"ساعت {label} را کامل وارد کنید.")
+    return timezone.make_aware(datetime.combine(day, moment))
+
+
+def clean_link(raw):
+    link = (raw or "").strip()
+    if not link:
+        return ""
+    error = "لینک باید مسیر داخلی (مثل /products/) یا آدرس https باشد."
+    if len(link) > LINK_MAX or re.search(r"[\s\\\x00-\x1f]", link):
+        raise ValueError(error)
+    parts = urlsplit(link)
+    if parts.scheme == "https" and parts.netloc:
+        return link
+    if not parts.scheme and not parts.netloc and link.startswith("/") and not link.startswith("//"):
+        return link
+    raise ValueError(error)
+
+
+def _store_image(uploaded):
+    """بهینه‌سازی (قانون ۵۷) و ذخیره در رسانه‌ی عمومی با نام sha256 (قانون ۶۱)."""
+    if uploaded.size > MAX_IMAGE_BYTES:
+        raise ValueError("حجم تصویر بیشتر از ۸ مگابایت است.")
+    optimized, _changed = optimize_upload(uploaded)
+    optimized.seek(0)
+    content = optimized.read()
+    ext = IMAGE_EXT.get((Image.open(BytesIO(content)).format or "").upper())
+    if not ext:
+        raise ValueError("فقط تصویر JPG، PNG یا WEBP پذیرفته می‌شود.")
+    name = f"{hashlib.sha256(content).hexdigest()}.{ext}"
+    root = Path(settings.PUBLIC_MEDIA_ROOT)
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / name
+    if not target.exists():
+        temp = root / f".{secrets.token_hex(8)}.tmp"
+        temp.write_bytes(content)
+        os.replace(temp, target)
+    return name
+
+
+@transaction.atomic
+def save_banner(*, actor, data, uploaded=None, banner=None):
+    if not can(actor, "banners.manage"):
+        raise ValueError("اجازه‌ی مدیریت بنرها را ندارید.")
+    title = " ".join((data.get("title") or "").split())
+    if not title:
+        raise ValueError("متن بنر را بنویسید.")
+    if len(title) > TITLE_MAX:
+        raise ValueError("متن بنر بیش از حد طولانی است.")
+    tone = data.get("tone") or Banner.Tone.PRIMARY
+    if tone not in Banner.Tone.values:
+        raise ValueError("رنگ بنر نامعتبر است.")
+    link = clean_link(data.get("link_url"))
+    offset = parse_offset(data.get("hijri_offset"))
+    priority = _int(data.get("priority") or "0", "اولویت", 0, 999)
+
+    window = {}
+    for prefix, label in (("start", "شروع"), ("end", "پایان")):
+        calendar = data.get(f"{prefix}_calendar") or calendars.JALALI
+        day = resolve_day(calendar=calendar, jalali_raw=data.get(f"{prefix}_date"),
+                          hy=data.get(f"{prefix}_hy"), hm=data.get(f"{prefix}_hm"),
+                          hd=data.get(f"{prefix}_hd"), offset=offset, label=label)
+        window[prefix] = (calendar, _combine(day, data.get(f"{prefix}_time"), label))
+    if window["end"][1] <= window["start"][1]:
+        raise ValueError("زمان پایان باید بعد از زمان شروع باشد.")
+
+    obj = Banner.objects.select_for_update().get(pk=banner.pk) if banner else Banner(created_by=actor)
+    obj.title, obj.tone, obj.link_url = title, tone, link
+    obj.hijri_offset, obj.priority = offset, priority
+    obj.is_active = data.get("is_active") == "1"
+    obj.start_calendar, obj.starts_at = window["start"]
+    obj.end_calendar, obj.ends_at = window["end"]
+    if uploaded:
+        obj.image = _store_image(uploaded)
+    elif data.get("remove_image") == "1":
+        obj.image = ""
+    obj.save()
+    return obj
+```
+
+فایل تصویر هنگام حذف یا تعویض بنر پاک نمی‌شود، چون نام sha256 ممکن است مشترک باشد؛ پاک‌سازی کار `prune_public_media` است.
+
+#### ۳.۵ `banners/views.py` و `banners/urls.py`
+
+```python
+from datetime import timedelta
+
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from core.capabilities import cap_required
+from utils import form_response
+from utils.generic_table import build_table_context, render_table
+from utils.jalali import jalali_str
+from utils.navigation import set_crumb
+
+from . import calendars, services
+from .models import Banner
+
+STATES = {"live": ("در حال نمایش", "success"), "scheduled": ("زمان‌بندی‌شده", "info"),
+          "ended": ("پایان‌یافته", "neutral"), "off": ("خاموش", "neutral")}
+
+
+def _table_context(request):
+    def row(obj):
+        label, variant = STATES[obj.state]
+        return {
+            "url": reverse("banners:edit", args=[obj.pk]),
+            "cells": [
+                {"type": "text", "value": obj.title},
+                {"type": "muted", "value": jalali_str(obj.starts_at, fmt="%Y/%m/%d %H:%M")},
+                {"type": "muted", "value": jalali_str(obj.ends_at, fmt="%Y/%m/%d %H:%M")},
+                {"type": "badge", "value": label, "variant": variant},
+            ],
+        }
+
+    return build_table_context(
+        request, Banner.objects.order_by("-starts_at", "-pk"),
+        columns=[
+            {"label": "متن بنر", "sort_field": "title"},
+            {"label": "شروع", "sort_field": "starts_at"},
+            {"label": "پایان", "sort_field": "ends_at"},
+            {"label": "وضعیت", "filter_key": "active", "filter_type": "boolean",
+             "filter_field": "is_active", "true_label": "روشن", "false_label": "خاموش"},
+        ],
+        row_builder=row, container_id="table-banners", param_prefix="bn_", export_enabled=False,
+        empty_icon="image", empty_text="هنوز بنری ساخته نشده است.",
+        list_url=reverse("banners:table"), search_fields=["title"],
+    )
+
+
+@cap_required("banners.manage")
+def banner_list(request):
+    table_html = render_to_string("utils/partials/generic_table.html", _table_context(request), request=request)
+    return render(request, "banners/list.html", {"table_html": table_html})
+
+
+@cap_required("banners.manage")
+def banner_table(request):
+    return render_table(request, _table_context(request))
+
+
+def _date_values(prefix, label, moment, calendar, offset):
+    local = timezone.localtime(moment)
+    info = services.describe_day(local.date(), offset)
+    return {"prefix": prefix, "title": label, "calendar": calendar, "jalali": info["jalali"],
+            "hy": info["hy"], "hm": info["hm"], "hd": info["hd"],
+            "equivalent": info["label"], "time": local.strftime("%H:%M")}
+
+
+def _form(request, banner):
+    here = reverse("banners:edit", args=[banner.pk]) if banner else reverse("banners:create")
+    if request.method == "POST":
+        try:
+            services.save_banner(actor=request.user, data=request.POST,
+                                 uploaded=request.FILES.get("image_file"), banner=banner)
+        except (ValueError, OverflowError) as e:
+            return form_response.fail(request, here, e)
+        return form_response.done(request, reverse("banners:list"), "بنر ذخیره شد.")
+
+    start = banner.starts_at if banner else timezone.now().replace(second=0, microsecond=0)
+    end = banner.ends_at if banner else start + timedelta(days=7)
+    offset = banner.hijri_offset if banner else 0
+    values = {
+        "title": banner.title if banner else "",
+        "tone": banner.tone if banner else Banner.Tone.PRIMARY,
+        "link_url": banner.link_url if banner else "",
+        "priority": banner.priority if banner else 0,
+        "is_active": banner.is_active if banner else True,
+        "offset": offset,
+        "start": _date_values("start", "شروع نمایش", start, banner.start_calendar if banner else "jalali", offset),
+        "end": _date_values("end", "پایان نمایش", end, banner.end_calendar if banner else "jalali", offset),
+    }
+    this_year = services.describe_day(timezone.localdate(), offset)["hy"]
+    return render(request, "banners/form.html", {
+        "banner": banner, "values": values, "action_url": here, "tones": Banner.Tone.choices,
+        "state": STATES[banner.state] if banner else None,
+        "offsets": range(-calendars.MAX_OFFSET, calendars.MAX_OFFSET + 1),
+        "hijri_years": sorted({*range(this_year - 2, this_year + 4), values["start"]["hy"], values["end"]["hy"]}),
+        "hijri_months": list(enumerate(calendars.HIJRI_MONTHS, start=1)),
+        "days": range(1, 31),
+    })
+
+
+@cap_required("banners.manage")
+@require_http_methods(["GET", "POST"])
+def banner_create(request):
+    return _form(request, None)
+
+
+@cap_required("banners.manage")
+@require_http_methods(["GET", "POST"])
+def banner_edit(request, banner_id):
+    banner = get_object_or_404(Banner, pk=banner_id)
+    set_crumb(request, "banners:edit", banner.title)
+    return _form(request, banner)
+
+
+@cap_required("banners.manage")
+@require_POST
+def banner_toggle(request, banner_id):
+    banner = get_object_or_404(Banner, pk=banner_id)
+    banner.is_active = not banner.is_active
+    banner.save(update_fields=["is_active", "updated_at"])
+    return form_response.done(request, reverse("banners:edit", args=[banner.pk]),
+                              "بنر روشن شد." if banner.is_active else "بنر خاموش شد.")
+
+
+@cap_required("banners.manage")
+@require_POST
+def banner_delete(request, banner_id):
+    get_object_or_404(Banner, pk=banner_id).delete()
+    return form_response.done(request, reverse("banners:list"), "بنر حذف شد.")
+
+
+@cap_required("banners.manage")
+@require_GET
+def convert_date(request):
+    params = request.GET
+    try:
+        offset = services.parse_offset(params.get("offset"))
+        day = services.resolve_day(calendar=params.get("calendar"), jalali_raw=params.get("date"),
+                                   hy=params.get("hy"), hm=params.get("hm"), hd=params.get("hd"), offset=offset)
+        info = services.describe_day(day, offset)
+    except (ValueError, OverflowError) as e:
+        return JsonResponse({"ok": False, "error": str(e)}, status=400)
+    return JsonResponse({"ok": True, **info})
+```
+
+```python
+from django.urls import path
+
+from . import views
+
+app_name = "banners"
+
+urlpatterns = [
+    path("banners/", views.banner_list, name="list"),
+    path("banners/table/", views.banner_table, name="table"),
+    path("banners/new/", views.banner_create, name="create"),
+    path("banners/convert-date/", views.convert_date, name="convert_date"),
+    path("banners/<int:banner_id>/edit/", views.banner_edit, name="edit"),
+    path("banners/<int:banner_id>/toggle/", views.banner_toggle, name="toggle"),
+    path("banners/<int:banner_id>/delete/", views.banner_delete, name="delete"),
+]
+```
+
+#### ۳.۶ تمپلیت‌ها
+
+**`templates/banners/list.html`**
 
 ```django
 {% extends "base.html" %}
-{% block title %}درخواست‌های بازدید | فرابخش{% endblock %}
+{% load custom_tags %}
+{% block title %}بنرها | فرابخش{% endblock %}
 {% block content %}
 <div class="fb-page fb-page--lg">
-    <div>
-        <h1 class="fb-page-title">درخواست‌های بازدید</h1>
-        <p class="fb-page-sub">هر درخواست را به پروژه تبدیل یا با ذکر دلیل رد کنید.</p>
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+            <h1 class="fb-page-title">بنرها</h1>
+            <p class="fb-page-sub">بنر باریک زیر هدر؛ چند بنر هم‌زمان به‌صورت اسلایدر دیده می‌شوند (حداکثر ۸).</p>
+        </div>
+        <a href="{% url 'banners:create' %}" class="btn btn-primary btn-sm">{% icon "plus" "w-4 h-4" %} بنر جدید</a>
     </div>
     {{ table_html }}
 </div>
 {% endblock %}
 ```
 
-**فایل تازه `templates/projects/visit_request_detail.html`**
+**`templates/banners/partials/date_field.html`**
+
+```django
+{% load custom_tags %}
+<div class="fb-inset flex flex-col gap-3" role="group" aria-label="{{ f.title }}" data-date-group="{{ f.prefix }}">
+    <span class="fb-label">{{ f.title }}</span>
+    <div class="flex flex-wrap gap-2">
+        <label class="fb-choice"><input type="radio" name="{{ f.prefix }}_calendar" value="jalali" class="sr-only" {% if f.calendar == 'jalali' %}checked{% endif %}> شمسی</label>
+        <label class="fb-choice"><input type="radio" name="{{ f.prefix }}_calendar" value="hijri" class="sr-only" {% if f.calendar == 'hijri' %}checked{% endif %}> قمری</label>
+    </div>
+    <div data-calendar-panel="jalali"{% if f.calendar != 'jalali' %} class="hidden"{% endif %}>
+        <input type="text" name="{{ f.prefix }}_date" value="{{ f.jalali }}" dir="ltr" inputmode="none" autocomplete="off"
+               data-jalali-date aria-label="تاریخ شمسی" class="input w-full font-technical">
+    </div>
+    <div data-calendar-panel="hijri"{% if f.calendar != 'hijri' %} class="hidden"{% endif %}>
+        <div class="grid grid-cols-3 gap-2">
+            <select name="{{ f.prefix }}_hd" aria-label="روز قمری" class="select w-full min-w-0">
+                {% for d in days %}<option value="{{ d }}" {% if f.hd == d %}selected{% endif %}>{{ d|fa_digits }}</option>{% endfor %}
+            </select>
+            <select name="{{ f.prefix }}_hm" aria-label="ماه قمری" class="select w-full min-w-0">
+                {% for n, name in hijri_months %}<option value="{{ n }}" {% if f.hm == n %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+            <select name="{{ f.prefix }}_hy" aria-label="سال قمری" class="select w-full min-w-0">
+                {% for y in hijri_years %}<option value="{{ y }}" {% if f.hy == y %}selected{% endif %}>{{ y|fa_digits }}</option>{% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="fb-field">
+        <label class="fb-label" for="{{ f.prefix }}-time">ساعت</label>
+        <input id="{{ f.prefix }}-time" type="time" name="{{ f.prefix }}_time" value="{{ f.time }}" required dir="ltr" class="input w-full font-technical">
+    </div>
+    <p class="fb-hint" aria-live="polite" data-date-equivalent>{{ f.equivalent }}</p>
+</div>
+```
+
+**`templates/banners/form.html`**
 
 ```django
 {% extends "base.html" %}
-{% load custom_tags %}
-{% block title %}{{ vr.project_name }} | درخواست بازدید{% endblock %}
+{% load static custom_tags %}
+{% block title %}{% if banner %}ویرایش بنر{% else %}بنر جدید{% endif %} | فرابخش{% endblock %}
 {% block content %}
-<div class="fb-page">
+<div class="fb-page fb-page--sm">
     <div>
-        <h1 class="fb-page-title">{{ vr.project_name }}</h1>
-        <div class="mt-2"><span class="fb-badge fb-badge-{{ vr.variant }}">{{ vr.get_status_display }}</span></div>
+        <h1 class="fb-page-title">{% if banner %}ویرایش بنر{% else %}بنر جدید{% endif %}</h1>
+        {% if state %}<div class="mt-2"><span class="fb-badge fb-badge-{{ state.1 }}">{{ state.0 }}</span></div>{% endif %}
     </div>
 
-    <section class="fb-card fb-pad flex flex-col gap-3 text-sm">
-        <div class="flex justify-between gap-2"><span class="fb-muted">طرف‌حساب</span><span class="font-semibold">{{ vr.party.name }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">شماره تماس</span>
-            {% if vr.party.phone_number %}<a href="tel:{{ vr.party.phone_number }}" dir="ltr" class="font-technical text-primary">{{ vr.party.phone_number|fa_digits }}</a>{% else %}<span class="fb-muted">ثبت نشده</span>{% endif %}
-        </div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">تاریخ درخواستی</span><span class="font-technical">{{ vr.visit_date|to_jalali:"%Y/%m/%d" }}</span></div>
-        <div class="flex justify-between gap-2"><span class="fb-muted">زمان ثبت</span><span class="font-technical">{{ vr.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></div>
-        {% if vr.address_text %}<p class="fb-inset text-xs whitespace-pre-line break-words">{{ vr.address_text }}</p>{% endif %}
-        {% if vr.has_coordinates %}
-        <a href="{% map_url vr.latitude vr.longitude %}" target="_blank" rel="noopener" class="btn btn-soft btn-sm self-start">{% icon "map-pin" "w-4 h-4" %} مشاهده روی نقشه</a>
-        {% endif %}
-        {% for f in vr.files.all %}
-        <a href="{{ f.file.url }}" download="{{ f.original_name }}" class="fb-inset flex items-center gap-2 text-xs min-w-0">
-            {% icon "paperclip" "w-4 h-4 shrink-0" %}<span class="break-all" dir="auto">{{ f.original_name }}</span>
-        </a>
-        {% endfor %}
-    </section>
-
-    {% if vr.status == "pending" %}
-    <form method="post" action="{% url 'projects:visit_request_convert' vr.id %}" data-fb-dialog-form class="fb-card fb-pad flex flex-col gap-3">
+    <form method="post" action="{{ action_url }}" enctype="multipart/form-data" data-fb-dialog-form data-upload-progress
+          data-banner-form data-convert-url="{% url 'banners:convert_date' %}" class="flex flex-col gap-5">
         {% csrf_token %}
-        <h2 class="fb-section-title">تبدیل به پروژه</h2>
-        <div class="fb-field">
-            <label class="fb-label" for="convert-name">نام پروژه</label>
-            <input id="convert-name" type="text" name="project_name" required maxlength="255" value="{{ vr.project_name }}" class="input w-full">
-        </div>
-        <div class="fb-field">
-            <label class="fb-label" for="convert-date">تاریخ بازدید</label>
-            <input id="convert-date" type="text" name="visit_date" required value="{{ date_value }}" dir="ltr" inputmode="none" autocomplete="off" data-jalali-date class="input w-full font-technical">
-        </div>
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <div class="fb-field">
+                <label class="fb-label" for="banner-title">متن بنر (اجباری)</label>
+                <input id="banner-title" type="text" name="title" value="{{ values.title }}" required maxlength="120" class="input w-full">
+                <span class="fb-hint">اگر تصویر بگذارید، فقط تصویر دیده می‌شود و این متن توضیح جایگزین آن است.</span>
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="banner-tone">رنگ بنر متنی</label>
+                <select id="banner-tone" name="tone" class="select w-full">
+                    {% for value, label in tones %}<option value="{{ value }}" {% if values.tone == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="banner-link">لینک (اختیاری)</label>
+                <input id="banner-link" type="text" name="link_url" value="{{ values.link_url }}" maxlength="300" dir="ltr" autocomplete="off" placeholder="/products/" class="input w-full font-technical">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="banner-image">تصویر (اختیاری)</label>
+                <input id="banner-image" type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="file-input w-full">
+                <span class="fb-hint">اندازه‌ی پیشنهادی ۱۶۰۰ در ۲۰۰ پیکسل؛ متن مهم وسط تصویر باشد. تصویر بنر عمومی است.</span>
+            </div>
+            {% if banner.image %}
+            <img src="{{ banner.image_url }}" alt="{{ banner.title }}" class="w-full max-h-32 object-contain rounded-field bg-base-200">
+            <label class="fb-choice self-start"><input type="checkbox" name="remove_image" value="1" class="sr-only"> حذف تصویر فعلی</label>
+            {% endif %}
+        </section>
+
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <h2 class="fb-section-title">زمان‌بندی (به وقت تهران)</h2>
+            {% include "banners/partials/date_field.html" with f=values.start %}
+            {% include "banners/partials/date_field.html" with f=values.end %}
+            <div class="fb-field">
+                <label class="fb-label" for="banner-offset">تنظیم روز قمری</label>
+                <select id="banner-offset" name="hijri_offset" class="select w-full">
+                    {% for o in offsets %}<option value="{{ o }}" {% if values.offset == o %}selected{% endif %}>{% if o > 0 %}+{% elif o < 0 %}−{% endif %}{{ o|stringformat:"s"|cut:"-"|fa_digits }} روز</option>{% endfor %}
+                </select>
+                <span class="fb-hint">تقویم قمری حسابی است. اگر با تقویم رسمی فرق داشت، اینجا تنظیم کنید و معادل شمسی را ببینید.</span>
+            </div>
+        </section>
+
+        <section class="fb-card fb-pad flex flex-col gap-3">
+            <div class="fb-field">
+                <label class="fb-label" for="banner-priority">اولویت (عدد بزرگ‌تر جلوتر)</label>
+                <input id="banner-priority" type="text" name="priority" value="{{ values.priority }}" inputmode="numeric" dir="ltr" maxlength="3" data-digits class="input w-full font-technical">
+            </div>
+            <label class="flex items-center justify-between gap-2 text-sm">
+                <span>بنر روشن باشد</span>
+                <input type="checkbox" name="is_active" value="1" class="toggle toggle-sm" {% if values.is_active %}checked{% endif %}>
+            </label>
+        </section>
+
         <p class="fb-error hidden" role="alert" data-fb-dialog-error></p>
-        <div class="flex flex-wrap gap-2">
-            <button type="submit" class="btn btn-primary">{% icon "check-circle" "w-4 h-4" %} تبدیل به پروژه</button>
-            <button type="button" class="btn btn-soft btn-error" data-fb-open="reject-dialog">{% icon "x-circle" "w-4 h-4" %} رد درخواست</button>
+        <div class="fb-sticky-bar">
+            <div></div>
+            <button type="submit" class="btn btn-primary">ذخیره‌ی بنر</button>
         </div>
     </form>
 
-    <dialog id="reject-dialog" class="modal">
-        <div class="modal-box max-w-sm flex flex-col gap-3">
-            <h3 class="font-bold text-base">رد درخواست بازدید</h3>
-            <form method="post" action="{% url 'projects:visit_request_reject' vr.id %}" data-fb-dialog-form class="flex flex-col gap-3">
-                {% csrf_token %}
-                <div class="fb-field">
-                    <label class="fb-label" for="reject-reason">دلیل رد (مشتری آن را می‌بیند)</label>
-                    <textarea id="reject-reason" name="reason" rows="3" required maxlength="500" class="textarea w-full"></textarea>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="btn btn-soft btn-error flex-1">رد درخواست</button>
-                    <button type="button" class="btn btn-ghost" data-fb-close>انصراف</button>
-                </div>
-            </form>
-        </div>
-        <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
-    </dialog>
-    {% elif vr.status == "rejected" %}
-    <div role="alert" class="alert alert-soft alert-error"><span class="text-sm">دلیل رد: {{ vr.reject_reason }} — {{ vr.reviewed_by|person_name }}</span></div>
-    {% elif vr.project %}
-    <a href="{% nav_url 'projects:staff_project_overview' vr.project_id %}" class="btn btn-soft btn-sm self-start">مشاهده‌ی پروژه</a>
+    {% if banner %}
+    <div class="flex flex-wrap gap-2">
+        <form method="post" action="{% url 'banners:toggle' banner.id %}" data-fb-once>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-soft btn-sm">
+                {% if banner.is_active %}{% icon "pause" "w-4 h-4" %} خاموش‌کردن{% else %}{% icon "play" "w-4 h-4" %} روشن‌کردن{% endif %}
+            </button>
+        </form>
+        <form method="post" action="{% url 'banners:delete' banner.id %}" data-fb-once data-fb-confirm="این بنر حذف می‌شود."
+              data-fb-confirm-title="حذف بنر" data-fb-confirm-label="حذف" data-fb-confirm-danger>
+            {% csrf_token %}
+            <button type="submit" class="btn btn-soft btn-error btn-sm">{% icon "trash-2" "w-4 h-4" %} حذف</button>
+        </form>
+    </div>
     {% endif %}
 </div>
 {% endblock %}
 {% block extra_js %}
-<script src="{% static_v 'js/dialog_open.js' %}"></script>
+<script src="{% static_v 'js/banner_dates.js' %}"></script>
 {% endblock %}
 ```
 
-(در این تمپلیت `{% load %}` باید `static custom_tags` باشد؛ خط دوم را `{% load static custom_tags %}` بنویس.)
-
-### گام ۹: داشبوردها، media و ناوبری
-
-**`utils/views.py`**: به importها:
-
-```python
-from projects import supervisors as supervisor_svc, visit_requests as visit_svc
-from projects.confirmations import is_recipient_party
-```
-
-و کل `home_view`:
-
-```python
-def home_view(request):
-    """
-    داشبورد اصلی پرتال کاربران فرابخش (و لندینگ عمومی برای بازدیدکننده‌ی بدون ورود).
-    """
-    if not request.user.is_authenticated or request.GET.get("landing") == "1":
-        from website.views_public import landing
-        return landing(request)
-
-    from core.capabilities import can
-    if can(request.user, "dashboard.manager"):
-        from dashboard.views import overview_view
-        return overview_view(request)
-
-    user = request.user
-    party = getattr(user, "party", None)
-
-    from accounts.models import User
-    if not party and user.role == User.Role.EMPLOYEE:
-        from projects.views import technician_home_view
-        return technician_home_view(request, user)
-
-    supervised_ids = supervisor_svc.supervised_project_ids(user)
-    if party:
-        q_filter = Q(partner=party) | Q(owner=party)
-    else:
-        q_filter = Q(created_by=user) | Q(assigned_technicians=user) | Q(participants__user=user)
-    if supervised_ids:
-        q_filter |= Q(pk__in=supervised_ids)
-
-    stages_qs = ProjectStage.objects.filter(client_visible=True).select_related("step_template").order_by("order")
-    prefetch_stages = Prefetch("stages", queryset=stages_qs, to_attr="client_stages")
-
-    projects_qs = (
-        Project.objects.filter(q_filter)
-        .select_related("partner", "owner", "location")
-        .prefetch_related(prefetch_stages).distinct().order_by("-created_at")
-    )
-    projects_list = list(projects_qs[:6])
-
-    invoices_map = {}
-    if party and projects_list:
-        for inv in Invoice.objects.filter(project__in=projects_list, billed_party=party):
-            invoices_map[inv.project_id] = inv
-
-    for p in projects_list:
-        p.as_supervisor = p.id in supervised_ids and not is_recipient_party(user, p)
-        c_stages = getattr(p, "client_stages", [])
-        if p.as_supervisor:
-            invoices_map.pop(p.id, None)
-            c_stages = [s for s in c_stages if not supervisor_svc.is_financial_stage(s)]
-        total_stages = len(c_stages)
-        done_stages = sum(1 for s in c_stages if s.status == ProjectStage.Status.DONE)
-        current_stage = next((s for s in c_stages if s.status == ProjectStage.Status.IN_PROGRESS), None)
-        if not current_stage and c_stages:
-            current_stage = next((s for s in c_stages if s.status != ProjectStage.Status.DONE), c_stages[-1])
-
-        p.progress_total = total_stages
-        p.progress_done = done_stages
-        p.progress_percent = int(done_stages / total_stages * 100) if total_stages else 0
-        p.current_client_stage = current_stage
-
-        # اقدام معطل تایید مشتری (بنر بالای صفحه)
-        p.action_url = p.action_label = p.action_stage_title = p.deadline = None
-        waiting = next((s for s in c_stages if s.status == ProjectStage.Status.WAITING_APPROVAL), None)
-        if waiting is None:   # تایید زودهنگام: پیش‌فاکتور صادر شده ولی کار هنوز به مرحله‌ی تایید نرسیده
-            waiting = next((s for s in c_stages if s.status == ProjectStage.Status.PENDING
-                            and s.step_template.requires_payment_selection), None)
-        if waiting:
-            p.action_url, p.action_label = stage_approval_action(waiting, invoices_map.get(p.id))
-            if p.action_url:
-                p.action_stage_title = waiting.client_label or waiting.title
-                if invoices_map.get(p.id):
-                    p.deadline = deadline_info(invoices_map[p.id])
-
-    schedule_requests = delivery_schedule.pending_for_party(party)
-    known = {s.pk for s in schedule_requests}
-    schedule_requests += [s for s in delivery_schedule.pending_for_supervisor(user) if s.pk not in known]
-    can_request_visit = visit_svc.can_request_visit(user)
-
-    context = {
-        'projects': projects_list,
-        'invoices_map': invoices_map,
-        'total_projects_count': projects_qs.count(),
-        'active_projects_count': projects_qs.filter(status=Project.Status.IN_PROGRESS).count(),
-        'completed_projects_count': projects_qs.filter(status=Project.Status.COMPLETED).count(),
-        'recent_notifications': Notification.objects.filter(user=user).order_by('-created_at')[:5],
-        'party': party,
-        'supervises': bool(supervised_ids),
-        'can_request_visit': can_request_visit,
-        'visit_requests': visit_svc.recent_for_party(party) if can_request_visit else [],
-        'schedule_requests': schedule_requests,
-        'showcase_services': showcase.slider("service", "pub"),
-        'showcase_items': showcase.slider("item", "pub"),
-        'goods_sales': list(sales_svc.sales_queryset()
-                            .filter(customer_user=user, public_id__isnull=False)
-                            .exclude(status=Sale.Status.CANCELLED)[:20]),
-    }
-    return render(request, "client_home.html", context)
-```
-
-**`templates/client_home.html`**
-
-۱) زیرعنوان:
+**`templates/banners/partials/slot.html`**
 
 ```django
-            <p class="fb-page-sub">{% if supervises and not party %}وضعیت پروژه‌هایی که به آن‌ها دسترسی دارید{% else %}وضعیت پروژه‌ها و صورت‌حساب‌های شما{% endif %}</p>
-```
-
-۲) اولین فرزند `<div class="flex items-center gap-2">` سربرگ (و همان div کلاس `flex-wrap` بگیرد):
-
-```django
-            {% if can_request_visit %}<a href="{% url 'projects:portal_visit_request' %}" class="btn btn-primary btn-sm">{% icon "calendar" "w-4 h-4" %} درخواست بازدید</a>{% endif %}
-```
-
-۳) در کارت پروژه، قبل از بج کد پروژه:
-
-```django
-                            {% if project.as_supervisor %}<span class="fb-badge fb-badge-primary">ناظر</span>{% endif %}
-```
-
-۴) قبل از `{% if goods_sales %}`:
-
-```django
-    {% if visit_requests %}
-    <section class="flex flex-col gap-3">
-        <h2 class="fb-section-title">درخواست‌های بازدید شما</h2>
-        {% for v in visit_requests %}
-        <div class="fb-card fb-pad flex items-center justify-between gap-3 flex-wrap">
-            <div class="min-w-0">
-                <p class="font-semibold break-words">{{ v.project_name }}</p>
-                <p class="text-xs fb-muted">تاریخ بازدید: <span class="font-technical">{{ v.visit_date|to_jalali:"%Y/%m/%d" }}</span></p>
-                {% if v.status == "rejected" %}<p class="text-xs text-error mt-1 break-words">دلیل رد: {{ v.reject_reason }}</p>{% endif %}
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-                <span class="fb-badge fb-badge-{{ v.variant }}">{{ v.get_status_display }}</span>
-                {% if v.status == "converted" and v.project_id %}
-                <a href="{% url 'projects:portal_project_progress' v.project_id %}" class="btn btn-soft btn-sm">مشاهده‌ی پروژه</a>
-                {% endif %}
-            </div>
+{% load static custom_tags %}
+{% if active_banners %}
+<section class="fb-banner" aria-label="بنرها" data-banner>
+    <div class="fb-banner-track" data-banner-track>
+        {% for b in active_banners %}
+        <div class="fb-banner-slide fb-banner-slide--{{ b.tone }}" data-banner-slide>
+            {% if b.link_url %}<a href="{{ b.link_url }}" class="fb-banner-body">{% else %}<div class="fb-banner-body">{% endif %}
+                {% if b.image %}<img src="{{ b.image_url }}" alt="{{ b.title }}" class="fb-banner-img"{% if not forloop.first %} loading="lazy"{% endif %}>
+                {% else %}<span class="fb-banner-text">{{ b.title }}</span>{% endif %}
+            {% if b.link_url %}</a>{% else %}</div>{% endif %}
         </div>
         {% endfor %}
-    </section>
+    </div>
+    {% if active_banners|length > 1 %}
+    <div class="fb-banner-controls">
+        <button type="button" class="btn btn-ghost btn-xs btn-square" data-banner-prev aria-label="بنر قبلی">{% icon "chevron-left" "w-4 h-4 rotate-180" %}</button>
+        {% for b in active_banners %}
+        <button type="button" class="fb-banner-dot" data-banner-dot aria-label="بنر {{ forloop.counter|fa_digits }}"{% if forloop.first %} aria-current="true"{% endif %}></button>
+        {% endfor %}
+        <button type="button" class="btn btn-ghost btn-xs btn-square" data-banner-next aria-label="بنر بعدی">{% icon "chevron-left" "w-4 h-4" %}</button>
+        <button type="button" class="btn btn-ghost btn-xs btn-square" data-banner-pause aria-pressed="false" aria-label="توقف یا ادامه‌ی حرکت خودکار">
+            {% icon "pause" "w-4 h-4" %}{% icon "play" "w-4 h-4 hidden" %}
+        </button>
+    </div>
+    {% endif %}
+</section>
+<script src="{% static_v 'js/banner_slider.js' %}" defer></script>
+{% endif %}
+```
+
+#### ۳.۷ جایگاه، context و CSS
+
+**`templates/base.html`**: بلافاصله بعد از `{% endblock %}` بلوک `header` و قبل از `{% block breadcrumbs %}`:
+
+```django
+    {% block banner_slot %}{% include "banners/partials/slot.html" %}{% endblock %}
+```
+
+**`templates/website/public_base.html`**: بلافاصله بعد از خط `{% block header %}…{% endblock %}`:
+
+```django
+    {% block banner_slot %}{% include "banners/partials/slot.html" %}{% endblock %}
+```
+
+**`utils/context_processors.py`**: قبل از `def site_info`:
+
+```python
+NO_BANNER_VIEWS = frozenset({"messenger:chat"})   # چیدمان تمام‌قد گفت‌وگو
+
+
+def _active_banners():
+    from banners.services import active_banners
+    return active_banners()
+```
+
+و در `site_info` بلافاصله قبل از `user = getattr(request, "user", None)`:
+
+```python
+    match = getattr(request, "resolver_match", None)
+    if match is None or match.view_name not in NO_BANNER_VIEWS:
+        ctx["active_banners"] = SimpleLazyObject(_active_banners)   # مهمان هم می‌بیند
+```
+
+**`static/src/input.css`**: دو `@source` بعد از `@source "../js/shop.js";`:
+
+```css
+@source "../js/banner_slider.js";
+@source "../js/banner_dates.js";
+```
+
+و بعد از بلوک `/* ---------- سبد خرید ---------- */`:
+
+```css
+/* ---------- بنر باریک زیر هدر ---------- */
+@layer components {
+  .fb-banner { width: 100%; max-width: 80rem; margin-inline: auto; padding: .5rem 1rem 0; min-width: 0; }
+  @media (min-width: 40rem) { .fb-banner { padding-inline: 1.5rem; } }
+  .fb-banner-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .fb-banner-track::-webkit-scrollbar { display: none; }
+  .fb-banner-slide { --_c: var(--color-primary); flex: 0 0 100%; min-width: 0; height: clamp(3.5rem, 12.5vw, 8rem); scroll-snap-align: start; }
+  .fb-banner-slide--info { --_c: var(--color-info); }
+  .fb-banner-slide--success { --_c: var(--color-success); }
+  .fb-banner-slide--warning { --_c: var(--color-warning); }
+  .fb-banner-body {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden;
+    text-align: center; border-radius: var(--radius-box);
+    background: color-mix(in oklab, var(--_c) 12%, var(--color-base-100));
+    border: 1px solid color-mix(in oklab, var(--_c) 28%, transparent);
+  }
+  a.fb-banner-body:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+  .fb-banner-img { width: 100%; height: 100%; object-fit: cover; }
+  .fb-banner-text {
+    padding: .25rem .75rem; font-size: .875rem; line-height: 1.6; font-weight: 600; overflow: hidden;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  }
+  .fb-banner-controls { display: flex; align-items: center; justify-content: center; gap: .25rem; margin-top: .25rem; }
+  .fb-banner-dot { display: grid; place-items: center; width: 1.25rem; height: 1.5rem; cursor: pointer; }
+  .fb-banner-dot::before { content: ""; width: .5rem; height: .5rem; border-radius: 9999px; background: color-mix(in oklab, var(--color-base-content) 25%, transparent); }
+  .fb-banner-dot[aria-current="true"]::before { background: var(--color-primary); }
+  .fb-banner-dot:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 0; }
+}
+```
+
+**`static/js/banner_slider.js`**
+
+```javascript
+// اسلایدر بنر زیر هدر. فقط وقتی بیش از یک بنر فعال است کاری می‌کند.
+(function () {
+  'use strict';
+  var DELAY = 6000;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll('[data-banner]').forEach(function (root) {
+    var track = root.querySelector('[data-banner-track]');
+    var slides = root.querySelectorAll('[data-banner-slide]');
+    if (!track || slides.length < 2) return;
+    var dots = root.querySelectorAll('[data-banner-dot]');
+    var pauseButton = root.querySelector('[data-banner-pause]');
+    var index = 0, timer = null, settle = null, stopped = !!reduce, hover = false, focused = false;
+
+    function mark(i) {
+      index = i;
+      dots.forEach(function (dot, n) {
+        if (n === i) dot.setAttribute('aria-current', 'true'); else dot.removeAttribute('aria-current');
+      });
+    }
+    // فاصله‌ی واقعی تا اسلاید؛ مستقل از جهت RTL و بدون جابه‌جایی عمودی صفحه
+    function offsetOf(slide) { return slide.getBoundingClientRect().left - track.getBoundingClientRect().left; }
+    function go(i) {
+      var next = (i + slides.length) % slides.length;
+      track.scrollBy({ left: offsetOf(slides[next]), behavior: reduce ? 'auto' : 'smooth' });
+      mark(next);
+    }
+    function schedule() {
+      clearInterval(timer);
+      timer = null;
+      if (stopped || hover || focused || document.hidden) return;
+      timer = setInterval(function () { go(index + 1); }, DELAY);
+    }
+    function paintPause() {
+      if (!pauseButton) return;
+      var icons = pauseButton.querySelectorAll('svg');
+      pauseButton.setAttribute('aria-pressed', String(stopped));
+      if (icons.length === 2) {
+        icons[0].classList.toggle('hidden', stopped);
+        icons[1].classList.toggle('hidden', !stopped);
+      }
+    }
+
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-banner-prev]')) go(index - 1);
+      else if (e.target.closest('[data-banner-next]')) go(index + 1);
+      else if (e.target.closest('[data-banner-pause]')) { stopped = !stopped; paintPause(); }
+      else {
+        var dot = e.target.closest('[data-banner-dot]');
+        if (!dot) return;
+        go(Array.prototype.indexOf.call(dots, dot));
+      }
+      schedule();
+    });
+    root.addEventListener('mouseenter', function () { hover = true; schedule(); });
+    root.addEventListener('mouseleave', function () { hover = false; schedule(); });
+    root.addEventListener('focusin', function () { focused = true; schedule(); });
+    root.addEventListener('focusout', function () { focused = false; schedule(); });
+    document.addEventListener('visibilitychange', schedule);
+    track.addEventListener('scroll', function () {
+      clearTimeout(settle);
+      settle = setTimeout(function () {
+        var best = 0;
+        slides.forEach(function (slide, n) {
+          if (Math.abs(offsetOf(slide)) < Math.abs(offsetOf(slides[best]))) best = n;
+        });
+        mark(best);
+      }, 120);
+    }, { passive: true });
+
+    paintPause();
+    schedule();
+  });
+})();
+```
+
+**`static/js/banner_dates.js`**
+
+```javascript
+// فرم بنر: جابه‌جایی تقویم شمسی و قمری و نمایش معادل. تبدیل فقط در سرور است.
+(function () {
+  'use strict';
+  var form = document.querySelector('[data-banner-form]');
+  if (!form) return;
+  var url = form.getAttribute('data-convert-url');
+  var offset = form.querySelector('[name="hijri_offset"]');
+
+  form.querySelectorAll('[data-date-group]').forEach(function (group) {
+    var prefix = group.getAttribute('data-date-group');
+    var out = group.querySelector('[data-date-equivalent]');
+    function field(name) { return group.querySelector('[name="' + prefix + '_' + name + '"]'); }
+    var jalali = field('date'), seq = 0;
+
+    function calendar() {
+      var checked = group.querySelector('input[type="radio"]:checked');
+      return checked ? checked.value : 'jalali';
+    }
+    function setSelect(select, value) {
+      if (!select.querySelector('option[value="' + value + '"]')) {
+        var option = document.createElement('option');
+        option.value = value;
+        option.textContent = String(value).replace(/\d/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'[d]; });
+        select.appendChild(option);
+      }
+      select.value = value;
+    }
+    function sync() {
+      var ticket = ++seq, mode = calendar();
+      var query = new URLSearchParams({ calendar: mode, offset: offset.value });
+      if (mode === 'jalali') query.set('date', jalali.value);
+      else ['hy', 'hm', 'hd'].forEach(function (k) { query.set(k, field(k).value); });
+      fetch(url + '?' + query.toString(), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (ticket !== seq) return;
+          if (!res.ok) { out.textContent = res.error; return; }
+          if (mode === 'jalali') ['hy', 'hm', 'hd'].forEach(function (k) { setSelect(field(k), res[k]); });
+          else jalali.value = res.jalali;
+          out.textContent = res.label;
+        })
+        .catch(function () { out.textContent = 'تبدیل تاریخ انجام نشد؛ اتصال را بررسی کنید.'; });
+    }
+
+    group.addEventListener('change', function (e) {
+      if (e.target.type === 'radio') {
+        group.querySelectorAll('[data-calendar-panel]').forEach(function (panel) {
+          panel.classList.toggle('hidden', panel.getAttribute('data-calendar-panel') !== calendar());
+        });
+      }
+      if (e.target.type !== 'time') sync();
+    });
+    offset.addEventListener('change', sync);
+  });
+})();
+```
+
+#### ۳.۸ پاک‌سازی رسانه‌ی عمومی
+
+`website/management/commands/prune_public_media.py` را (که در گام صفر خوانده‌ای) با این دو حالت تطبیق بده:
+
+- **حالت الف:** دستور فقط فایل‌هایی را حذف می‌کند که خودِ `website` در جدول‌هایش ثبت کرده است. **هیچ تغییری نده.**
+- **حالت ب:** دستور کل `PUBLIC_MEDIA_ROOT` را پیمایش و هر فایل بی‌ارجاع را حذف می‌کند. در همان نقطه‌ای که مجموعه‌ی نام‌های ارجاع‌شده ساخته می‌شود، نام‌های بنر را اضافه کن:
+
+```python
+from banners.services import referenced_public_names as banner_public_names
+```
+
+```python
+        referenced |= banner_public_names()   # نام متغیر را با مجموعه‌ی واقعی فایل تطبیق بده
+```
+
+اگر مجموعه بر پایه‌ی sha بدون پسوند یا مسیر نسبی است، با همان قالب تبدیل کن. اگر چنین نقطه‌ی واحدی وجود ندارد، **متوقف شو**. تست `test_prune_keeps_banner_image` در هر دو حالت باید سبز باشد.
+
+#### ۳.۹ مایگریشن
+
+```bash
+python manage.py makemigrations banners
+```
+
+انتظار: فقط `Banner` و `HistoricalBanner`.
+
+### گام ۴: پیامک به فهرست شماره‌ها
+
+#### ۴.۱ `notifications/models.py`
+
+فیلد `user` در `Notification` بشود:
+
+```python
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+                             related_name="notifications", verbose_name="گیرنده")
+    recipient_phone = models.CharField(max_length=11, blank=True, verbose_name="شماره‌ی گیرنده (فهرست دلخواه)")
+```
+
+در `Meta` همان مدل، بعد از `indexes`:
+
+```python
+        constraints = [models.CheckConstraint(
+            condition=models.Q(user__isnull=False) | ~models.Q(recipient_phone=""),
+            name="notification_has_recipient")]
+```
+
+متد `__str__` بشود و property زیر آن اضافه شود:
+
+```python
+    def __str__(self):
+        return f"{self.get_notification_type_display()} → {self.user or self.recipient_phone}"
+
+    @property
+    def recipient_label(self):
+        """نام گیرنده برای گزارش‌ها؛ گیرنده‌ی بدون حساب با شماره‌اش."""
+        from utils.jalali import to_fa_digits
+        if not self.user_id:
+            return to_fa_digits(self.recipient_phone) or "—"
+        name = self.user.get_full_name() or self.user.username
+        return f"{name} ({to_fa_digits(self.recipient_phone)})" if self.recipient_phone else name
+```
+
+```bash
+python manage.py makemigrations notifications --name notification_phone_recipient
+```
+
+انتظار: `AddField recipient_phone`، `AlterField user` و `AddConstraint`. هر عملیات دیگر یعنی توقف.
+
+#### ۴.۲ `notifications/broadcast.py`
+
+به importها:
+
+```python
+from typing import NamedTuple
+from utils.jalali import to_fa_digits
+from utils.utils import normalize_phone
+```
+
+بعد از `AUDIENCE_FIELD = {...}`:
+
+```python
+NUMBERS_KIND = "numbers"
+NUMBERS_SMS_ONLY = "فهرست شماره‌های دلخواه فقط برای پیامک است."
+MAX_NUMBERS_CHARS = 20_000
+_MOBILE_RE = re.compile(r"09[0-9]{9}")
+
+
+class PhoneRecipient(NamedTuple):
+    """گیرنده‌ی فهرست دلخواه؛ user فقط اگر شماره متعلق به کاربر فعالی باشد."""
+    phone_number: str
+    user: object = None
+
+    @property
+    def id(self):
+        return self.user.pk if self.user else None
+
+
+def _clean_mobile(line):
+    phone = normalize_phone(line.strip().strip(",،;؛"))
+    if len(phone) == 12 and phone.startswith("98"):
+        phone = "0" + phone[2:]
+    elif len(phone) == 10 and phone.startswith("9"):   # اکسل صفر اول را برمی‌دارد
+        phone = "0" + phone
+    return phone if _MOBILE_RE.fullmatch(phone) else ""
+
+
+def parse_number_list(raw):
+    """هر خط یک شماره. خروجی: شماره‌های یکتا به ترتیب ورود."""
+    raw = raw or ""
+    if len(raw) > MAX_NUMBERS_CHARS:
+        raise ValueError("متن فهرست شماره‌ها بیش از حد طولانی است.")
+    numbers, seen, bad = [], set(), []
+    for index, line in enumerate(raw.splitlines(), start=1):
+        if not line.strip():
+            continue
+        phone = _clean_mobile(line)
+        if not phone:
+            bad.append(index)
+        elif phone not in seen:
+            seen.add(phone)
+            numbers.append(phone)
+    if bad:
+        lines = "، ".join(to_fa_digits(i) for i in bad[:10])
+        raise ValueError(f"شماره‌ی نامعتبر در خط: {lines}")
+    if not numbers:
+        raise ValueError("دست‌کم یک شماره وارد کنید.")
+    if len(numbers) > MAX_SMS_RECIPIENTS:
+        raise ValueError(f"تعداد گیرندگان پیامک بیش از حد مجاز است (حداکثر {to_fa_digits(MAX_SMS_RECIPIENTS)} شماره).")
+    return numbers
+
+
+def number_recipients(numbers):
+    users = {u.phone_number: u for u in
+             get_user_model().objects.filter(is_active=True, phone_number__in=numbers)}
+    return [PhoneRecipient(phone, users.get(phone)) for phone in numbers]
+
+
+def _recipient_fields(recipient):
+    if isinstance(recipient, PhoneRecipient):
+        return {"user": recipient.user, "recipient_phone": recipient.phone_number}
+    return {"user": recipient, "recipient_phone": ""}
+```
+
+در `parse_audience` بعد از شاخه‌ی `all_staff`:
+
+```python
+    if kind == NUMBERS_KIND:
+        return kind, parse_number_list("\n".join(post.getlist("audience_numbers")))
+```
+
+در `audience_label_for` قبل از `return "سایر مخاطبان"`:
+
+```python
+    elif kind == NUMBERS_KIND:
+        return f"لیست شماره‌های خودمان ({to_fa_digits(len(ids))} شماره)"
+```
+
+در `resolve_audience` اولین خطوط بدنه:
+
+```python
+    if kind == NUMBERS_KIND:
+        return number_recipients(ids)   # محدودیت کانال در _draft و create_broadcast
+```
+
+در `calculate_digest` مقدار `"users"` بشود:
+
+```python
+        "users": sorted(i for i in (resolved_user_ids or []) if i is not None),
+```
+
+در `_sms` خط `phone = n.user.phone_number` بشود:
+
+```python
+    phone = n.recipient_phone or (n.user.phone_number if n.user_id else "")
+```
+
+در ابتدای `_push`:
+
+```python
+    if not n.user_id:
+        _mark(n, Notification.Status.FAILED, error="گیرنده حساب کاربری ندارد")
+        return None
+```
+
+در `create_broadcast`، قبل از `if link_path and not validate_link(link_path):`:
+
+```python
+    if audience_kind == NUMBERS_KIND and channel != "sms":
+        raise ValueError(NUMBERS_SMS_ONLY)
+```
+
+و در `bulk_create`:
+
+```python
+        Notification.objects.bulk_create([
+            Notification(
+                notification_type=NotificationType.BROADCAST,
+                title=title if channel == "push" else "پیام همگانی", body=body,
+                real_target_url=link_path or "/", status=Notification.Status.PENDING,
+                broadcast=broadcast, short_code=code, **_recipient_fields(recipient),
+            ) for recipient, code in zip(users, codes)
+        ])
+```
+
+#### ۴.۳ `notifications/broadcast_views.py`
+
+به import از `.broadcast` مقدارهای `NUMBERS_KIND, NUMBERS_SMS_ONLY` اضافه شوند.
+
+در dict برگشتی `_form_state`:
+
+```python
+        "numbers": "\n".join(getlist("audience_numbers")),
+```
+
+در `_draft` بلافاصله قبل از `kind, ids = parse_audience(p)`:
+
+```python
+    if p.get("audience_kind") == NUMBERS_KIND and channel != "sms":
+        raise ValueError(NUMBERS_SMS_ONLY)
+```
+
+در `_hidden_fields` دو خط شرط مخاطب بشوند:
+
+```python
+    if d["audience_kind"] == NUMBERS_KIND:
+        out += [("audience_numbers", phone) for phone in d["audience_ids"]]
+    elif d["audience_kind"] != "all_staff":
+        out += [(AUDIENCE_FIELD[d["audience_kind"]], i) for i in d["audience_ids"]]
+```
+
+در `broadcast_preview` قبل از `return render(...)` پایانی:
+
+```python
+    unregistered = 0
+    if d["audience_kind"] == NUMBERS_KIND:
+        unregistered = sum(1 for r in users if r.user is None)
+```
+
+و در context آن: `"unregistered_count": unregistered,`.
+
+در `_build_detail_table_context`:
+
+```python
+                {"type": "text", "value": n.recipient_label},
+```
+
+(به‌جای `n.user.get_full_name() or n.user.username`) و:
+
+```python
+        search_fields=["user__first_name", "user__last_name", "user__username", "user__phone_number", "recipient_phone"],
+```
+
+#### ۴.۴ تمپلیت‌ها و JS
+
+**`audience_fields.html`**: بعد از label «انتخاب دستی افراد»:
+
+```django
+        {% if prefix == 'sms' %}
+        <label class="fb-choice justify-start"><input type="radio" name="audience_kind" value="numbers" class="sr-only" {% if st.audience_kind == 'numbers' %}checked{% endif %}> لیست شماره‌های خودمان</label>
+        {% endif %}
+```
+
+و قبل از آخرین `</div>` فایل:
+
+```django
+    {% if prefix == 'sms' %}
+    <div data-audience-panel="numbers" class="hidden">
+        <div class="fb-field">
+            <label class="fb-label" for="sms-numbers">شماره‌ها (هر شماره در یک خط)</label>
+            <textarea id="sms-numbers" name="audience_numbers" rows="6" maxlength="20000" dir="ltr" data-number-list
+                      placeholder="09121234567" class="textarea w-full font-technical text-right">{{ st.numbers }}</textarea>
+            <span class="fb-hint"><span data-number-count class="font-technical">۰</span> خط پرشده — حداکثر ۲۰۰ شماره؛ تکراری‌ها یک‌بار ارسال می‌شوند.</span>
+        </div>
+    </div>
     {% endif %}
 ```
 
-**`utils/media_views.py`**: در `_allowed` قبل از `return False` پایانی:
-
-```python
-    if head == "visit-requests":   # پیوست درخواست بازدید؛ فقط کارکنان بررسی‌کننده
-        return can(user, "visit_requests.manage")
-```
-
-**`utils/context_processors.py`**
-
-```python
-def _pending_visit_requests_count():
-    from projects.models import VisitRequest
-    return VisitRequest.objects.filter(status=VisitRequest.Status.PENDING).count()
-```
-
-و بعد از شرط `caps["orders_manage"]`:
-
-```python
-        if caps["visit_requests_manage"]:
-            ctx["new_visit_requests_nav_count"] = SimpleLazyObject(_pending_visit_requests_count)
-```
-
-**`utils/nav_menu.py`**: اولین لینک گروه `projects`:
-
-```python
-        Link("درخواست‌های بازدید", "projects:visit_requests", "visit_requests.manage", "calendar", badge="visits"),
-```
-
-و توضیح فیلد `badge` بشود `# "payments"، "orders" یا "visits"`.
-
-**`templates/utils/partials/nav_items.html`**: قبل از `{% endif %}` زنجیره‌ی بج:
+**`broadcast_preview.html`**: بلافاصله بعد از بسته‌شدن اولین `fb-inset grid grid-cols-2`:
 
 ```django
-                    {% elif link.badge == "visits" and new_visit_requests_nav_count %}
-                    <span class="fb-badge fb-badge-warning">{{ new_visit_requests_nav_count|fa_digits }}</span>
+        {% if audience_kind == "numbers" %}
+        <details class="fb-inset text-xs">
+            <summary class="fb-label cursor-pointer">شماره‌های گیرنده — {{ unregistered_count|fa_digits }} شماره بدون حساب در سامانه</summary>
+            <ul class="grid grid-cols-2 sm:grid-cols-3 gap-1 mt-2">
+                {% for phone in audience_ids %}<li><span dir="ltr" class="font-technical">{{ phone|fa_digits }}</span></li>{% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+```
+
+**`static/js/broadcast_form.js`**: در انتهای تابع `initAudience`:
+
+```javascript
+    var list = form.querySelector('[data-number-list]'), total = form.querySelector('[data-number-count]');
+    if (list && total) {
+      var count = function () {
+        total.textContent = fa(list.value.split('\n').filter(function (line) { return line.trim(); }).length);
+      };
+      list.addEventListener('input', count);
+      count();
+    }
+```
+
+#### ۴.۵ سایر خوانندگان `Notification.user` (مشروط)
+
+خروجی `grep` گام صفر را بررسی کن. قاعده:
+
+- کوئریِ فیلترشده با `user=...` امن است و دست نمی‌خورد.
+- هر جا روی **همه‌ی** اعلان‌ها به `n.user.<چیزی>` دسترسی پایتونی دارد، نمایش نام را با `n.recipient_label` جایگزین کن.
+- سایر دسترسی‌ها (مثل `n.user.phone_number`) با `n.user.phone_number if n.user_id else n.recipient_phone` محافظت شوند.
+- در تمپلیت‌ها `{{ n.recipient_label }}`.
+- در admin، ستون گیرنده‌ای که متد سفارشی دارد همین قاعده را بگیرد و `recipient_phone` به `search_fields` اضافه شود.
+
+تست `test_reports_handle_recipient_without_account` نگهبان این بخش است. اگر خطای آن از فایلی خارج از Edit Whitelist است، متوقف شو.
+
+### گام ۵: منو و ناوبری
+
+**`utils/nav_menu.py`**، گروه `tools`، بعد از `Link("فایل منیجر", ...)`:
+
+```python
+        Link("بنرها", "banners:list", "banners.manage", "image"),
 ```
 
 **`utils/navigation.py`** (فقط افزودن):
 
 ```python
 # PAGE_PARENTS
-    "projects:portal_visit_request": ("home", [], {}),
-    "projects:visit_requests": ("home", [], {}),
-    "projects:visit_request_detail": ("projects:visit_requests", [], {}),
+    "banners:list": ("home", [], {}),
+    "banners:create": ("banners:list", [], {}),
+    "banners:edit": ("banners:list", [], {}),
 # NON_PAGE
-    "projects:supervisor_add", "projects:supervisor_remove", "projects:supervisor_resend",
-    "projects:portal_reverse_geocode", "projects:visit_requests_table",
-    "projects:visit_request_convert", "projects:visit_request_reject",
+    "banners:table", "banners:toggle", "banners:delete", "banners:convert_date",
 # PAGE_LABELS
-    "projects:portal_visit_request": "درخواست بازدید",
-    "projects:visit_requests": "درخواست‌های بازدید",
-    "projects:visit_request_detail": "بررسی درخواست بازدید",
+    "banners:list": "بنرها",
+    "banners:create": "بنر جدید",
+    "banners:edit": "ویرایش بنر",
 # MENU_ROOTS
-    "projects:visit_requests",
-# PORTAL_PAGES
-    "projects:portal_visit_request",
+    "banners:list",
 # PARENT_CAPS
-    "projects:visit_requests": "visit_requests.manage",
+    "banners:list": "banners.manage",
 ```
 
-هیچ‌کدام چندورودی نیستند؛ `MULTI_ENTRY` تغییر نمی‌کند.
-
-**`templates/projects/technician_home.html`**: قبل از `{% if can_manage_inventory %}` مربوط به کارت آمار:
-
-```django
-    {% if caps.visit_requests_manage %}
-    <div class="fb-card fb-pad flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm min-w-0">
-            {% if new_visit_requests_nav_count %}
-            <span class="font-technical font-semibold">{{ new_visit_requests_nav_count|fa_digits }}</span> درخواست بازدید منتظر بررسی
-            {% else %}
-            درخواست بازدید تازه‌ای نیست
-            {% endif %}
-        </p>
-        <a href="{% url 'projects:visit_requests' %}" class="btn btn-soft btn-sm">{% icon "calendar" "w-4 h-4" %} درخواست‌های بازدید</a>
-    </div>
-    {% endif %}
-```
-
-**`dashboard/services.py`**: `VisitRequest` را به import از `projects.models` اضافه کن و در `attention_items` بعد از آیتم `ship_schedule`:
-
-```python
-    visits = (VisitRequest.objects.filter(status=VisitRequest.Status.PENDING)
-              .select_related("party").order_by("created_at"))
-    first = visits.first()
-    add("visit_requests", "درخواست بازدید منتظر بررسی", visits.count(), group="project",
-        url=reverse("projects:visit_requests"), hint="به پروژه تبدیل یا با دلیل رد کنید.",
-        rows=[{"title": f"{v.project_name} — {v.party.name}", "sub": _fa(f"{_since(v.created_at, now)} روز"),
-               "url": reverse("projects:visit_request_detail", args=[v.pk])} for v in visits[:LIST_LIMIT]],
-        oldest_days=days_since(first.created_at, now=now) if first else None)
-```
+**تست‌های منو:** اگر `utils/tests_ux_p2.py` فهرست دقیق دارد، برای مدیر `banners:list` و (در صورت assert منوی «ثبت جدید») `inventory:stock_movement_new` و `inventory:stock_transfer_new` را به فهرست مورد انتظار اضافه کن.
 
 ---
 
-## ۸. تست‌ها
+## ۸. تست‌های خودکار
 
-تست‌ها عمداً کم‌اند. تست تازه‌ی دیگری ننویس.
-
-**فایل تازه `projects/tests_supervisors_visits.py`**
+### `catalog/tests_category_picker.py`
 
 ```python
+from django.core.cache import cache
+from django.test import TestCase
+from django.urls import reverse
+
+from catalog import categories
+from catalog.models import Item, ItemCategory
+
+
+class CategoryPickerTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.root = ItemCategory.objects.create(name="کانال‌کشی")
+        self.child = ItemCategory.objects.create(name="دریچه", parent=self.root)
+        self.leaf = ItemCategory.objects.create(name="دریچه سقفی", parent=self.child)
+        self.other = ItemCategory.objects.create(name="هواکش")
+        self.secret = ItemCategory.objects.create(name="دسته‌ی محرمانه")
+        for category, name, shown in ((self.leaf, "کالای برگ", True), (self.other, "کالای هواکش", True),
+                                      (self.secret, "کالای مخفی", False)):
+            Item.objects.create(name=name, item_type=Item.ItemType.PART, unit=Item.Unit.PIECE,
+                                category=category, show_to_clients=shown)
+        self.url = reverse("catalog:item_list")
+
+    def ids(self, nodes):
+        return {n["id"] for n in nodes}
+
+    def test_row_and_back_path(self):
+        top = categories.context("pub", None)
+        self.assertEqual(self.ids(top["row"]), {self.root.pk, self.other.pk})
+        self.assertIsNone(top["back_id"])
+        first = categories.context("pub", self.root.pk)
+        self.assertEqual((self.ids(first["row"]), first["back_id"]), ({self.child.pk}, None))
+        second = categories.context("pub", self.child.pk)
+        self.assertEqual((self.ids(second["row"]), second["back_id"]), ({self.leaf.pk}, self.root.pk))
+        leaf = categories.context("pub", self.leaf.pk)
+        self.assertEqual((self.ids(leaf["row"]), leaf["back_id"]), ({self.leaf.pk}, self.child.pk))
+        self.assertEqual(leaf["open_ids"], {self.root.pk, self.child.pk})
+
+    def test_page_has_dialog_tree_and_no_old_menu(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'id="category-dialog"')
+        self.assertContains(response, f'data-cat-pick="{self.leaf.pk}"')
+        self.assertContains(response, f'data-cat-toggle="cat-sub-{self.root.pk}"')
+        self.assertNotContains(response, f'data-cat-toggle="cat-sub-{self.other.pk}"')
+        self.assertNotContains(response, "data-cat-nav")
+        self.assertNotContains(response, '<select name="cat"')
+        self.assertNotContains(response, "دسته‌ی محرمانه")
+
+    def test_filters_are_kept(self):
+        response = self.client.get(self.url, {"q": "کالا", "price": "none", "cat": self.child.pk})
+        self.assertContains(response, "کالای برگ")
+        self.assertNotContains(response, "کالای هواکش")
+        self.assertContains(response, f'name="cat" value="{self.child.pk}" data-cat-input')
+        self.assertContains(response, f'price=none&amp;cat={self.leaf.pk}"')
+```
+
+### `inventory/tests_manager_access.py`
+
+```python
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import User
+from catalog.models import Item
+from core.models import Specialty
+from inventory.models import Warehouse
+from inventory.services import receive_stock, stock_by_warehouse
+
+
+class ManagerInventoryAccessTests(TestCase):
+    def setUp(self):
+        self.main = Warehouse.objects.create(name="مرکزی", is_default=True)
+        self.second = Warehouse.objects.create(name="دوم")
+        self.item = Item.objects.create(name="ورق", item_type=Item.ItemType.MATERIAL, unit=Item.Unit.PIECE)
+        self.manager = self.make("mgr", User.Role.ADMIN)
+        self.keeper = self.make("keeper", User.Role.EMPLOYEE, "انباردار")
+        self.accountant = self.make("acc", User.Role.EMPLOYEE, "حسابدار")
+        self.tech = self.make("tech", User.Role.EMPLOYEE)
+        self.customer = self.make("client", User.Role.CLIENT)
+
+    def make(self, username, role, specialty=None):
+        user = User.objects.create_user(username=username, password="pw", role=role)
+        if specialty:
+            user.specialties.add(Specialty.objects.get_or_create(name=specialty)[0])
+        return user
+
+    def pages(self):
+        return [reverse("inventory:stock_movement_new"), reverse("inventory:stock_transfer_new"),
+                reverse("inventory:bulk_opening"), reverse("inventory:bulk_reconciliation"),
+                reverse("inventory:bulk_template", args=["opening"]), reverse("inventory:stock_table"),
+                reverse("inventory:warehouse_list"), reverse("inventory:item_edit", args=[self.item.pk])]
+
+    def test_access_matrix(self):
+        for user, allowed in ((self.manager, True), (self.keeper, True), (self.accountant, True),
+                              (self.tech, False), (self.customer, False)):
+            self.client.force_login(user)
+            for url in self.pages():
+                with self.subTest(user=user.username, url=url):
+                    self.assertEqual(self.client.get(url).status_code, 200 if allowed else 302)
+
+    def test_manager_can_open_transfer_and_delete(self):
+        self.client.force_login(self.manager)
+        self.client.post(reverse("inventory:stock_movement_new"), {
+            "kind": "opening", "item_id": self.item.pk, "qty": "5", "unit_cost": "1000",
+            "notes": "اولیه", "warehouse_id": self.main.pk})
+        self.client.post(reverse("inventory:stock_transfer_new"), {
+            "from_warehouse_id": self.main.pk, "to_warehouse_id": self.second.pk,
+            "item_id": self.item.pk, "qty": "2", "notes": "جابه‌جایی"})
+        stock = stock_by_warehouse([self.item.pk])[self.item.pk]
+        self.assertEqual((stock[self.main.pk], stock[self.second.pk]), (3, 2))
+        unused = Item.objects.create(name="بی‌استفاده", item_type=Item.ItemType.PART, unit=Item.Unit.PIECE)
+        self.client.post(reverse("inventory:item_toggle_active", args=[unused.pk]))
+        unused.refresh_from_db()
+        self.assertFalse(unused.is_active)
+        self.client.post(reverse("inventory:item_delete", args=[unused.pk]))
+        self.assertFalse(Item.objects.filter(pk=unused.pk).exists())
+
+    def test_manager_sees_stock_actions(self):
+        receive_stock(item=self.item, warehouse=self.main, qty=1, unit_cost=10, received_at=timezone.now())
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("finance:accounting_inventory"))
+        self.assertContains(response, reverse("inventory:stock_movement_new"))
+        self.assertContains(response, reverse("inventory:bulk_opening"))
+```
+
+### `banners/tests.py`
+
+```python
+import os
 import shutil
 import tempfile
-from datetime import timedelta
-from unittest.mock import patch
+import time
+from datetime import date, timedelta
+from pathlib import Path
 
+from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from core.models import Party, Specialty
-from finance.models import Invoice
-from notifications.models import ChannelPolicy, Notification, NotificationPolicy, NotificationType
-from notifications.services import create_notification
-from projects import supervisors, visit_requests
-from projects.models import (
-    PartySupervisor, Project, ProjectFile, ProjectStage, StageApproval, StageKind, VisitRequest,
-    WorkflowStepTemplate, WorkflowTemplate,
-)
-from utils.jalali import jalali_str
+from core.models import Specialty
 from utils.test_helpers import make_image_file
 
-SEND = "utils.sms.SMSService.send_pattern"
+from banners import calendars, services
+from banners.models import Banner
 
 
-def future_day():
-    return jalali_str(timezone.localdate() + timedelta(days=2), fmt="%Y/%m/%d", persian=False)
+class CalendarTests(TestCase):
+    def test_known_dates_and_round_trip(self):
+        self.assertEqual(calendars.hijri_to_gregorian(1445, 1, 1), date(2023, 7, 19))
+        self.assertEqual(calendars.hijri_to_gregorian(1445, 1, 1, offset=1), date(2023, 7, 20))
+        self.assertEqual(services.resolve_day(calendar="jalali", jalali_raw="۱۴۰۵/۱۰/۰۷"), date(2026, 12, 28))
+        for step in range(0, 1200):
+            day = date(2025, 1, 1) + timedelta(days=step)
+            for offset in (-2, 0, 2):
+                parts = calendars.gregorian_to_hijri(day, offset)
+                self.assertEqual(calendars.hijri_to_gregorian(*parts, offset=offset), day)
+        with self.assertRaises(ValueError):
+            calendars.hijri_to_gregorian(1448, 2, 30)
 
 
 class Base(TestCase):
     def setUp(self):
-        self.internal, _ = Party.objects.get_or_create(
-            is_internal=True, defaults={"name": "داخلی", "entity_type": "company"})
-        self.party = Party.objects.create(name="کارفرما", phone_number="09120000001", is_client=True)
-        self.owner = User.objects.create_user(
-            username="09120000001", password="pw", role=User.Role.CLIENT,
-            phone_number="09120000001", party=self.party)
-        self.project = Project.objects.create(
-            name="برج", partner=self.internal, owner=self.party, status=Project.Status.IN_PROGRESS)
-        self.tpl = WorkflowTemplate.objects.create(name="آزمایشی")
-
-    def stage(self, order, title, kind, status, **step_fields):
-        step = WorkflowStepTemplate.objects.create(
-            template=self.tpl, order=order, title=title, kind=kind, **step_fields)
-        return ProjectStage.objects.create(
-            project=self.project, step_template=step, order=order, title=title, kind=kind, status=status)
-
-    def add(self, phone):
-        return supervisors.add_supervisor(
-            project=self.project, actor=self.owner, full_name="ناظر آزمایشی", phone_raw=phone)
-
-    def supervisor(self):
-        self.add("09120000002")
-        return User.objects.get(phone_number="09120000002")
-
-
-class SupervisorTests(Base):
-    def test_invite_conflicts_and_limit(self):
-        with patch("projects.supervisors.sms_template_ready", return_value=True), \
-                patch(SEND, return_value={"success": True}) as send, \
-                self.captureOnCommitCallbacks(execute=True):
-            self.add("09120000002")
-        user = User.objects.get(phone_number="09120000002")
-        self.assertIsNone(user.party_id)
-        self.assertEqual(send.call_args.args[1], "project_supervisor_invite")
-        self.assertTrue(user.check_password(send.call_args.kwargs["password"]))
-        note = Notification.objects.get(notification_type=NotificationType.SUPERVISOR_INVITED)
-        self.assertEqual(note.extra_data["password"], "")
-
-        User.objects.create_user(username="boss", password="pw", role=User.Role.ADMIN, phone_number="09120000003")
-        with self.assertRaises(ValueError):
-            self.add("09120000003")
-        other = Party.objects.create(name="دیگری", phone_number="09120000009", is_client=True)
-        foreign = PartySupervisor.objects.create(
-            party=other, user=user, full_name="بیگانه", phone_number="09120000002")
-        with self.assertRaises(ValueError):
-            supervisors.add_supervisor(project=self.project, actor=self.owner, supervisor_id=foreign.pk)
-
-        self.add("09120000004")
-        self.add("09120000005")
-        with self.assertRaises(ValueError):
-            self.add("09120000006")
-
-    def test_supervisor_sees_no_money(self):
-        pay = self.stage(1, "تایید پیش‌فاکتور و پرداخت", StageKind.GENERIC,
-                         ProjectStage.Status.WAITING_APPROVAL, requires_payment_selection=True)
-        design = self.stage(2, "تایید طرح", StageKind.GENERIC, ProjectStage.Status.WAITING_APPROVAL)
-        money = StageApproval.objects.create(stage=pay, sent_to_party=self.party)
-        plain = StageApproval.objects.create(stage=design, sent_to_party=self.party)
-        invoice = Invoice.objects.create(
-            project=self.project, number="INV-T-1", billed_party=self.party,
-            issue_date=timezone.localdate(), total_amount=7654321)
-        self.client.force_login(self.supervisor())
-
-        for url in (reverse("home"),
-                    reverse("projects:portal_project_progress", args=[self.project.pk]),
-                    reverse("projects:portal_stage_approval", args=[plain.pk])):
-            response = self.client.get(url)
-            self.assertEqual(response.status_code, 200)
-            self.assertNotContains(response, "۷,۶۵۴,۳۲۱")
-            self.assertNotContains(response, "تایید پیش‌فاکتور و پرداخت")
-
-        self.assertEqual(self.client.get(reverse("projects:portal_stage_approval", args=[money.pk])).status_code, 404)
-        for name in ("finance:portal_invoice_detail", "finance:portal_invoice_pdf"):
-            self.assertIn(self.client.get(reverse(name, args=[invoice.uuid])).status_code, (302, 403, 404))
-        self.assertEqual(self.client.get(
-            reverse("projects:staff_project_overview", args=[self.project.pk])).status_code, 404)
-        self.assertEqual(self.client.post(
-            reverse("projects:supervisor_add", args=[self.project.pk]),
-            {"full_name": "x", "phone_number": "09120000007"}).status_code, 404)
-
-    def test_supervisor_sets_schedule_and_never_gets_event_sms(self):
-        ship = self.stage(1, "زمان ارسال", StageKind.SHIP_SCHEDULE, ProjectStage.Status.IN_PROGRESS)
-        user = self.supervisor()
-        NotificationPolicy.objects.update_or_create(
-            notification_type=NotificationType.SUPERVISOR_UPDATE,
-            defaults={"channel_policy": ChannelPolicy.SMS_ONLY})
-        with patch(SEND) as send:
-            create_notification(notification_type=NotificationType.SUPERVISOR_UPDATE, user=user,
-                                title="x", body="y", real_target_url="/")
-        send.assert_not_called()
-        self.client.force_login(user)
-        self.client.post(reverse("projects:portal_delivery_schedule", args=[ship.pk]),
-                         {"delivery_date": future_day(), "delivery_time": "10:00"})
-        ship.refresh_from_db()
-        self.assertEqual(ship.status, ProjectStage.Status.DONE)
-
-
-class VisitRequestTests(Base):
-    def setUp(self):
-        super().setUp()
+        cache.clear()
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, True)
-        override = override_settings(MEDIA_ROOT=media)
+        override = override_settings(PUBLIC_MEDIA_ROOT=Path(media))
         override.enable()
         self.addCleanup(override.disable)
-        WorkflowTemplate.objects.update(is_default=False)
-        default = WorkflowTemplate.objects.create(name="پیش‌فرض آزمایشی", is_default=True)
-        WorkflowStepTemplate.objects.create(template=default, order=1, title="بازدید", kind=StageKind.VISIT)
-        specialty, _ = Specialty.objects.get_or_create(name="پذیرش")
-        self.intake = User.objects.create_user(username="intake", password="pw", role=User.Role.EMPLOYEE)
-        self.intake.specialties.add(specialty)
+        self.media = Path(media)
+        self.manager = User.objects.create_user(username="mgr", password="pw", role=User.Role.ADMIN)
+        self.accountant = User.objects.create_user(username="acc", password="pw", role=User.Role.EMPLOYEE)
+        self.accountant.specialties.add(Specialty.objects.get_or_create(name="حسابدار")[0])
+        self.customer = User.objects.create_user(username="cl", password="pw", role=User.Role.CLIENT)
 
-    def make(self, **extra):
-        data = {"actor": self.owner, "project_name": "ویلا", "address_text": "مشهد", "date_raw": future_day()}
+    def data(self, **extra):
+        data = {"title": "تعطیلات", "tone": "warning", "link_url": "/products/", "hijri_offset": "0",
+                "priority": "1", "is_active": "1",
+                "start_calendar": "hijri", "start_hy": "1445", "start_hm": "1", "start_hd": "1", "start_time": "00:00",
+                "end_calendar": "jalali", "end_date": "۱۴۰۵/۱۰/۰۷", "end_time": "23:59"}
         data.update(extra)
-        return visit_requests.create_visit_request(**data)
+        return data
 
-    def convert(self, obj):
-        return visit_requests.convert_visit_request(
-            request_id=obj.pk, actor=self.intake, project_name="ویلا", date_raw=future_day())
+    def banner(self, title, start_delta, end_delta, **extra):
+        now = timezone.now()
+        return Banner.objects.create(title=title, starts_at=now + timedelta(hours=start_delta),
+                                     ends_at=now + timedelta(hours=end_delta), **extra)
 
-    def test_convert_once(self):
-        obj = self.make(files=[make_image_file()])
-        project = self.convert(obj)
-        obj.refresh_from_db()
-        self.assertEqual(obj.status, VisitRequest.Status.CONVERTED)
-        stage = project.stages.get()
-        self.assertEqual((stage.kind, stage.status), (StageKind.VISIT, ProjectStage.Status.IN_PROGRESS))
-        self.assertEqual((project.owner, project.location.address_text), (self.party, "مشهد"))
-        self.assertEqual(ProjectFile.objects.filter(stage=stage).count(), 1)
-        count = Project.objects.count()
-        with self.assertRaises(ValueError):
-            self.convert(obj)
-        self.assertEqual(Project.objects.count(), count)
 
-    def test_validation_reject_and_access(self):
+class BannerRulesTests(Base):
+    def test_create_with_both_calendars(self):
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse("banners:create"), self.data(), HTTP_X_FB_DIALOG="1")
+        self.assertTrue(response.json()["ok"])
+        obj = Banner.objects.get()
+        self.assertEqual(timezone.localtime(obj.starts_at).date(), date(2023, 7, 19))
+        self.assertEqual(timezone.localtime(obj.ends_at).date(), date(2026, 12, 28))
+
+    def test_validation(self):
+        for bad in ({"title": " "}, {"link_url": "javascript:alert(1)"}, {"link_url": "//evil.test"},
+                    {"end_date": "۱۴۰۰/۰۱/۰۱"}, {"start_hm": "13"}, {"hijri_offset": "9"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                services.save_banner(actor=self.manager, data=self.data(**bad))
         with self.assertRaises(ValueError):
-            self.make(address_text="")
-        obj = self.make()
-        self.client.force_login(self.owner)
-        self.assertEqual(self.client.get(reverse("projects:visit_requests")).status_code, 404)
+            services.save_banner(actor=self.accountant, data=self.data())
+        self.assertFalse(Banner.objects.exists())
+
+    def test_only_manager_reaches_pages(self):
+        url = reverse("banners:list")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        for user, code in ((self.manager, 200), (self.accountant, 404), (self.customer, 404)):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, code)
+            self.assertEqual(self.client.get(reverse("banners:create")).status_code, code)
+
+    def test_menu_item_only_for_manager(self):
+        href = f'href="{reverse("banners:list")}"'
+        self.client.force_login(self.manager)
+        self.assertContains(self.client.get(reverse("notifications:center")), href)
+        self.client.force_login(self.accountant)
+        self.assertNotContains(self.client.get(reverse("notifications:center")), href)
+
+    def test_window_and_slider(self):
+        urls = [reverse("website:articles"), reverse("catalog:service_list")]
+        for url in urls:
+            self.assertNotContains(self.client.get(url), "data-banner")
+        self.banner("آینده", 1, 2)
+        self.banner("گذشته", -3, -1)
+        self.banner("خاموش", -1, 1, is_active=False)
+        self.banner("فعال اول", -1, 1, priority=2)
+        for url in urls:
+            response = self.client.get(url)
+            self.assertContains(response, "فعال اول")
+            for hidden in ("آینده", "گذشته", "خاموش", "data-banner-dot"):
+                self.assertNotContains(response, hidden)
+        self.banner("فعال دوم", -1, 1)
+        self.assertEqual([b.title for b in services.active_banners()], ["فعال اول", "فعال دوم"])
+        self.assertContains(self.client.get(urls[0]), "data-banner-dot")
+
+    def test_prune_keeps_banner_image(self):
+        obj = services.save_banner(actor=self.manager, data=self.data(), uploaded=make_image_file())
+        self.assertRegex(obj.image, r"^[0-9a-f]{64}\.(webp|png|jpg)$")
+        path = self.media / obj.image
+        self.assertTrue(path.is_file())
+        old = time.time() - 30 * 86400
+        os.utime(path, (old, old))
+        call_command("prune_public_media", days=14)
+        self.assertTrue(path.is_file())
+```
+
+### `notifications/tests_number_list.py`
+
+اگر `dashboard:notification_detail` با `uuid` است، `args=[row.uuid]` بگذار.
+
+```python
+from unittest.mock import patch
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+
+from accounts.models import User
+from notifications.broadcast import NUMBERS_SMS_ONLY, parse_number_list, run_process_broadcasts
+from notifications.models import Broadcast, Notification
+from utils.jalali import to_fa_digits
+from utils.sms import SMSService
+
+MEMBER, GUEST = "09120000002", "09350000000"
+
+
+@override_settings(SMS_FREE_TEXT_ENABLED=True, BROADCAST_DRY_RUN=False)
+class NumberListTests(TestCase):
+    def setUp(self):
+        self.boss = User.objects.create_superuser(username="boss", password="pw", phone_number="09120000001")
+        self.member = User.objects.create_user(username="member", password="pw", phone_number=MEMBER)
+        self.client.force_login(self.boss)
+        self.url = reverse("notifications:broadcast_preview")
+
+    def preview(self, numbers, **extra):
+        data = {"channel": "sms", "body": "سلام", "audience_kind": "numbers",
+                "audience_numbers": numbers, "action": "preview", **extra}
+        return self.client.post(self.url, data)
+
+    def confirm(self, preview, numbers=None):
+        data = {}
+        for name, value in preview.context["hidden"]:
+            data.setdefault(name, []).append(value)
+        if numbers is not None:
+            data["audience_numbers"] = numbers
+        data.update(digest=preview.context["digest"], action="confirm_send")
+        return self.client.post(self.url, data)
+
+    def send(self):
+        with patch.object(SMSService, "send_text", return_value={"success": True, "message_id": 7}) as mock:
+            run_process_broadcasts()
+        return sorted(call.kwargs["mobile"] for call in mock.call_args_list)
+
+    def test_parsing(self):
+        raw = "۰۹۱۲۰۰۰۰۰۰۲\n+989350000000\n9350000000\n\n0912 000 0003,"
+        self.assertEqual(parse_number_list(raw), [MEMBER, GUEST, "09120000003"])
+        with self.assertRaisesMessage(ValueError, "خط: ۲"):
+            parse_number_list(f"{MEMBER}\nabc")
         with self.assertRaises(ValueError):
-            visit_requests.reject_visit_request(request_id=obj.pk, actor=self.intake, reason=" ")
-        visit_requests.reject_visit_request(request_id=obj.pk, actor=self.intake, reason="خارج از محدوده")
-        self.assertContains(self.client.get(reverse("home")), "خارج از محدوده")
+            parse_number_list("\n".join(f"0935{i:07d}" for i in range(201)))
+        with self.assertRaises(ValueError):
+            parse_number_list("  \n ")
+
+    def test_preview_confirm_and_queue(self):
+        preview = self.preview(f"{MEMBER}\n{GUEST}\n{GUEST}")
+        self.assertEqual(preview.context["recipients_count"], 2)
+        self.assertEqual(preview.context["unregistered_count"], 1)
+        self.assertEqual(self.confirm(preview).status_code, 302)
+        broadcast = Broadcast.objects.get()
+        self.assertEqual((broadcast.audience_kind, broadcast.recipients_count), ("numbers", 2))
+        self.assertEqual(dict(Notification.objects.values_list("recipient_phone", "user_id")),
+                         {MEMBER: self.member.pk, GUEST: None})
+        self.assertEqual(self.send(), [MEMBER, GUEST])
+        self.assertEqual(Notification.objects.filter(status=Notification.Status.SMS_SENT).count(), 2)
+
+    def test_changed_numbers_break_digest(self):
+        preview = self.preview(f"{MEMBER}\n{GUEST}")
+        response = self.confirm(preview, numbers=[MEMBER, "09350000001"])
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Broadcast.objects.exists())
+
+    def test_push_rejects_number_list(self):
+        response = self.preview(GUEST, channel="push", title="x")
+        self.assertIn(NUMBERS_SMS_ONLY, [str(m) for m in response.context["messages"]])
+        self.assertFalse(Broadcast.objects.exists())
+
+    def test_reports_handle_recipient_without_account(self):
+        self.confirm(self.preview(GUEST))
+        broadcast, row = Broadcast.objects.get(), Notification.objects.get()
+        for url in (reverse("notifications:broadcast_detail", args=[broadcast.pk]),
+                    reverse("notifications:broadcast_detail_table", args=[broadcast.pk])):
+            self.assertContains(self.client.get(url), to_fa_digits(GUEST))
+        for url in (reverse("notifications:broadcast_history"),
+                    reverse("dashboard:notifications"), reverse("dashboard:notifications_table"),
+                    reverse("dashboard:notification_detail", args=[row.pk]),
+                    reverse("admin:notifications_notification_changelist"),
+                    reverse("admin:notifications_notification_change", args=[row.pk])):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_retry_failed(self):
+        self.confirm(self.preview(GUEST))
+        Notification.objects.update(status=Notification.Status.FAILED)
+        self.client.post(reverse("notifications:broadcast_retry", args=[Broadcast.objects.get().pk]))
+        self.assertEqual(self.send(), [GUEST])
 ```
 
 ```bash
-python manage.py test projects.tests_supervisors_visits -v 2
+python manage.py test catalog.tests_category_picker inventory.tests_manager_access banners notifications.tests_number_list -v 2 --noinput
 ```
 
-### تست‌های Mutation دستی (۴ مورد)
+### تست‌های Mutation دستی
 
-هر تغییر را موقتاً اعمال کن، تست را اجرا کن و مطمئن شو **قرمز** می‌شود. بعد همان خط را **دستی** برگردان (از `git checkout` و `restore` استفاده نکن).
+هر تغییر را موقتاً اعمال کن، تست را اجرا کن، مطمئن شو **قرمز** می‌شود و همان خط را دستی برگردان (بدون `git checkout` و `restore`).
 
-| # | تغییر موقت | تستی که باید بشکند |
+| # | تغییر موقت | باید بشکند |
 |---|---|---|
-| M1 | `is_financial_stage` همیشه `False` برگرداند | `test_supervisor_sees_no_money` |
-| M2 | در `portal_stage_approval`: `invoice = getattr(project, "invoice", None)` برای ناظر هم | `test_supervisor_sees_no_money` |
-| M3 | حذف شرط `MAX_PER_PROJECT` | `test_invite_conflicts_and_limit` |
-| M4 | حذف شرط `status != PENDING` در `_locked_pending` | `test_convert_once` |
+| M1 | `back_id` همیشه `None` | `test_row_and_back_path` |
+| M2 | برگرداندن `inventory.manage` به قاعده‌ی قبلی | `test_access_matrix` |
+| M3 | حذف `ends_at__gt` از `active_banners` | `test_window_and_slider` |
+| M4 | `banners.manage` برابر `_manager_or_accountant` | `test_only_manager_reaches_pages` |
+| M5 | حذف شرط `phone not in seen` (همه اضافه شوند) | `test_parsing` |
+| M6 | در `_sms`: `phone = n.user.phone_number if n.user_id else ""` | `test_preview_confirm_and_queue` |
+| M7 | حذف کلید `"ids"` از `calculate_digest` | `test_changed_numbers_break_digest` |
+| M8 | فقط در حالت ب: حذف خط `banner_public_names()` | `test_prune_keeps_banner_image` |
 
 اگر موردی سبز ماند، گزارش بده.
 
 ---
 
-## ۹. مستندات
-
-**`docs/SMS_TEMPLATES.md`**: یک ردیف به جدول «در انتظار ساخت»:
-
-```markdown
-| `project_supervisor_invite` | طرف‌حساب شخصی را ناظر پروژه می‌کند، یا «ارسال پیامک ورود» را می‌زند | PROJECT، username، password، LINK |
-```
-
-و زیر جدول:
-
-```markdown
-`project_supervisor_invite`: کد و اتصال آماده است. بعد از تأیید قالب فقط کد عددی را در `pattern_code` داخل
-`notifications/sms_patterns.py` بگذارید و برنامه را ری‌استارت کنید. نام پارامترها عیناً همین‌ها باشد.
-تا آن زمان پیامک نمی‌رود و رمزی ساخته نمی‌شود؛ ناظر با «ورود با کد» وارد می‌شود.
-اگر حساب از قبل رمز داشته باشد، رمز عوض نمی‌شود. پیامک مراحل فقط برای طرف‌حساب می‌رود و ناظر فقط پوش می‌گیرد.
-```
-
-**`README.md`**: قبل از «قوانین طلایی طراحی»:
-
-```markdown
-## ناظر پروژه
-- طرف‌حساب صورت‌حساب هر پروژه تا ۳ ناظر تعیین می‌کند؛ ناظرها برای پروژه‌های بعدی ذخیره می‌مانند.
-- ناظر پیشرفت و فایل‌های مشتری را می‌بیند و زمان ارسال، دریافت، نصب و تاییدهای غیرمالی را ثبت می‌کند.
-- ناظر هیچ فاکتور، مبلغ، پرداخت یا مرحله‌ی مالی را نمی‌بیند و ناظر مدیریت نمی‌کند.
-- با `ProjectParticipant` («ناظر» اجرایی) فرق دارد. منطق فقط در `projects/supervisors.py` است.
-
-## درخواست بازدید
-- مشتریِ دارای طرف‌حساب از صفحه‌ی خانه درخواست می‌دهد (نام، آدرس یا نقشه، تاریخ، پیوست اختیاری).
-- مدیر، حسابدار و پذیرش (قابلیت `visit_requests.manage`) آن را در `/staff/visit-requests/` به پروژه تبدیل یا با دلیل رد می‌کنند.
-- منطق فقط در `projects/visit_requests.py` است.
-```
-
----
-
-## ۱۰. دروازه‌ی کیفیت
+## ۹. دروازه‌ی کیفیت
 
 ```bash
 pnpm run build
+grep -c "fb-banner\|fb-tree\|fb-cat-circle" static/dist/output.css
+for f in shop banner_slider banner_dates broadcast_form; do node --check static/js/$f.js; done
 python manage.py makemigrations --check --dry-run
 python manage.py check
-python manage.py test
+python manage.py test --noinput
+
 python manage.py shell -c "
 from utils.navigation import PAGE_PARENTS, NON_PAGE
-names = 'supervisor_add supervisor_remove supervisor_resend portal_visit_request portal_reverse_geocode visit_requests visit_requests_table visit_request_detail visit_request_convert visit_request_reject'.split()
-missing = [n for n in names if f'projects:{n}' not in PAGE_PARENTS and f'projects:{n}' not in NON_PAGE]
+names = 'list table create edit toggle delete convert_date'.split()
+missing = [n for n in names if f'banners:{n}' not in PAGE_PARENTS and f'banners:{n}' not in NON_PAGE]
 print(missing or 'navigation OK')"
-grep -nE "confirm\(|alert\(|prompt\(|hx-confirm|form-control|label-text|-bordered|font-black|rounded-(xl|2xl|3xl)" templates/projects/portal_visit_request.html templates/projects/visit_request_list.html templates/projects/visit_request_detail.html templates/projects/portal_progress.html
-git diff -U0 | grep -nE "^\+.*(\.role ==|\.role in|is_staff)"
-git diff --stat -- static/src/input.css
+
+grep -nE "@source \"\.\./js/(shop|banner_slider|banner_dates|broadcast_form)\.js\"" static/src/input.css
+grep -rnE "form-control|label-text|-bordered|tabs-boxed|font-black|rounded-(xl|2xl|3xl)|flex-shrink-0|flex-grow|type=\"number\"|onclick=|confirm\(|alert\(|hx-confirm" templates/banners templates/catalog/list.html templates/catalog/partials/category_*.html static/js/banner_*.js
+grep -rn "category_nav\|data-cat-nav\|fb-cat-panel" templates static/js static/src
+git diff -U0 -- . ':!brief.md' | grep -nE "^\+.*(\.role ==|\.role in|is_staff)"
 git status --porcelain
 git diff --stat
 ```
 
 انتظار:
-- همه‌ی تست‌ها سبز و تعدادشان برابر خط پایه به‌اضافه‌ی ۵.
-- grep دیزاین خالی.
-- تنها نتیجه‌ی grep نقش، خط `is_customer_account` است.
-- `input.css` بدون تغییر.
-- هیچ فایلی خارج از Edit Whitelist در `git status` نباشد. خروجی build اگر در Git ردیابی می‌شود، گزارش شود.
+- `navigation OK`.
+- هر چهار خط `@source` پیدا شوند (اگر `broadcast_form.js` قبلاً هست، همان کافی است).
+- سه `grep` ممنوعیت‌ها خالی باشند.
+- همه‌ی تست‌ها سبز باشند و تعدادشان برابر خط پایه به‌اضافه‌ی تست‌های تازه.
+- فایلی خارج از Edit Whitelist تغییر نکرده باشد. اگر `dump.rdb` با اجرای تست عوض شد، دست نزن و گزارش کن.
 
-## ۱۱. تست دستی (فقط روی دیتابیس محلی)
+---
+
+## ۱۰. تست دستی (فقط دیتابیس محلی)
+
+ارسال آزمایشی را با `BROADCAST_DRY_RUN=True` در محیط shell اجرا کن (بدون باز کردن `.env`). اگر دیتابیس محلی نیست، تست دستی را اجرا نکن.
 
 ```bash
 python manage.py migrate
-python manage.py setup_workflow_v3 --make-default
-python manage.py setup_notification_policies
-python manage.py runserver
+BROADCAST_DRY_RUN=True python manage.py runserver
 ```
 
-- [ ] طرف‌حساب وارد می‌شود و در خانه دکمه‌ی «درخواست بازدید» را می‌بیند.
-- [ ] فرم بدون آدرس و نقشه خطا می‌دهد و ورودی‌ها و فایل‌ها پاک نمی‌شوند.
-- [ ] کلیک روی نقشه آدرس را پر می‌کند (با `NESHAN_SERVICE_KEY`) و «موقعیت من» کار می‌کند.
-- [ ] درخواست با عکس و PDF ثبت می‌شود و در خانه «در انتظار بررسی» است.
-- [ ] پذیرش، حسابدار و مدیر آیتم منو و شمارنده را می‌بینند؛ تکنسین عادی آدرس صفحه را بزند ۴۰۴ می‌گیرد.
-- [ ] «تبدیل به پروژه» پروژه‌ای با مرحله‌ی بازدید، تاریخ، موقعیت و پیوست‌ها می‌سازد.
-- [ ] «رد» بدون دلیل ثبت نمی‌شود و دلیل رد در خانه‌ی مشتری دیده می‌شود.
-- [ ] طرف‌حساب در صفحه‌ی پروژه ناظر جدید اضافه می‌کند؛ پیام «پیامک ورود هنوز فعال نیست» می‌آید.
-- [ ] در پروژه‌ی دوم همان ناظر در فهرست قبلی‌ها هست و با یک کلیک اضافه می‌شود.
-- [ ] با ۳ ناظر دکمه‌ی افزودن پنهان است و حذف ناظر کار می‌کند.
-- [ ] ناظر با «ورود با کد» وارد می‌شود؛ هیچ مبلغ، دکمه‌ی فاکتور یا مرحله‌ی مالی نمی‌بیند.
-- [ ] آدرس مستقیم فاکتور، صورت‌حساب و افزودن پرداخت برای ناظر بسته است.
-- [ ] ناظر زمان ارسال و دریافت اقلام را ثبت می‌کند و ردپا در صفحه‌ی کارکنان دیده می‌شود.
-- [ ] بعد از حذف، ناظر روی همان آدرس‌ها ۴۰۴ می‌گیرد.
-- [ ] نمای موبایل و تم تاریک صفحه‌های تازه سالم است.
+**دسکتاپ (عرض ۱۲۸۰)**
+
+- [ ] `/products/`: دسته‌های اصلی در یک ردیف دایره‌ای‌اند و با تعداد زیاد افقی اسکرول می‌خورند.
+- [ ] انتخاب دسته: مسیر متنی، دایره‌ی «بازگشت» و زیردسته‌ها دیده می‌شوند. دسته‌ی برگ هم‌سطح‌ها را با علامت انتخاب نشان می‌دهد.
+- [ ] متنی در جستجو بنویسید و بدون «اعمال» دسته را از مودال انتخاب کنید؛ هر دو اعمال می‌شوند.
+- [ ] `chevron` فقط باز و بسته می‌کند؛ کلیک روی نام یا فضای اطرافش فیلتر می‌کند. سه سطح آزمایش شود.
+- [ ] `/services/` و سبد خرید مثل قبل کار می‌کنند.
+- [ ] مدیر در منوی انبار و «ثبت جدید»، انتقال، مصرف، ورود گروهی و انبارگردانی را می‌بیند و انجام می‌دهد.
+- [ ] مدیر «ابزارها ← بنرها» را می‌بیند؛ حسابدار نمی‌بیند و آدرس مستقیم ۴۰۴ است.
+- [ ] تغییر شمسی به قمری تاریخ را حفظ می‌کند و معادل و تنظیم روز درست به‌روز می‌شوند.
+- [ ] بدون بنر فعال هیچ فاصله‌ای زیر هدر نیست. با یک بنر کنترلی دیده نمی‌شود. با دو بنر حرکت خودکار، توقف، نقطه‌ها و دکمه‌ها درست‌اند.
+- [ ] بنر در صفحه‌ی عمومی (مهمان)، پرتال مشتری و صفحه‌ی کارکنان دیده می‌شود و در گفت‌وگوی پیام‌رسان دیده نمی‌شود.
+- [ ] پیامک: فهرست شماره فقط در تب پیامک است. خط نامعتبر خطا می‌دهد و متن پاک نمی‌شود. «انصراف و اصلاح» فهرست را برمی‌گرداند. جزئیات ارسال شماره‌ها را نشان می‌دهد.
+
+**موبایل (عرض ۳۶۰)**
+
+- [ ] ردیف دایره‌ای با لمس اسکرول می‌خورد و صفحه اسکرول افقی ندارد.
+- [ ] مودال دسته از پایین باز می‌شود، اسکرول دارد و دکمه‌ی `chevron` به‌راحتی لمس می‌شود.
+- [ ] بنر متنی در دو خط و بنر تصویری بدون بیرون‌زدگی است؛ کشیدن با انگشت اسلاید را عوض می‌کند.
+- [ ] فرم بنر و سه انتخاب قمری بیرون نمی‌زنند.
+- [ ] تم تاریک صفحه‌های تازه خوانا است.
+
+---
+
+## ۱۱. مستندات
+
+**`README.md`**
+- در جدول اپ‌ها، قبل از `website`:
+
+```markdown
+| `banners` | بنر باریک زیر هدر: زمان‌بندی شمسی و قمری، اسلایدر؛ فقط مدیر |
+```
+
+- خط ترتیب وابستگی: `… → locations → filemanager → banners → website`
+- بعد از بخش «ورود گروهی و انبارگردانی»:
+
+```markdown
+مدیر، حسابدار و انباردار همه‌ی اختیارات انبار را دارند (`inventory.manage`).
+
+## بنر زیر هدر
+- فقط مدیر، از «ابزارها ← بنرها» (`banners.manage`). حداکثر ۸ بنر فعال هم‌زمان به‌صورت اسلایدر.
+- تاریخ قمری حسابی است و با تنظیم ‎±۲ روز اصلاح می‌شود؛ بازه‌ی ذخیره‌شده مطلق است.
+- تصویر بنر عمومی است و در `PUBLIC_MEDIA_ROOT` می‌ماند. منطق فقط در `banners/services.py` است.
+
+## پیامک به فهرست شماره‌ها
+در «ارسال پیام ← پیامک» می‌توان تا ۲۰۰ شماره (هر خط یکی) داد. شماره‌ی بدون حساب با `Notification.recipient_phone` ثبت می‌شود.
+```
+
+**`docs/DESIGN_SYSTEM.md`**، دو قانون تازه در انتها:
+
+```markdown
+74. جایگاه بنر فقط `banners/partials/slot.html` است (در base.html و public_base.html). بدون بنر فعال هیچ فضایی نمی‌گیرد. تصویر بنر فقط در رسانه‌ی عمومی (قانون ۶۱) و بعد از `optimize_upload` ذخیره می‌شود.
+75. دسته‌بندی محصولات: ردیف دایره‌ای افقی (`fb-cat-circles`، بدون شکستن خط) و انتخاب از پنجره با درخت `fb-tree`؛ منوی آبشاری دسته نیاید.
+```
+
+---
 
 ## ۱۲. قالب گزارش پایانی
 
-1. **وضعیت:** کامل / متوقف (با دلیل).
-2. **گام صفر:** نتیجه‌ی A1 تا A11 و خط پایه‌ی تست.
-3. **فایل‌ها:** خروجی `git diff --stat` و فایل‌های تازه.
-4. **مایگریشن‌ها:** نام‌ها و عملیات.
-5. **تست:** تعداد قبل و بعد، نتیجه‌ی M1 تا M4.
+1. **وضعیت:** کامل یا متوقف (با دلیل).
+2. **گام صفر:** خط پایه‌ی تست و نتیجه‌ی A1 تا A13، و حالت الف یا ب برای `prune_public_media`.
+3. **فایل‌ها:** خروجی `git diff --stat`، فایل‌های تازه و حذف‌شده؛ کدام فایل‌های مشروط تغییر کردند و چرا.
+4. **مایگریشن‌ها:** نام و عملیات.
+5. **تست:** تعداد قبل و بعد و نتیجه‌ی M1 تا M8.
 6. **دروازه‌ی کیفیت:** نتیجه‌ی هر دستور.
-7. **تست دستی:** موارد انجام‌شده و انجام‌نشده (موردی را که اجرا نکرده‌ای «انجام شد» ننویس).
+7. **تست دستی:** انجام‌شده و انجام‌نشده. موردی را که اجرا نکرده‌ای «انجام شد» ننویس.
 8. **انحراف از بریف** و دلیل هر مورد.
-9. **کارهای کاربر پس از استقرار:**
-   - ساخت قالب `project_supervisor_invite` در sms.ir و ثبت کد آن.
-   - اجرای `python manage.py setup_notification_policies` روی سرور.
+9. **کارهای کاربر هنگام استقرار:** اجرای `migrate` (اگر `update.sh` خودش انجام نمی‌دهد)، `pnpm run build` و `collectstatic`، بررسی سرو شدن `/pub/` در nginx، و دسترسی نوشتن سرویس وب روی `media/public/`.
 
 ## ۱۳. دستور توقف
 
@@ -2198,90 +2272,117 @@ python manage.py runserver
 
 ---
 
-## ۱۴. گزارش پیشرفت اجرا (در حال انجام)
+## ۱۴. گزارش پیشرفت اجرا (شاخه: `feature/categories-inventory-banners-sms-list`)
 
-- **شاخه:** `feature/project-supervisors-visit-requests` (از روی `main` / `c04564c`)
-- **گام صفر — راستی‌آزمایی:** انجام شد (با یادداشت شکست‌های از قبل موجود).
-  - محیط: Python `3.12.10`، Django `6.1.1`، `node_modules OK`، Postgres در حال اجرا (`127.0.0.1:5432`)، `DEBUG True | DB 127.0.0.1 | SMS True | NAJVA False`.
-  - توجه: `brief.md` از قبل در working tree با محتوای بریف فعلی جایگزین شده بود؛ دو مورد untracked از قبل موجود: `docs/vendor/neshan-address-picker-guide.md` و `skills/`.
-  - `manage.py check`: `System check identified no issues (0 silenced).`
-  - `manage.py makemigrations --check --dry-run`: `No changes detected`
-  - خط پایه‌ی تست (`manage.py test --noinput`): `Ran 728 tests in 47.138s — FAILED (failures=3, skipped=1)`
-    - شکست‌های از قبل موجود (قبل از هر ویرایش):
-      1. `core.tests_setup_initial.SetupInitialDataTests.test_creates_everything_and_is_idempotent` (`NotificationPolicy.objects.count()` برابر `16` به جای `12` — بعد از افزوده‌شدن سیاست‌های سفارش محصول/زمان ارسال و غیره).
-      2. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_mgr')` (مقدار اضافه‌ی `'finance:orders_list'` در منو).
-      3. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_acc')` (مقدار اضافه‌ی `'finance:orders_list'` در منو).
-  - وضعیت مفروضات:
-    - A1: OK (`is_recipient_party` فقط در `confirmations.py`, `delivery_schedule.py`, `views_confirm.py`, `views_schedule.py`, `tests_confirmations.py`)
-    - A2: OK (تنها `supervisor` همان `ParticipantRole.SUPERVISOR` در `projects/models.py:172`)
-    - A3: OK (`finance/views.py` و `finance/views_orders.py` فقط با `billed_party`، `customer_user` یا قابلیت مالی/سفارش باز می‌شوند)
-    - A4: OK (`can_view_project_internals` در `projects/ops.py:32-43` به کارفرمای بی‌ارتباط دسترسی نمی‌دهد)
-    - A5: OK (`shipping_slip.py` و `shipping_slip_form.html` بدون مبلغ/قیمت)
-    - A6: OK (`request_otp_login` و `verify_otp_login` در `accounts/views.py` فقط `is_active=True` و تطبیق شماره موبایل را چک می‌کنند)
-    - A7: OK (`notifications/views.py` هیچ اشاره‌ای به `extra_data` ندارد)
-    - A8: OK (هر ۹ آیکون در `static/icons/sprite.svg` موجودند)
-    - A9: OK (`create_project_from_technician_intake` پارامترهای `issue_proforma`, `project_name`, `uploaded_files` را دارد)
-    - A10: OK (ماتریس در `core/tests_capabilities.py` هست)
-    - A11: OK (تست‌های ناوبری داخل `utils/tests_ux_p1.py`، `utils/tests_ux_p2.py` و سایرین قرار دارند؛ `utils/tests_ux_p2.py` در Read Whitelist هست)
-  - شاخه ساخته شد: `feature/project-supervisors-visit-requests`.
-- **گام ۱ — قابلیت (`core/capabilities.py`, `core/tests_capabilities.py`):** انجام شد.
-  - قابلیت `visit_requests.manage` و تابع `is_customer_account` اضافه شد.
-  - ردیف `"visit_requests.manage": MGR | {"reception", "accountant"}` به `EXPECTED` اضافه شد.
-  - تست: `.venv/Scripts/python.exe manage.py test core.tests_capabilities --noinput` → `Ran 4 tests in 0.125s — OK`.
-- **گام ۲ — اعلان و پیامک (`notifications/models.py`, `notifications/sms_patterns.py`, `utils/sms.py`, `notifications/services.py`, `notifications/management/commands/setup_notification_policies.py`):** انجام شد.
-  - چهار نوع `SUPERVISOR_INVITED`, `SUPERVISOR_UPDATE`, `VISIT_REQUEST_NEW`, `VISIT_REQUEST_REVIEWED` به `NotificationType` اضافه شد.
-  - الگوی `project_supervisor_invite` در `SMS_PATTERNS` و متد `send_supervisor_invite` در `SMSService` اضافه شد.
-  - `PASSWORD_SMS_TYPES`, `PUSH_ONLY_TYPES`, dispatch/template/invalidate-password/resend در `notifications/services.py` و `DEFAULTS` در `setup_notification_policies.py` اضافه شد.
-  - تست: `.venv/Scripts/python.exe manage.py test notifications --noinput` → `Ran 36 tests in 0.414s — OK`.
-- **گام ۳ — مدل‌ها و مایگریشن (`projects/models.py`, `projects/migrations/0040_supervisors_visit_requests.py`, `notifications/migrations/0026_supervisor_visit_types.py`):** انجام شد.
-  - مدل‌های `PartySupervisor`, `ProjectSupervisor`, `VisitRequest`, `VisitRequestFile` و تاریخچه‌ها ساخته شدند.
-  - مایگریشن `projects/migrations/0040_supervisors_visit_requests.py` و `notifications/migrations/0026_supervisor_visit_types.py` تولید شد (دقیقاً ساخت مدل‌ها/تاریخچه‌ها و دو `AlterField` روی `notification_type`).
-- **گام ۴ — سرویس ناظر (`projects/supervisors.py`):** انجام شد.
-  - سرویس کاملاً مستقل و جدید `projects/supervisors.py` طبق بریف ساخته شد (توابع `is_financial_stage`, `project_links`, `saved_supervisors`, `is_supervisor`, `can_act_for_customer`, `supervised_project_ids`, `add_supervisor`, `remove_supervisor`, `resend_invite`, `notify_supervisors`).
-- **گام ۵ — قلاب‌ها (`projects/confirmations.py`, `projects/delivery_schedule.py`, `projects/services.py`):** انجام شد.
-  - `open_confirmation` و `set_decision` در `projects/confirmations.py` برای اعلان و مجوز ناظر به‌روز شدند.
-  - `customer_can_set`, `pending_for_supervisor`, `set_schedule`, `request_schedule` در `projects/delivery_schedule.py` به‌روز شدند.
-  - `send_stage_for_approval` در `projects/services.py` اعلان غیرمالی ناظر را اضافه کرد.
-  - تست: `.venv/Scripts/python.exe manage.py test projects.tests_confirmations projects.tests_delivery_schedule --noinput` → `Ran 42 tests in 2.059s — OK`.
-- **گام ۶ — ویوهای پرتال (`projects/views.py`, `projects/views_confirm.py`, `projects/views_schedule.py`, `projects/views_supervisor.py`):** انجام شد.
-  - `portal_stage_approval`, `project_progress`, `portal_project_file` در `projects/views.py` برای دسترسی/مخفی‌سازی مالی ناظر به‌روز شدند.
-  - `views_confirm.py` و `views_schedule.py` از `supervisors.can_act_for_customer` استفاده می‌کنند.
-  - فایل تازه `projects/views_supervisor.py` ساخته شد.
-- **گام ۷ — تمپلیت `templates/projects/portal_progress.html`:** انجام شد.
-  - دکمه‌ی `stage.confirm_url` در خط زمانی، بخش و مودال مدیریت ناظران، و `dialog_open.js` اضافه شد.
-- **گام ۸ — درخواست بازدید (`projects/visit_requests.py`, `projects/views_visits.py`, `projects/urls.py`, `templates/projects/partials/location_picker.html`, `templates/projects/portal_visit_request.html`, `templates/projects/visit_request_list.html`, `templates/projects/visit_request_detail.html`):** انجام شد.
-  - سرویس `visit_requests.py` و ویوهای `views_visits.py` ساخته شدند.
-  - ۱۰ مسیر تازه (۳ ناظر + ۷ درخواست بازدید) به `projects/urls.py` اضافه شد.
-  - `location_picker.html` از `reverse_url` با fallback به `projects:reverse_geocode` پشتیبانی می‌کند.
-  - ۳ تمپلیت جدید ساخته شدند (در `visit_request_detail.html` طبق یادداشت بریف `{% load static custom_tags %}` گذاشته شد).
-- **گام ۹ — داشبوردها، media و ناوبری (`utils/views.py`, `templates/client_home.html`, `utils/media_views.py`, `utils/context_processors.py`, `utils/nav_menu.py`, `templates/utils/partials/nav_items.html`, `utils/navigation.py`, `templates/projects/technician_home.html`, `dashboard/services.py`):** انجام شد.
-  - `home_view` و `client_home.html` برای نمایش پروژه‌های تحت نظارت (بدون مالی)، درخواست زمان ارسال ناظر، دکمه و فهرست درخواست بازدید به‌روز شدند.
-  - `_allowed` در `media_views.py` مسیر `visit-requests` را با `visit_requests.manage` محدود کرد.
-  - شمارنده و منوی «درخواست‌های بازدید»، طبقه‌بندی کامل ۱۰ URL تازه در `navigation.py`، کارت `technician_home.html` و آیتم `visit_requests` در `dashboard/services.py` اضافه شدند.
-- **بخش ۸ — تست‌ها و Mutation (`projects/tests_supervisors_visits.py`):** انجام شد.
-  - `.venv/Scripts/python.exe manage.py test projects.tests_supervisors_visits -v 2 --noinput` → `Ran 5 tests in 1.366s — OK`.
-  - نتایج Mutation دستی (همگی با `patch` معکوس دستی بازگردانده شدند):
-    - M1 (`is_financial_stage` همیشه `False`): **CAUGHT** — `FAIL: test_supervisor_sees_no_money` (`'تایید پیش‌فاکتور و پرداخت' unexpectedly found`).
-    - M2 (`portal_stage_approval`: `invoice = getattr(project, "invoice", None)`): **CAUGHT** — `FAIL: test_supervisor_sees_no_money` (`'۷,۶۵۴,۳۲۱' unexpectedly found`).
-    - M3 (حذف شرط `MAX_PER_PROJECT`): **CAUGHT** — `FAIL: test_invite_conflicts_and_limit` (`ValueError not raised`).
-    - M4 (حذف شرط `status != PENDING` در `_locked_pending`): **CAUGHT** — `FAIL: test_convert_once` (`ValueError not raised`).
-- **بخش ۹ — مستندات (`docs/SMS_TEMPLATES.md`, `README.md`):** انجام شد.
-  - ردیف و توضیح `project_supervisor_invite` به `docs/SMS_TEMPLATES.md` اضافه شد.
-  - بخش‌های «ناظر پروژه» و «درخواست بازدید» به `README.md` اضافه شدند.
-- **بخش ۱۰ — دروازه‌ی کیفیت:** انجام شد.
-  - `pnpm run build`: `tailwindcss v4.3.3 / daisyUI 5.7.39 — Done in 597ms` (`static/src/input.css` بدون تغییر).
-  - `.venv/Scripts/python.exe manage.py makemigrations --check --dry-run`: `No changes detected`.
-  - `.venv/Scripts/python.exe manage.py check`: `System check identified no issues (0 silenced).`
-  - بررسی `utils/navigation.py` برای ۱۰ URL تازه: `navigation OK`.
-  - `grep` دیزاین روی ۴ تمپلیت: **خالی**.
-  - `grep` نقش روی `git diff -U0`: در کد پروژه تنها خطوط `is_customer_account` و خط از قبل موجود `home_view` (`if not party and user.role == User.Role.EMPLOYEE:`). (بقیه‌ی تطبیق‌ها داخل خود `brief.md` هستند.)
-  - `git diff --stat -- static/src/input.css`: خالی.
-  - `.venv/Scripts/python.exe manage.py test --noinput`: `Ran 733 tests in 46.560s — FAILED (failures=4, skipped=1)` (خط پایه: `728` تست با `3` شکست از قبل موجود؛ `+5` تست تازه همگی سبز).
-    - شکست‌های نهایی:
-      1. `core.tests_setup_initial.SetupInitialDataTests.test_creates_everything_and_is_idempotent`: `20 != 12` (خط پایه `16 != 12` بود؛ ۴ سیاست جدید این بریف به `16` اضافه شد). ویرایش `core/tests_setup_initial.py` خارج از Edit Whitelist است.
-      2. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_mgr')`: `'projects:visit_requests'` و `'finance:orders_list'` (دومی از قبل موجود بود). ویرایش `utils/tests_ux_p2.py` خارج از Edit Whitelist است.
-      3. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_acc')`: `'projects:visit_requests'` و `'finance:orders_list'` (دومی از قبل موجود بود).
-      4. `utils.tests_ux_p2.MenuTests.test_menu_per_role (user='s_in')`: `'projects:visit_requests'` (تازه).
-  - توجه: `dump.rdb` هنگام اجرای تست‌ها توسط Redis بازنویسی شده (`M dump.rdb`)؛ طبق قوانین Git دست زده نشد (restore/checkout انجام نشد).
-- **بخش ۱۱ — تست دستی:** اجرا نشد (منتظر دستور کاربر؛ مطابق هشدار گام ۵.۱ `SMS True` و طبق قوانین بریف هیچ تغییری روی دیتابیس/سرور انجام نشد).
-- **وضعیت نهایی:** متوقف طبق بخش ۱۳ — هیچ `commit`، `push`، `merge` یا `restore` انجام نشده است.
+### [x] گام صفر: راستی‌آزمایی و خط پایه
+- **شاخه:** `feature/categories-inventory-banners-sms-list` از روی `main` (`79bd616`).
+- **Git اولیه:** فقط `M brief.md`، `M dump.rdb`، `?? docs/vendor/neshan-address-picker-guide.md`، `?? skills/` (همه مجاز).
+- **Check / makemigrations:** `manage.py check` سبز (۰ خطا). `makemigrations --check --dry-run` -> `No changes detected` (هشدار timeout برای postgres در حالت خاموش بود؛ `pg_isready` نشان داد postgres خاموش است). `banners/migrations/0001_initial.py` ignored نیست. مایگریشن‌های `notifications` و `projects` در Git هستند.
+- **خط پایه‌ی تست‌ها:** `Ran 733 tests in 50.521s — OK (skipped=1)` (۰ شکست).
+- **مفروضات:**
+  - A1 (OK): `Django==6.1.1`, `django-simple-history==3.13.0`, `jdatetime==6.1.0`, `pillow==12.3.0`.
+  - A2 (OK): همه‌ی ۱۵ آیکون در `static/icons/sprite.svg` موجودند.
+  - A3 (OK): تمام دسترسی‌های انبار از `inventory.manage` / `user_can_manage_inventory` می‌آیند؛ `user_can_manage_warehouses` شامل `is_manager` است. هیچ شرط جداگانه‌ای مدیر را کنار نمی‌گذارد.
+  - A4 (OK): فقط `inventory/tests.py:120` و `core/tests_capabilities.py:28` منع مدیر از انبار را assert می‌کنند.
+  - A5 (OK): `categories.context` فقط در `catalog/views_public.py:34` مصرف می‌شود (`categories.subtree_ids` در `catalog/showcase.py:98`).
+  - A6 (OK): در گام ۲ تأیید می‌شود.
+  - A7 (بررسی می‌شود در گام ۴).
+  - A8 (بررسی می‌شود در گام ۴).
+  - A9 (OK): مسیرهای `banners:*` و پوشه‌ی `banners/` وجود ندارند.
+  - A10 (OK): `website/views_public.py` هیچ `cache_page` یا کش تمام‌صفحه ندارد.
+  - A11 (OK): `deploy/nginx.conf:14-19` مسیر `/pub/` را از `/var/www/farabakhsh/app/media/public/` سرو می‌کند و محدودیت پسوند ندارد.
+  - A12 (OK — **حالت الف**): `website/management/commands/prune_public_media.py` فقط رکوردهای جدول `PublicMedia` خود `website` را حذف می‌کند و کل `PUBLIC_MEDIA_ROOT` را پیمایش نمی‌کند. پس هیچ تغییری در `prune_public_media.py` نیاز نیست.
+  - A13 (OK): تنها `assertNumQueries` روی `build_menu`/`build_create_menu` در `utils/tests_ux_p2.py:294` است، نه رندر کامل صفحه.
+- **نکته‌ی `deploy/update.sh`:** خط ۴۷ دستور `migrate --noinput` را اجرا می‌کند.
+- **نکته‌ی `dashboard/urls.py`:** خط ۲۱ از `<int:notification_id>` استفاده می‌کند (نه uuid).
+- **موارد نیازمند توجه برای گام ۴.۵:** `notifications/admin.py:26`، `notifications/broadcast.py:333,360`، `notifications/broadcast_views.py:294,318`، `notifications/models.py:142`، `dashboard/views.py:387,399,410`، `templates/dashboard/notification_detail.html:15`. (فایل‌های `notifications/services.py` فقط برای اعلان‌های قالب‌دار کاربرمحور است).
+
+### [x] گام ۱: قابلیت‌ها و انبارداری مدیر
+- `core/capabilities.py`: افزودن `banners.manage` (`_manager`) و باز کردن `inventory.manage` برای مدیر (`f.manager or ...`).
+- `core/tests_capabilities.py`: افزودن `"banners.manage": MGR` و تغییر `"inventory.manage"` به `MGR | {"warehouse", "accountant"}`.
+- `inventory/tests.py`: تغییر assert خط ۱۲۰ به `self.assertTrue(user_can_manage_inventory(self.manager))`.
+- `inventory/views.py`: به‌روزرسانی کامنت خط ۷۵ (`can_edit`).
+- `templates/finance/accounting_table_page.html`: حذف بلوک `fb-hint` منسوخ برای `not caps.inventory_manage`.
+- `inventory/tests_manager_access.py`: ساخته شد (تست‌های `test_access_matrix`، `test_manager_can_open_transfer_and_delete`، `test_manager_sees_stock_actions`).
+- تست هدفمند پس از گام ۱ همراه بقیه‌ی گام‌ها اجرا می‌شود.
+
+### [x] گام ۲: دسته‌بندی صفحه‌ی محصولات
+- `catalog/categories.py`: حذف `_flatten` و به‌روزرسانی `context` با `row`، `back_id`، `open_ids` (`_path` حفظ شد).
+- `templates/catalog/partials/category_circles.html`: بازنویسی برای ردیف دایره‌ای همیشگی، دایره‌ی «بازگشت»، مسیر متنی و `aria-current="true"`.
+- `templates/catalog/partials/category_dialog.html` و `category_tree.html`: ساخته شدند (پنجره‌ی بیرون از فرم و درخت بازگشتی).
+- `templates/catalog/list.html`: بازنویسی برای استفاده از `category_circles.html`، دکمه‌ی باز کردن مودال، `category_dialog.html` و `dialog_open.js`.
+- `templates/catalog/partials/category_nav.html`: حذف شد.
+- `static/js/shop.js`: جایگزینی کامنت خط اول و بخش دسته‌بندی با منطق باز/بستن درخت، انتخاب دسته و `scrollIntoView`.
+- `static/src/input.css`: جایگزینی بلوک `/* ---------- درخت دسته‌بندی ---------- */` با `fb-cat-circles`، `fb-cat-circle` و `fb-tree*`.
+- `catalog/tests_category_picker.py`: ساخته شد.
+- تأیید A6: `shop.js` فقط در `templates/catalog/list.html` و `templates/catalog/detail.html` بارگذاری می‌شود.
+
+### [x] گام ۳: بنر زیر هدر
+- اپ تازه `banners/` ساخته شد: `__init__.py`، `apps.py`، `calendars.py`، `models.py`، `services.py`، `views.py`، `urls.py`، `tests.py`، `migrations/__init__.py`.
+- مایگریشن: `banners/migrations/0001_initial.py` (`Create model HistoricalBanner`, `Create model Banner`).
+- تمپلیت‌های تازه: `templates/banners/list.html`، `form.html`، `partials/date_field.html`، `partials/slot.html`.
+- JS تازه: `static/js/banner_slider.js`، `static/js/banner_dates.js`.
+- ثبت اپ و URL: `config/settings.py` (`'banners',` قبل از `'website',`) و `config/urls.py` (`banners.urls` قبل از `website.urls`).
+- جایگاه و context: `templates/base.html` و `templates/website/public_base.html` (`block banner_slot`)، `utils/context_processors.py` (`NO_BANNER_VIEWS = frozenset({"messenger:chat"})` و `SimpleLazyObject(_active_banners)`).
+- CSS: دو `@source` و بلوک `/* ---------- بنر باریک زیر هدر ---------- */` در `static/src/input.css`.
+- `prune_public_media.py`: حالت الف — تغییری داده نشد.
+
+### [x] گام ۴: پیامک به فهرست شماره‌ها
+- `notifications/models.py`: اختیاری کردن `user`، افزودن `recipient_phone`، قید `notification_has_recipient`، به‌روزرسانی `__str__` و افزودن property `recipient_label`.
+- مایگریشن: `notifications/migrations/0027_notification_phone_recipient.py` (`AddField recipient_phone`, `AlterField user`, `Create constraint notification_has_recipient`).
+- `notifications/broadcast.py`: افزودن `NUMBERS_KIND`، `PhoneRecipient`، `_clean_mobile`، `parse_number_list`، `number_recipients`، `_recipient_fields`، و به‌روزرسانی `parse_audience`، `audience_label_for`، `resolve_audience`، `calculate_digest`، `_sms`، `_push`، `create_broadcast`.
+- `notifications/broadcast_views.py`: به‌روزرسانی `_form_state`، `_draft`، `_hidden_fields`، `broadcast_preview` (`unregistered_count`)، `_build_detail_table_context` (`recipient_label` و `search_fields`).
+- تمپلیت و JS: `audience_fields.html`، `broadcast_preview.html` و `static/js/broadcast_form.js`.
+- **فایل‌های مشروط ۴.۵ ویرایش‌شده:**
+  - `notifications/admin.py`: افزودن `recipient_phone` به `search_fields`.
+  - `dashboard/views.py`: استفاده از `n.recipient_label` و افزودن `recipient_phone` به `search_fields`.
+  - `templates/dashboard/notification_detail.html`: محافظت از لینک `people:user_detail` وقتی `n.user_id` خالی است.
+- بررسی A7: `Notification.user` قبلاً اجباری بود و `Broadcast.audience_ids` از نوع JSON است.
+- بررسی A8: `process_pending_notifications` با `broadcast__isnull=True` فیلتر می‌کند و `process_notification_fallbacks` فقط روی `PUSH_SENT` با سیاست `PUSH_THEN_SMS_FALLBACK` کار می‌کند.
+- `notifications/tests_number_list.py`: ساخته شد.
+
+### [x] گام ۵: منو و ناوبری
+- `utils/nav_menu.py`: افزودن `Link("بنرها", "banners:list", "banners.manage", "image")` به گروه `tools` بعد از «فایل منیجر».
+- `utils/navigation.py`: افزودن مسیرهای `banners:*` به `PAGE_PARENTS`، `NON_PAGE`، `PAGE_LABELS`، `MENU_ROOTS` و `PARENT_CAPS`.
+- `utils/tests_ux_p2.py` (مشروط):
+  - `test_menu_per_role`: افزودن `banners:list` برای مدیر.
+  - `test_create_menu_per_role`: افزودن `inventory:stock_movement_new` و `inventory:stock_transfer_new` برای مدیر.
+  - `test_section_tabs_by_role`: تغییر `ops` مدیر به `ALL_OPS`.
+  - تغییر `test_manager_never_gets_stock_transfer_link` به `test_manager_gets_stock_transfer_link` (`assertContains`).
+
+### [x] گام ۶: مستندات
+- `README.md`: افزودن ردیف `banners` به جدول اپ‌ها، به‌روزرسانی خط ترتیب وابستگی (`filemanager → banners → website`)، افزودن توضیح دسترسی مدیر به `inventory.manage`، و دو بخش «بنر زیر هدر» و «پیامک به فهرست شماره‌ها».
+- `docs/DESIGN_SYSTEM.md`: افزودن قوانین ۷۴ و ۷۵ در انتهای فایل.
+
+### [x] گام ۷: تست‌های خودکار و Mutation (بخش ۸)
+- **اجرای هدفمند ۱۹ تست تازه:** `Ran 19 tests in 1.115s — OK`.
+  - `catalog.tests_category_picker` (۳)، `inventory.tests_manager_access` (۳)، `banners` (۷)، `notifications.tests_number_list` (۶).
+- **نتیجه‌ی Mutation دستی (همه پس از تست به صورت بایت‌به‌بایت بازگردانده شدند):**
+  - M1 (`back_id` همیشه `None`): `CAUGHT` (`test_row_and_back_path` -> `FAILED (failures=1)`).
+  - M2 (برگرداندن `inventory.manage` به قاعده‌ی قبلی): `CAUGHT` (`test_access_matrix` -> `FAILED`).
+  - M3 (حذف `ends_at__gt` از `active_banners`): `CAUGHT` (`test_window_and_slider` -> `FAILED (failures=1)`).
+  - M4 (`banners.manage` برابر `_manager_or_accountant`): `CAUGHT` (`test_only_manager_reaches_pages` -> `FAILED (failures=1)`).
+  - M5 (حذف `phone not in seen`): `CAUGHT` (`test_parsing` -> `FAILED (failures=1)`).
+  - M6 (در `_sms`: حذف `n.recipient_phone`): `CAUGHT` (`test_preview_confirm_and_queue` -> `FAILED (failures=1)`).
+  - M7 (حذف کلید `"ids"` از `calculate_digest`): `CAUGHT` (`test_changed_numbers_break_digest` -> `FAILED (failures=1)`).
+  - M8: اعمال نشد — `prune_public_media.py` حالت الف است (تغییری نگرفته).
+
+### [x] گام ۸: دروازه‌ی کیفیت (بخش ۹)
+- `pnpm run build`: موفق (`tailwindcss v4.3.3`, `daisyUI 5.7.39`, `Done in 519ms`).
+- `grep -c "fb-banner\|fb-tree\|fb-cat-circle" static/dist/output.css`: `1` (فایل minifyشده).
+- `node --check`: هر ۴ فایل `shop.js`، `banner_slider.js`، `banner_dates.js`، `broadcast_form.js` -> `OK`.
+- `makemigrations --check --dry-run`: `No changes detected` (هشدار timeout postgres خاموش).
+- `manage.py check`: `System check identified no issues (0 silenced).`
+- `navigation` shell check: `navigation OK`.
+- `@source` check: هر ۴ خط در `static/src/input.css` (خطوط ۶، ۲۷، ۲۸، ۲۹) موجودند.
+- سه `grep` ممنوعیت‌ها (`forbidden classes`, `category_nav|data-cat-nav|fb-cat-panel`, `git diff .role ==|.role in|is_staff`): همه خالی (`EMPTY (OK)`).
+- **اجرای کل مجموعه تست‌ها (پس از اصلاح `utils/tests_ux_p0.py` و `catalog/tests_shop.py:37` با تأیید کاربر):** `Ran 752 tests in 40.490s — OK (skipped=1)` (افزایش از ۷۳۳ به ۷۵۲ = دقیقاً +۱۹ تست تازه).
+  - `utils.tests_ux_p0.ManagerInventoryLinksTests.test_manager_cannot_open_transfer_and_never_sees_its_link` -> `test_manager_can_open_transfer_and_sees_its_link`.
+  - `catalog.tests_shop.ShopCatalogTests.test_parent_filter_covers_children_and_shows_circles` خط ۳۷ -> `r.context["cats"]["row"]`.
+
+### [ ] تست دستی (بخش ۱۰)
+- **انجام نشده:** به دلیل خاموش بودن سرویس محلی Postgres (`pg_isready`: `no response`) و این‌که بریف اجازه دستکاری دیتابیس واقعی یا اجرای `migrate` روی آن را نداده، تست‌های دستی مرورگر (دسکتاپ ۱۲۸۰ و موبایل ۳۶۰) اجرا نشدند.
+
+### نکات
+- هشدار غیرخطایی `UnorderedObjectListWarning` در `notifications/tests_number_list.py` (`test_reports_handle_recipient_without_account`) — از قبل هم در کل مجموعه وجود داشت.
+- `dump.rdb` با دستور `git checkout -- dump.rdb` به وضعیت قبلی برگردانده می‌شود و وارد کامیت نمی‌شود.

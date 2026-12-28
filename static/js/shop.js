@@ -1,56 +1,33 @@
-// فروشگاه عمومی: منوی دسته‌بندی و سبد خرید. فقط در /products/ و /products/<id>/ بارگذاری می‌شود.
+// فروشگاه عمومی: انتخاب دسته‌بندی و سبد خرید. فقط در /products/ و /products/<id>/ بارگذاری می‌شود.
 (function () {
   'use strict';
 
-  /* ---------- منوی دسته‌بندی ---------- */
-  var nav = document.querySelector('[data-cat-nav]');
+  /* ---------- دسته‌بندی: درخت داخل پنجره و ردیف دایره‌ای ---------- */
+  var filterForm = document.getElementById('catalog-filter');
+  var catInput = filterForm ? filterForm.querySelector('[data-cat-input]') : null;
 
-  function closeAll(except) {
-    if (!nav) return;
-    nav.querySelectorAll('[data-cat-item].is-open').forEach(function (li) {
-      if (li === except) return;
-      li.classList.remove('is-open');
-      var b = li.querySelector('[data-cat-open]');
-      if (b) b.setAttribute('aria-expanded', 'false');
-    });
-  }
-  function place(li) {   // پنلی که از لبه‌ی چپ بیرون می‌زند برعکس باز می‌شود
-    var panel = li.querySelector('.fb-cat-panel');
-    if (!panel) return;
-    panel.classList.remove('is-flip');
-    var rect = panel.getBoundingClientRect();
-    if (rect.width && rect.left < 8) panel.classList.add('is-flip');
-  }
-  if (nav) {
-    nav.querySelectorAll('[data-cat-item]').forEach(function (li) {
-      li.addEventListener('pointerenter', function () { place(li); });
-    });
-    document.addEventListener('click', function (e) {
-      if (!e.target.closest) return;
-      var toggle = e.target.closest('[data-cat-toggle]');
-      if (toggle) {
-        toggle.setAttribute('aria-expanded', String(nav.classList.toggle('is-expanded')));
-        return;
-      }
-      var more = e.target.closest('[data-cat-open]');
-      if (more) {
-        var li = more.closest('[data-cat-item]');
-        var on = !li.classList.contains('is-open');
-        closeAll(li);
-        li.classList.toggle('is-open', on);
-        more.setAttribute('aria-expanded', String(on));
-        if (on) place(li);
-        return;
-      }
-      if (!e.target.closest('[data-cat-item]')) closeAll();
-    });
-    document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      closeAll();
-      // پنل با فوکوس کیبورد هم باز می‌ماند؛ فوکوس برداشته می‌شود تا بسته شود
-      if (nav.contains(document.activeElement)) document.activeElement.blur();
-    });
-  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    var toggle = e.target.closest('[data-cat-toggle]');
+    if (toggle) {
+      var sub = document.getElementById(toggle.getAttribute('data-cat-toggle'));
+      if (!sub) return;
+      var open = sub.classList.contains('hidden');
+      sub.classList.toggle('hidden', !open);
+      toggle.setAttribute('aria-expanded', String(open));
+      return;
+    }
+    var pick = e.target.closest('[data-cat-pick]');
+    if (pick && catInput) {
+      catInput.value = pick.getAttribute('data-cat-pick');
+      var host = pick.closest('dialog');
+      if (host) host.close();
+      filterForm.requestSubmit();
+    }
+  });
+
+  var currentCircle = document.querySelector('.fb-cat-circle[aria-current="true"]');
+  if (currentCircle) currentCircle.scrollIntoView({ block: 'nearest', inline: 'center' });
 
   /* ---------- سبد خرید ---------- */
   var bar = document.getElementById('fb-cart');

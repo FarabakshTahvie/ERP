@@ -87,6 +87,9 @@ PAGE_PARENTS = {
     "finance:bank_cards": ("home", [], {}),
     "locations:list": ("home", [], {}),
     "filemanager:list": ("home", [], {}),
+    "banners:list": ("home", [], {}),
+    "banners:create": ("banners:list", [], {}),
+    "banners:edit": ("banners:list", [], {}),
     "messenger:inbox": ("home", [], {}),
     "messenger:chat": ("messenger:inbox", [], {}),
     "messenger:profile": ("messenger:inbox", [], {}),
@@ -178,6 +181,7 @@ NON_PAGE = {
     "catalog:service_list_more", "catalog:item_list_more",
     "locations:create", "locations:update", "locations:delete", "locations:public", "locations:public_image",
     "filemanager:upload", "filemanager:visibility", "filemanager:delete", "filemanager:open",
+    "banners:table", "banners:toggle", "banners:delete", "banners:convert_date",
     "website:api_ping", "website:api_media_missing", "website:api_media_put", "website:api_overview",
     "website:api_resume", "website:api_landing", "website:api_landing_preview",
     "website:api_articles", "website:api_articles_unpublish",
@@ -333,6 +337,9 @@ PAGE_LABELS = {
     "finance:bank_cards": "کارت‌های بانکی",
     "locations:list": "موقعیت‌ها",
     "filemanager:list": "فایل منیجر",
+    "banners:list": "بنرها",
+    "banners:create": "بنر جدید",
+    "banners:edit": "ویرایش بنر",
     "messenger:inbox": "پیام‌رسان",
     "messenger:chat": "گفت‌وگو",
     "messenger:profile": "پروفایل پیام‌رسان",
@@ -352,7 +359,7 @@ MENU_ROOTS = {
     "finance:accounting_sales", "finance:orders_list", "finance:accounting_reports", "finance:accounting_periods",
     "finance:accounting_inventory", "finance:accounting_purchases", "tasks:list", "people:staff",
     "messenger:inbox", "notifications:broadcast_form", "finance:bank_cards", "locations:list",
-    "filemanager:list", "catalog:service_list", "catalog:item_list", "dashboard:notifications",
+    "filemanager:list", "banners:list", "catalog:service_list", "catalog:item_list", "dashboard:notifications",
 }
 
 PORTAL_PAGES = {
@@ -389,6 +396,7 @@ PARENT_CAPS = {
     "finance:orders_list": "orders.manage",
     "finance:accounting_sale": "accounting.access",
     "finance:payments_review": "payments.review",
+    "banners:list": "banners.manage",
 }
 
 STOCK_CHILDREN = {"inventory:item_new", "inventory:item_edit", "inventory:warehouse_list"}

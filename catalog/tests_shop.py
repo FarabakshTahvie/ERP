@@ -34,7 +34,7 @@ class ShopCatalogTests(TestCase):
         r = self.client.get(reverse("catalog:item_list"), {"cat": self.root.pk})
         self.assertContains(r, "کالای-فرزند")
         self.assertNotContains(r, "کالای-دیگر")
-        self.assertEqual([c["id"] for c in r.context["cats"]["children"]], [self.child.pk])
+        self.assertEqual([c["id"] for c in r.context["cats"]["row"]], [self.child.pk])
 
     def test_logo_is_public_only_through_its_view(self):
         logo = catalog_media.prepare_category_logo(make_image_file(size=(900, 600)))

@@ -47,14 +47,6 @@ def _build(scope):
     return [n for n in roots if keep(n)]
 
 
-def _flatten(nodes, depth=0):
-    out = []
-    for n in nodes:
-        out.append({"id": n["id"], "name": n["name"], "depth": depth, "indent": "— " * depth})
-        out.extend(_flatten(n["children"], depth + 1))
-    return out
-
-
 def _path(nodes, target):
     for n in nodes:
         if n["id"] == target:
@@ -66,9 +58,17 @@ def _path(nodes, target):
 
 
 def context(scope, selected_id):
+    """درخت برای پنجره و ردیف دایره‌ای. برگ، هم‌سطح‌های خودش را نشان می‌دهد تا ردیف خالی نشود."""
     roots = catalog_cache.remember(f"cat:tree:{scope}", lambda: _build(scope))
-    roots = [dict(r, flat=_flatten(r["children"])) for r in roots]
     path = _path(roots, selected_id) if selected_id else []
     selected = path[-1] if path else None
-    return {"roots": roots, "options": _flatten(roots), "path": path, "selected": selected,
-            "children": selected["children"] if selected else []}
+    parent = path[-2] if len(path) > 1 else None
+    if selected and selected["children"]:
+        row = selected["children"]
+    elif parent:
+        row = parent["children"]
+    else:
+        row = roots
+    return {"roots": roots, "path": path, "selected": selected, "row": row,
+            "back_id": parent["id"] if parent else None,
+            "open_ids": {node["id"] for node in path[:-1]}}

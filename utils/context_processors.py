@@ -39,6 +39,14 @@ def _gateway_enabled():
     return gateway_enabled()
 
 
+NO_BANNER_VIEWS = frozenset({"messenger:chat"})   # چیدمان تمام‌قد گفت‌وگو
+
+
+def _active_banners():
+    from banners.services import active_banners
+    return active_banners()
+
+
 def site_info(request):
     ctx = {
         "CONTACT": settings.COMPANY_CONTACT,
@@ -46,6 +54,9 @@ def site_info(request):
         "NESHAN_API_KEY": getattr(settings, "NESHAN_API_KEY", ""),
         "fb_upload_request": (request.headers.get("X-FB-Upload") == "1") and not getattr(request, "fb_store_result", False),   # فرم فایل‌دار با XHR می‌رود؛ پیام‌های فلش برای باز شدن واقعی صفحه می‌مانند
     }
+    match = getattr(request, "resolver_match", None)
+    if match is None or match.view_name not in NO_BANNER_VIEWS:
+        ctx["active_banners"] = SimpleLazyObject(_active_banners)   # مهمان هم می‌بیند
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         from utils.nav_menu import (

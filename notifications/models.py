@@ -108,7 +108,9 @@ class Notification(models.Model):
 
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, verbose_name="شناسه یکتا")
     notification_type = models.CharField(max_length=30, choices=NotificationType.choices, db_index=True, verbose_name="نوع پیام")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications", verbose_name="گیرنده")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True,
+                             related_name="notifications", verbose_name="گیرنده")
+    recipient_phone = models.CharField(max_length=11, blank=True, verbose_name="شماره‌ی گیرنده (فهرست دلخواه)")
     title = models.CharField(max_length=255, verbose_name="عنوان")
     body = models.TextField(verbose_name="متن پیام")
     real_target_url = models.CharField(max_length=500, blank=True, verbose_name="لینک مقصد واقعی")
@@ -137,9 +139,21 @@ class Notification(models.Model):
             models.Index(fields=["user", "status"]),
             models.Index(fields=["related_content_type", "related_object_id"]),
         ]
+        constraints = [models.CheckConstraint(
+            condition=models.Q(user__isnull=False) | ~models.Q(recipient_phone=""),
+            name="notification_has_recipient")]
 
     def __str__(self):
-        return f"{self.get_notification_type_display()} → {self.user}"
+        return f"{self.get_notification_type_display()} → {self.user or self.recipient_phone}"
+
+    @property
+    def recipient_label(self):
+        """نام گیرنده برای گزارش‌ها؛ گیرنده‌ی بدون حساب با شماره‌اش."""
+        from utils.jalali import to_fa_digits
+        if not self.user_id:
+            return to_fa_digits(self.recipient_phone) or "—"
+        name = self.user.get_full_name() or self.user.username
+        return f"{name} ({to_fa_digits(self.recipient_phone)})" if self.recipient_phone else name
 
     def save(self, *args, **kwargs):
         if not self.short_code:

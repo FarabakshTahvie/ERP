@@ -1,0 +1,30 @@
+{% load custom_tags %}
+<div class="fb-inset flex flex-col gap-3" role="group" aria-label="{{ f.title }}" data-date-group="{{ f.prefix }}">
+    <span class="fb-label">{{ f.title }}</span>
+    <div class="flex flex-wrap gap-2">
+        <label class="fb-choice"><input type="radio" name="{{ f.prefix }}_calendar" value="jalali" class="sr-only" {% if f.calendar == 'jalali' %}checked{% endif %}> شمسی</label>
+        <label class="fb-choice"><input type="radio" name="{{ f.prefix }}_calendar" value="hijri" class="sr-only" {% if f.calendar == 'hijri' %}checked{% endif %}> قمری</label>
+    </div>
+    <div data-calendar-panel="jalali"{% if f.calendar != 'jalali' %} class="hidden"{% endif %}>
+        <input type="text" name="{{ f.prefix }}_date" value="{{ f.jalali }}" dir="ltr" inputmode="none" autocomplete="off"
+               data-jalali-date aria-label="تاریخ شمسی" class="input w-full font-technical">
+    </div>
+    <div data-calendar-panel="hijri"{% if f.calendar != 'hijri' %} class="hidden"{% endif %}>
+        <div class="grid grid-cols-3 gap-2">
+            <select name="{{ f.prefix }}_hd" aria-label="روز قمری" class="select w-full min-w-0">
+                {% for d in days %}<option value="{{ d }}" {% if f.hd == d %}selected{% endif %}>{{ d|fa_digits }}</option>{% endfor %}
+            </select>
+            <select name="{{ f.prefix }}_hm" aria-label="ماه قمری" class="select w-full min-w-0">
+                {% for n, name in hijri_months %}<option value="{{ n }}" {% if f.hm == n %}selected{% endif %}>{{ name }}</option>{% endfor %}
+            </select>
+            <select name="{{ f.prefix }}_hy" aria-label="سال قمری" class="select w-full min-w-0">
+                {% for y in hijri_years %}<option value="{{ y }}" {% if f.hy == y %}selected{% endif %}>{{ y|fa_digits }}</option>{% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="fb-field">
+        <label class="fb-label" for="{{ f.prefix }}-time">ساعت</label>
+        <input id="{{ f.prefix }}-time" type="time" name="{{ f.prefix }}_time" value="{{ f.time }}" required dir="ltr" class="input w-full font-technical">
+    </div>
+    <p class="fb-hint" aria-live="polite" data-date-equivalent>{{ f.equivalent }}</p>
+</div>

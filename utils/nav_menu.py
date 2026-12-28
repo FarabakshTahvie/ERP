@@ -64,6 +64,7 @@ NAV_GROUPS = (
         Link("کارت‌های بانکی", "finance:bank_cards", "bank_cards.manage", "banknote"),
         Link("موقعیت‌ها", "locations:list", "locations.manage", "map-pin"),
         Link("فایل منیجر", "filemanager:list", "files.manage", "folder"),
+        Link("بنرها", "banners:list", "banners.manage", "image"),
         Link("خدمات ما", "catalog:service_list", "staff.nav", "wrench"),
         Link("محصولات ما", "catalog:item_list", "staff.nav", "image"),
     ), collapsible=True),

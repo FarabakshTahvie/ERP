@@ -48,6 +48,7 @@ CAPABILITIES = {
     "notifications.manage": _manager,
     "projects.restore": _manager,
     "tasks.view_all": _manager,   # دیدن وظیفه و پیوست دیگران؛ فقط‌خواندنی
+    "banners.manage": _manager,   # ساخت و زمان‌بندی بنر زیر هدر
     # --- مدیر یا حسابدار ---
     "catalog.edit": _manager_or_accountant,   # محتوا، قیمت و انتشار ویترین
     "suspended.view": _manager_or_accountant,
@@ -72,9 +73,9 @@ CAPABILITIES = {
     "projects.view_all": _manager_or_accountant,   # صفحه‌ی «همه‌ی پروژه‌ها»
     # درخواست بازدید مشتریان: دیدن، تبدیل به پروژه و رد
     "visit_requests.manage": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_INTAKE, SPECIALTY_ACCOUNTANT})),
-    # --- تکنسین با تخصص (مدیر عمداً نه؛ مدیر از ادمین استفاده می‌کند) ---
-    "inventory.manage": lambda f: f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT}),
-    # ثبت خرید: برخلاف inventory.manage مدیر هم می‌تواند. ویرایش کالا و تغییر موجودی همان inventory.manage است
+    # --- انبار: مدیر، انباردار و حسابدار ---
+    "inventory.manage": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT})),
+    # ثبت خرید. ویرایش کالا و تغییر موجودی همان inventory.manage است
     "purchases.create": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT})),
     # ساخت کالای تازه (فقط ساخت): مدیر هم می‌تواند
     "items.create": lambda f: f.manager or (f.employee and bool(f.names & {SPECIALTY_WAREHOUSE, SPECIALTY_ACCOUNTANT})),

@@ -1,0 +1,19 @@
+{% load custom_tags %}
+{% for c in nodes %}
+<li>
+    <div class="fb-tree-row">
+        <button type="button" class="fb-tree-pick" data-cat-pick="{{ c.id }}"{% if cats.selected.id == c.id %} aria-current="true"{% endif %}>{{ c.name }}</button>
+        {% if c.children %}
+        <button type="button" class="fb-tree-toggle" data-cat-toggle="cat-sub-{{ c.id }}" aria-controls="cat-sub-{{ c.id }}"
+                aria-expanded="{% if c.id in cats.open_ids %}true{% else %}false{% endif %}" aria-label="زیردسته‌های {{ c.name }}">
+            {% icon "chevron-down" "w-4 h-4" %}
+        </button>
+        {% endif %}
+    </div>
+    {% if c.children %}
+    <ul id="cat-sub-{{ c.id }}" class="fb-tree-sub{% if c.id not in cats.open_ids %} hidden{% endif %}">
+        {% include "catalog/partials/category_tree.html" with nodes=c.children %}
+    </ul>
+    {% endif %}
+</li>
+{% endfor %}

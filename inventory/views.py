@@ -72,7 +72,7 @@ ITEM_EXPORT_EXTRA = [
 
 def _stock_table_context(request, *, list_url=None):
     qs = _stock_queryset(include_inactive=True)
-    can_edit = user_can_manage_inventory(request.user)   # مدیر فقط می‌بیند؛ ردیف برای او لینک ویرایش ندارد
+    can_edit = user_can_manage_inventory(request.user)   # ردیف فقط برای دارنده‌ی inventory.manage لینک ویرایش دارد
 
     def row_builder(item):
         low = item.is_low == 1
