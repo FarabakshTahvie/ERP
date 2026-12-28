@@ -1,5 +1,7 @@
 {% load custom_tags %}
-<nav aria-label="زیردسته‌ها" class="flex flex-col gap-2">
+{% if cats.roots %}
+<nav aria-label="دسته‌بندی محصولات" class="flex flex-col gap-2 min-w-0">
+    {% if cats.path %}
     <div class="flex flex-wrap items-center gap-1 text-xs fb-muted">
         <a href="?{{ keep_qs }}" class="link link-hover">همه‌ی محصولات</a>
         {% for p in cats.path %}
@@ -8,10 +10,16 @@
         {% else %}<a href="?{{ keep_qs }}cat={{ p.id }}" class="link link-hover">{{ p.name }}</a>{% endif %}
         {% endfor %}
     </div>
-    {% if cats.children %}
+    {% endif %}
     <div class="fb-cat-circles">
-        {% for s in cats.children %}
-        <a href="?{{ keep_qs }}cat={{ s.id }}" class="fb-cat-circle">
+        {% if cats.selected %}
+        <a href="?{{ keep_qs }}{% if cats.back_id %}cat={{ cats.back_id }}{% endif %}" class="fb-cat-circle" data-cat-back>
+            <span class="fb-cat-circle-logo">{% icon "arrow-right" "w-5 h-5" %}</span>
+            <span class="text-xs">بازگشت</span>
+        </a>
+        {% endif %}
+        {% for s in cats.row %}
+        <a href="?{{ keep_qs }}cat={{ s.id }}" class="fb-cat-circle"{% if cats.selected.id == s.id %} aria-current="true"{% endif %}>
             <span class="fb-cat-circle-logo">
                 {% if s.logo_url %}<img src="{{ s.logo_url }}" alt="" loading="lazy">{% else %}{% icon "package" "w-5 h-5" %}{% endif %}
             </span>
@@ -19,5 +27,5 @@
         </a>
         {% endfor %}
     </div>
-    {% endif %}
 </nav>
+{% endif %}

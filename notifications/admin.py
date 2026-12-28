@@ -23,7 +23,7 @@ class NotificationPolicyAdmin(JalaliAdminMixin, ModelAdmin):
 class NotificationAdmin(JalaliAdminMixin, ModelAdmin):
     list_display = ('id', 'notification_type', 'user', 'short_code', 'status', 'jalali_created_at', 'jalali_seen_at')
     list_filter = ('notification_type', 'status', 'created_at')
-    search_fields = ('user__username', 'user__phone_number', 'title', 'short_code')
+    search_fields = ('user__username', 'user__phone_number', 'recipient_phone', 'title', 'short_code')
     exclude = ('seen_at', 'push_sent_at', 'sms_sent_at')
     readonly_fields = ('uuid', 'short_code', 'jalali_created_at', 'jalali_push_sent_at', 'jalali_sms_sent_at', 'jalali_seen_at')
     inlines = [NotificationClickEventInline]

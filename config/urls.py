@@ -25,6 +25,7 @@ urlpatterns = [
     path('', include('catalog.urls', namespace='catalog')),
     path('', include('locations.urls', namespace='locations')),
     path('', include('filemanager.urls', namespace='filemanager')),
+    path('', include('banners.urls', namespace='banners')),
     path('', include('website.urls', namespace='website')),
     re_path(r'^media/(?P<path>.+)$', protected_media, name='protected_media'),
     path('', home_view, name='home'),

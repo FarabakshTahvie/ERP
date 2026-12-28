@@ -75,3 +75,5 @@
 71. فرم دارای `data-upload-progress` که POSTش با ۲۰۰ و HTML جواب می‌دهد، با `utils/result_prg.prg_result` و فیلد پنهان `fb_prg=1` به ریدایرکت تبدیل می‌شود، وگرنه `upload_progress.js` نتیجه را گم می‌کند.
 72. کارت ویترین فقط `catalog/partials/card.html` با کلاس‌های `fb-pcard*` است و ارتفاعش ثابت می‌ماند؛ خط تازه‌ای به بدنه‌ی کارت اضافه نشود.
 73. صفحه‌های کاتالوگ برای غیرکارکنان `website/partials/site_header.html` دارند. `static/js/shop.js` فقط در صفحه‌های محصول بارگذاری می‌شود.
+74. جایگاه بنر فقط `banners/partials/slot.html` است (در base.html و public_base.html). بدون بنر فعال هیچ فضایی نمی‌گیرد. تصویر بنر فقط در رسانه‌ی عمومی (قانون ۶۱) و بعد از `optimize_upload` ذخیره می‌شود.
+75. دسته‌بندی محصولات: ردیف دایره‌ای افقی (`fb-cat-circles`، بدون شکستن خط) و انتخاب از پنجره با درخت `fb-tree`؛ منوی آبشاری دسته نیاید.

@@ -33,6 +33,7 @@
     <a href="#main" class="fb-site-skip">پرش به محتوای اصلی</a>
 
     {% block header %}{% include "website/partials/site_header.html" %}{% endblock %}
+    {% block banner_slot %}{% include "banners/partials/slot.html" %}{% endblock %}
 
     <main id="main" class="flex-1">
         {% block content %}{% endblock %}

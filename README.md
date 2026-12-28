@@ -87,11 +87,12 @@ python manage.py seed_demo_data
 | `messenger` | پیام‌رسان کارکنان: گروه «فرابخش گروه» و چت خصوصی با مدیر/حسابدار؛ پوش با Celery |
 | `locations` | موقعیت‌های دلخواه مدیر و حسابدار با لینک نشان و صفحه‌ی عمومی (جدا از موقعیت پروژه‌ها) |
 | `filemanager` | فایل‌منیجر مدیر و حسابدار: آپلود تا ۲۴ مگابایت روی ابر آروان، لینک کوتاه عمومی یا خصوصی |
+| `banners` | بنر باریک زیر هدر: زمان‌بندی شمسی و قمری، اسلایدر؛ فقط مدیر |
 | `website` | وب‌سایت عمومی (لندینگ، رزومه، مقاله‌ها)، `robots.txt` و `sitemap.xml`، و API همگام‌سازی محتوا با پروژه‌ی AI |
 
 ترتیب وابستگی اپ‌ها (برای جلوگیری از import چرخه‌ای):
 ```
-core → accounts → catalog → inventory → projects → finance → notifications → utils → dashboard → people → tasks → messenger → locations → filemanager → website
+core → accounts → catalog → inventory → projects → finance → notifications → utils → dashboard → people → tasks → messenger → locations → filemanager → banners → website
 ```
 
 ### همگام‌سازی با تولید محتوا (AI)
@@ -122,6 +123,16 @@ core → accounts → catalog → inventory → projects → finance → notific
 
 ## ورود گروهی و انبارگردانی
 دو روش: paste از اکسل یا «ورود در جدول». هر دو از یک پیش‌نمایش و تأیید با digest می‌گذرند و منطقشان فقط در `inventory/bulk.py` است.
+
+مدیر، حسابدار و انباردار همه‌ی اختیارات انبار را دارند (`inventory.manage`).
+
+## بنر زیر هدر
+- فقط مدیر، از «ابزارها ← بنرها» (`banners.manage`). حداکثر ۸ بنر فعال هم‌زمان به‌صورت اسلایدر.
+- تاریخ قمری حسابی است و با تنظیم ‎±۲ روز اصلاح می‌شود؛ بازه‌ی ذخیره‌شده مطلق است.
+- تصویر بنر عمومی است و در `PUBLIC_MEDIA_ROOT` می‌ماند. منطق فقط در `banners/services.py` است.
+
+## پیامک به فهرست شماره‌ها
+در «ارسال پیام ← پیامک» می‌توان تا ۲۰۰ شماره (هر خط یکی) داد. شماره‌ی بدون حساب با `Notification.recipient_phone` ثبت می‌شود.
 
 ## وظایف
 ثبت وظیفه در `/tasks/new/` است. مدیر همه‌ی وظایف و پیوست‌ها را می‌بیند (`tasks.view_all`)، ولی ویرایش و مدیریت پیوست فقط با سازنده است.

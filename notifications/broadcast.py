@@ -7,6 +7,7 @@ import secrets
 import time
 from io import BytesIO
 from datetime import timedelta
+from typing import NamedTuple
 from urllib.parse import urlsplit
 from PIL import Image, ImageOps, UnidentifiedImageError
 from django.conf import settings
@@ -19,7 +20,9 @@ from django.contrib.auth import get_user_model
 from django.utils.timezone import now
 
 from accounts.models import User
+from utils.jalali import to_fa_digits
 from utils.sms import SMSService
+from utils.utils import normalize_phone
 from utils.push_notification import NajvaService
 from notifications.models import Broadcast, Notification, NotificationType, _new_short_code
 
@@ -141,11 +144,74 @@ def load_assets(broadcast):
 
 AUDIENCE_FIELD = {"specialty": "audience_specialties", "role": "audience_roles", "users": "audience_users"}
 
+NUMBERS_KIND = "numbers"
+NUMBERS_SMS_ONLY = "فهرست شماره‌های دلخواه فقط برای پیامک است."
+MAX_NUMBERS_CHARS = 20_000
+_MOBILE_RE = re.compile(r"09[0-9]{9}")
+
+
+class PhoneRecipient(NamedTuple):
+    """گیرنده‌ی فهرست دلخواه؛ user فقط اگر شماره متعلق به کاربر فعالی باشد."""
+    phone_number: str
+    user: object = None
+
+    @property
+    def id(self):
+        return self.user.pk if self.user else None
+
+
+def _clean_mobile(line):
+    phone = normalize_phone(line.strip().strip(",،;؛"))
+    if len(phone) == 12 and phone.startswith("98"):
+        phone = "0" + phone[2:]
+    elif len(phone) == 10 and phone.startswith("9"):   # اکسل صفر اول را برمی‌دارد
+        phone = "0" + phone
+    return phone if _MOBILE_RE.fullmatch(phone) else ""
+
+
+def parse_number_list(raw):
+    """هر خط یک شماره. خروجی: شماره‌های یکتا به ترتیب ورود."""
+    raw = raw or ""
+    if len(raw) > MAX_NUMBERS_CHARS:
+        raise ValueError("متن فهرست شماره‌ها بیش از حد طولانی است.")
+    numbers, seen, bad = [], set(), []
+    for index, line in enumerate(raw.splitlines(), start=1):
+        if not line.strip():
+            continue
+        phone = _clean_mobile(line)
+        if not phone:
+            bad.append(index)
+        elif phone not in seen:
+            seen.add(phone)
+            numbers.append(phone)
+    if bad:
+        lines = "، ".join(to_fa_digits(i) for i in bad[:10])
+        raise ValueError(f"شماره‌ی نامعتبر در خط: {lines}")
+    if not numbers:
+        raise ValueError("دست‌کم یک شماره وارد کنید.")
+    if len(numbers) > MAX_SMS_RECIPIENTS:
+        raise ValueError(f"تعداد گیرندگان پیامک بیش از حد مجاز است (حداکثر {to_fa_digits(MAX_SMS_RECIPIENTS)} شماره).")
+    return numbers
+
+
+def number_recipients(numbers):
+    users = {u.phone_number: u for u in
+             get_user_model().objects.filter(is_active=True, phone_number__in=numbers)}
+    return [PhoneRecipient(phone, users.get(phone)) for phone in numbers]
+
+
+def _recipient_fields(recipient):
+    if isinstance(recipient, PhoneRecipient):
+        return {"user": recipient.user, "recipient_phone": recipient.phone_number}
+    return {"user": recipient, "recipient_phone": ""}
+
 
 def parse_audience(post):
     kind = post.get("audience_kind", "")
     if kind == "all_staff":
         return kind, []
+    if kind == NUMBERS_KIND:
+        return kind, parse_number_list("\n".join(post.getlist("audience_numbers")))
     field = AUDIENCE_FIELD.get(kind)
     if not field:
         raise ValueError("نوع مخاطب را انتخاب کنید.")
@@ -186,10 +252,14 @@ def audience_label_for(kind, ids):
         return f"مشتریان و شرکا ({', '.join(role_names)})"
     elif kind == "users":
         return f"{len(ids)} کاربر انتخابی"
+    elif kind == NUMBERS_KIND:
+        return f"لیست شماره‌های خودمان ({to_fa_digits(len(ids))} شماره)"
     return "سایر مخاطبان"
 
 
 def resolve_audience(kind, ids, channel):
+    if kind == NUMBERS_KIND:
+        return number_recipients(ids)   # محدودیت کانال در _draft و create_broadcast
     User = get_user_model()
     queryset = User.objects.filter(is_active=True)
 
@@ -237,7 +307,7 @@ def calculate_digest(*, channel, title, body, link_path, ttl_hours, icon_name, i
         "channel": channel, "title": title, "body": body, "link_path": link_path, "ttl": ttl_hours,
         "icon": icon_name or "", "image": image_name or "", "buttons": buttons or [],
         "kind": audience_kind, "ids": sorted(map(str, audience_ids or [])),
-        "users": sorted(resolved_user_ids or []),
+        "users": sorted(i for i in (resolved_user_ids or []) if i is not None),
     }
     dumped = json.dumps(payload, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(dumped.encode("utf-8")).hexdigest()
@@ -330,7 +400,7 @@ def deliver_one(n, assets):
 
 
 def _sms(n, b):
-    phone = n.user.phone_number
+    phone = n.recipient_phone or (n.user.phone_number if n.user_id else "")
     if not phone:
         _mark(n, Notification.Status.FAILED, error="فاقد شماره همراه")
         return None
@@ -356,6 +426,9 @@ def _sms(n, b):
 
 
 def _push(n, b, assets):
+    if not n.user_id:
+        _mark(n, Notification.Status.FAILED, error="گیرنده حساب کاربری ندارد")
+        return None
     from utils.models import PushDevice
     tokens = list(PushDevice.objects.filter(user=n.user, is_active=True).values_list("registration_id", flat=True))
     if not tokens:
@@ -492,6 +565,9 @@ def create_broadcast(*, channel, title, body, link_path, icon_name, image_name, 
         if not channel_open("push"):
             raise ValueError("پوش نوتیفیکیشن غیرفعال است.")
 
+    if audience_kind == NUMBERS_KIND and channel != "sms":
+        raise ValueError(NUMBERS_SMS_ONLY)
+
     if link_path and not validate_link(link_path):
         raise ValueError("لینک وارد شده نامعتبر یا خارجی است.")
 
@@ -551,11 +627,11 @@ def create_broadcast(*, channel, title, body, link_path, icon_name, image_name, 
         codes = _unique_short_codes(len(users))
         Notification.objects.bulk_create([
             Notification(
-                notification_type=NotificationType.BROADCAST, user=user,
+                notification_type=NotificationType.BROADCAST,
                 title=title if channel == "push" else "پیام همگانی", body=body,
                 real_target_url=link_path or "/", status=Notification.Status.PENDING,
-                broadcast=broadcast, short_code=code,
-            ) for user, code in zip(users, codes)
+                broadcast=broadcast, short_code=code, **_recipient_fields(recipient),
+            ) for recipient, code in zip(users, codes)
         ])
         transaction.on_commit(kick_broadcasts)
 

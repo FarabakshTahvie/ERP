@@ -6,6 +6,9 @@
         <label class="fb-choice justify-start"><input type="radio" name="audience_kind" value="specialty" class="sr-only" {% if st.audience_kind == 'specialty' %}checked{% endif %}> تکنسین‌های دارای تخصص مشخص</label>
         <label class="fb-choice justify-start"><input type="radio" name="audience_kind" value="role" class="sr-only" {% if st.audience_kind == 'role' %}checked{% endif %}> مشتریان یا شرکا</label>
         <label class="fb-choice justify-start"><input type="radio" name="audience_kind" value="users" class="sr-only" {% if st.audience_kind == 'users' %}checked{% endif %}> انتخاب دستی افراد</label>
+        {% if prefix == 'sms' %}
+        <label class="fb-choice justify-start"><input type="radio" name="audience_kind" value="numbers" class="sr-only" {% if st.audience_kind == 'numbers' %}checked{% endif %}> لیست شماره‌های خودمان</label>
+        {% endif %}
     </div>
 
     <div data-audience-panel="specialty" class="hidden">
@@ -29,4 +32,14 @@
         {% with sid=prefix|add:"-users-initial" %}{{ st.users_initial|json_script:sid }}{% endwith %}
         <p class="fb-hint mt-1">با نام یا شماره جستجو کنید (حداقل دو حرف). کاربر بدون شماره در پیامک حذف می‌شود.</p>
     </div>
+    {% if prefix == 'sms' %}
+    <div data-audience-panel="numbers" class="hidden">
+        <div class="fb-field">
+            <label class="fb-label" for="sms-numbers">شماره‌ها (هر شماره در یک خط)</label>
+            <textarea id="sms-numbers" name="audience_numbers" rows="6" maxlength="20000" dir="ltr" data-number-list
+                      placeholder="09121234567" class="textarea w-full font-technical text-right">{{ st.numbers }}</textarea>
+            <span class="fb-hint"><span data-number-count class="font-technical">۰</span> خط پرشده — حداکثر ۲۰۰ شماره؛ تکراری‌ها یک‌بار ارسال می‌شوند.</span>
+        </div>
+    </div>
+    {% endif %}
 </div>

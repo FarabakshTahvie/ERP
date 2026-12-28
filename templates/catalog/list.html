@@ -13,7 +13,7 @@
         <a href="tel:{{ CONTACT.office_phone.tel }}" class="btn btn-soft btn-sm">{% icon "phone" "w-4 h-4" %} تماس با دفتر</a>
     </div>
 
-    {% if kind == 'item' %}{% include "catalog/partials/category_nav.html" %}{% endif %}
+    {% if kind == 'item' %}{% include "catalog/partials/category_circles.html" %}{% endif %}
 
     {% if review_count and not filters.review %}
     <div role="alert" class="alert alert-soft alert-warning">
@@ -23,17 +23,18 @@
     </div>
     {% endif %}
 
-    <form method="get" role="search" class="fb-card fb-pad flex flex-col gap-3">
+    <form id="catalog-filter" method="get" role="search" class="fb-card fb-pad flex flex-col gap-3">
         <div class="relative">
             <input type="text" name="q" value="{{ filters.q }}" placeholder="جستجو در نام{% if kind == 'item' %} یا دسته‌بندی{% endif %}..." autocomplete="off" enterkeyhint="search" maxlength="80" aria-label="جستجو" class="input input-sm w-full pl-11">
             <button type="submit" aria-label="جستجو" class="btn btn-ghost btn-xs btn-square absolute left-1.5 top-1/2 -translate-y-1/2 text-base-content/50">{% icon "search" "w-4 h-4" %}</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {% if kind == 'item' %}
-            <select name="cat" aria-label="دسته‌بندی" class="select select-sm w-full">
-                <option value="">همه‌ی دسته‌ها</option>
-                {% for c in cats.options %}<option value="{{ c.id }}" {% if filters.cat == c.id %}selected{% endif %}>{{ c.indent }}{{ c.name }}</option>{% endfor %}
-            </select>
+            <input type="hidden" name="cat" value="{{ filters.cat|default_if_none:'' }}" data-cat-input>
+            <button type="button" class="btn btn-soft btn-sm w-full min-w-0 justify-between" data-fb-open="category-dialog" aria-haspopup="dialog">
+                <span class="truncate">{{ cats.selected.name|default:"همه‌ی دسته‌ها" }}</span>
+                {% icon "chevron-down" "w-4 h-4 shrink-0" %}
+            </button>
             <select name="price" aria-label="قیمت" class="select select-sm w-full">
                 <option value="">قیمت: همه</option>
                 <option value="set" {% if filters.price == 'set' %}selected{% endif %}>با قیمت</option>
@@ -51,18 +52,24 @@
             {% endif %}
             {% endif %}
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <button type="submit" class="btn btn-primary btn-sm">اعمال</button>
             {% if filters.active %}<a href="{{ request.path }}" class="btn btn-ghost btn-sm">پاک‌کردن فیلترها</a>{% endif %}
         </div>
     </form>
 
-    {% if kind == 'item' and cats.selected %}{% include "catalog/partials/category_circles.html" %}{% endif %}
-
     <div id="catalog-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
         {% include "catalog/partials/grid_page.html" %}
     </div>
 </div>
-{% if kind == 'item' %}{% include "catalog/partials/cart.html" %}{% endif %}
+{% if kind == 'item' %}
+{% include "catalog/partials/category_dialog.html" %}
+{% include "catalog/partials/cart.html" %}
+{% endif %}
 {% endblock %}
-{% block extra_js %}{% if kind == 'item' %}<script src="{% static_v 'js/shop.js' %}"></script>{% endif %}{% endblock %}
+{% block extra_js %}
+{% if kind == 'item' %}
+<script src="{% static_v 'js/dialog_open.js' %}"></script>
+<script src="{% static_v 'js/shop.js' %}"></script>
+{% endif %}
+{% endblock %}

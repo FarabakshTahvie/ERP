@@ -117,7 +117,7 @@ class WarehouseAccessAndStockViewTests(TestCase):
     def test_user_can_manage_inventory(self):
         self.assertTrue(user_can_manage_inventory(self.warehouse_user))
         self.assertFalse(user_can_manage_inventory(self.other_tech))
-        self.assertFalse(user_can_manage_inventory(self.manager))  # مدیر استثنا نیست؛ از پنل ادمین استفاده می‌کند
+        self.assertTrue(user_can_manage_inventory(self.manager))  # مدیر همه‌ی اختیارات انبار را دارد
 
 
 import json

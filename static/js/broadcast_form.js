@@ -19,6 +19,14 @@
       mount.appendChild(window.fbRemotePicker({ url: mount.dataset.url, multi: true, name: 'audience_users',
                                                 initial: initial, ariaLabel: 'جستجوی کاربر' }));
     }
+    var list = form.querySelector('[data-number-list]'), total = form.querySelector('[data-number-count]');
+    if (list && total) {
+      var count = function () {
+        total.textContent = fa(list.value.split('\n').filter(function (line) { return line.trim(); }).length);
+      };
+      list.addEventListener('input', count);
+      count();
+    }
   }
 
   function initCommon(form) {

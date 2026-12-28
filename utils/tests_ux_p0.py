@@ -55,16 +55,16 @@ class ManagerInventoryLinksTests(TestCase):
         self.transfer_url = reverse("inventory:stock_transfer_new")
         self.warehouse_url = reverse("inventory:warehouse_list")
 
-    def test_manager_cannot_open_transfer_and_never_sees_its_link(self):
+    def test_manager_can_open_transfer_and_sees_its_link(self):
         c = Client()
         c.force_login(self.manager)
-        self.assertEqual(c.get(self.transfer_url).status_code, 302)   # دسترسی مدیر باز نمی‌شود
+        self.assertEqual(c.get(self.transfer_url).status_code, 200)   # مدیر همه‌ی اختیارات انبار را دارد
         for url in (reverse("home"), reverse("dashboard:overview"), reverse("finance:accounting_overview")):
             body = c.get(url).content.decode("utf-8")
-            self.assertNotIn(self.transfer_url, body, url)
+            self.assertIn(self.transfer_url, body, url)
         # فاز ۲: لینک «انبارها» از داشبورد و نمای کلی حسابداری به تب‌های بخش انبار منتقل شد
         inv_body = c.get(reverse("finance:accounting_inventory")).content.decode("utf-8")
-        self.assertNotIn(self.transfer_url, inv_body)
+        self.assertIn(self.transfer_url, inv_body)
         self.assertIn(self.warehouse_url, inv_body)   # لینک انبارها مجاز است و در بخش انبار می‌ماند
 
     def test_warehouse_keeper_keeps_both_links_and_can_open_transfer(self):

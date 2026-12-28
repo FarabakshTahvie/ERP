@@ -384,7 +384,7 @@ def notifications_context(request):
     def row_builder(n):
         return {"url": reverse("dashboard:notification_detail", args=[n.id]), "cells": [
             {"type": "text", "value": n.get_notification_type_display()},
-            {"type": "text", "value": n.user.get_full_name() or n.user.username},
+            {"type": "text", "value": n.recipient_label},
             {"type": "badge", "value": n.get_status_display(), "variant": variant.get(n.status, "neutral")},
             {"type": "muted", "value": jalali_str(n.created_at, fmt="%Y/%m/%d %H:%M")},
             {"type": "muted", "value": jalali_str(n.seen_at, fmt="%Y/%m/%d %H:%M") if n.seen_at else "دیده نشده"},
@@ -407,7 +407,7 @@ def notifications_context(request):
         row_builder=row_builder, container_id="table-manager-notifications", param_prefix="nt_",
         empty_icon="bell", empty_text="اطلاع‌رسانی‌ای ثبت نشده.",
         list_url=reverse("dashboard:notifications_table"),
-        search_fields=["title", "user__first_name", "user__last_name", "user__username"],
+        search_fields=["title", "user__first_name", "user__last_name", "user__username", "recipient_phone"],
         search_placeholder="جستجو در عنوان یا گیرنده...",
     )
 

@@ -75,7 +75,7 @@ class MenuTests(ShellBase):
 
     def test_menu_per_role(self):
         expected = {
-            self.manager: OFFICE | {"dashboard:stages", "dashboard:notifications", ""},   # "" = /admin/
+            self.manager: OFFICE | {"dashboard:stages", "dashboard:notifications", "banners:list", ""},   # "" = /admin/
             self.accountant: OFFICE,
             self.warehouse: COMMON,
             self.intake: COMMON | {"notifications:broadcast_form", "projects:visit_requests"},
@@ -91,7 +91,8 @@ class MenuTests(ShellBase):
         expected = {
             self.manager: {
                 "projects:new_project_form", "inventory:purchase_new", "finance:accounting_sale_new",
-                "tasks:new", "inventory:item_new", "notifications:broadcast_form", "accounts:register_staff",
+                "tasks:new", "inventory:item_new", "inventory:stock_movement_new",
+                "inventory:stock_transfer_new", "notifications:broadcast_form", "accounts:register_staff",
             },
             self.accountant: {
                 "projects:new_project_form", "inventory:purchase_new", "finance:accounting_sale_new",
@@ -210,7 +211,7 @@ class SectionTests(ShellBase):
         three = ["finance:accounting_inventory", "finance:accounting_stock", "inventory:warehouse_list"]
         manager = self.section(self.manager, inventory)
         self.assertEqual(self.names(manager["tabs"]), three)
-        self.assertEqual(self.names(manager["ops"]), ["inventory:item_new"])
+        self.assertEqual(self.names(manager["ops"]), ALL_OPS)
         accountant = self.section(self.accountant, inventory)
         self.assertEqual(self.names(accountant["tabs"]), three)
         self.assertEqual(self.names(accountant["ops"]), ALL_OPS)
@@ -240,11 +241,11 @@ class SectionTests(ShellBase):
                         self.assertContains(response, f'href="{entry["url"]}"')
                         self.assertEqual(self.client.get(entry["url"]).status_code, 200)
 
-    def test_manager_never_gets_stock_transfer_link(self):
+    def test_manager_gets_stock_transfer_link(self):
         self.client.force_login(self.manager)
         for name in ("home", "finance:accounting_inventory", "inventory:warehouse_list"):
             with self.subTest(page=name):
-                self.assertNotContains(self.client.get(reverse(name)), reverse("inventory:stock_transfer_new"))
+                self.assertContains(self.client.get(reverse(name)), reverse("inventory:stock_transfer_new"))
 
     def test_technician_home_links_by_role(self):
         ops = [reverse(n) for n in (

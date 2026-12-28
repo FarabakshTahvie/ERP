@@ -197,6 +197,8 @@
     {% endif %}
     {% endblock %}
 
+    {% block banner_slot %}{% include "banners/partials/slot.html" %}{% endblock %}
+
     {% block breadcrumbs %}{% include "utils/partials/breadcrumbs.html" %}{% endblock %}
 
     {% if messages and not fb_upload_request %}

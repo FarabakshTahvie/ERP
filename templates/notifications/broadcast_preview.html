@@ -20,6 +20,14 @@
             <div class="col-span-2"><span class="fb-muted">بدون دستگاه پوش (فقط داخل برنامه):</span> <span class="font-semibold font-technical">{{ no_device_count|fa_digits }} نفر</span></div>
             {% endif %}
         </div>
+        {% if audience_kind == "numbers" %}
+        <details class="fb-inset text-xs">
+            <summary class="fb-label cursor-pointer">شماره‌های گیرنده — {{ unregistered_count|fa_digits }} شماره بدون حساب در سامانه</summary>
+            <ul class="grid grid-cols-2 sm:grid-cols-3 gap-1 mt-2">
+                {% for phone in audience_ids %}<li><span dir="ltr" class="font-technical">{{ phone|fa_digits }}</span></li>{% endfor %}
+            </ul>
+        </details>
+        {% endif %}
 
         <div class="fb-inset flex flex-col gap-2">
             {% if title %}<div class="font-bold text-sm">{{ title }}</div>{% endif %}

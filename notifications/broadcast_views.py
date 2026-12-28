@@ -23,7 +23,7 @@ from .models import Broadcast, Notification
 from .broadcast import (
     resolve_audience, validate_link, calculate_digest, save_broadcast_asset, create_broadcast, retry_failed,
     parse_audience, parse_buttons, sms_parts, sms_text_length, audience_label_for, validate_content, channel_open,
-    MAX_PUSH_RECIPIENTS, MAX_SMS_RECIPIENTS, AUDIENCE_FIELD, SIGNATURE,
+    MAX_PUSH_RECIPIENTS, MAX_SMS_RECIPIENTS, AUDIENCE_FIELD, SIGNATURE, NUMBERS_KIND, NUMBERS_SMS_ONLY,
 )
 
 PRESET_LINKS = [
@@ -59,6 +59,7 @@ def _form_state(post):
         "specialties": set(getlist("audience_specialties")),
         "roles": set(getlist("audience_roles")),
         "users_initial": [{"id": u.pk, "name": u.get_full_name() or u.username} for u in users],
+        "numbers": "\n".join(getlist("audience_numbers")),
     }
 
 
@@ -109,6 +110,8 @@ def _draft(request):
         ttl = int(p.get("ttl_hours") or 24)
     except ValueError:
         raise ValueError("مدت ماندگاری باید عدد باشد.")
+    if p.get("audience_kind") == NUMBERS_KIND and channel != "sms":
+        raise ValueError(NUMBERS_SMS_ONLY)
     kind, ids = parse_audience(p)
     push = channel == "push"
     d = dict(
@@ -129,7 +132,9 @@ def _draft(request):
 
 def _hidden_fields(d):
     out = [(k, d[k]) for k in ("channel", "title", "body", "link_path", "ttl_hours", "icon_name", "image_name", "audience_kind")]
-    if d["audience_kind"] != "all_staff":
+    if d["audience_kind"] == NUMBERS_KIND:
+        out += [("audience_numbers", phone) for phone in d["audience_ids"]]
+    elif d["audience_kind"] != "all_staff":
         out += [(AUDIENCE_FIELD[d["audience_kind"]], i) for i in d["audience_ids"]]
     for n, b in enumerate(d["buttons"], 1):
         out += [(f"btn{n}_title", b["title"]), (f"btn{n}_path", b["path"])]
@@ -169,10 +174,14 @@ def broadcast_preview(request):
     if d["channel"] == "push":
         with_device = set(PushDevice.objects.filter(user__in=users, is_active=True).values_list("user_id", flat=True))
         no_device = sum(1 for u in users if u.id not in with_device)
+    unregistered = 0
+    if d["audience_kind"] == NUMBERS_KIND:
+        unregistered = sum(1 for r in users if r.user is None)
     return render(request, "notifications/broadcast_preview.html", {
         **d, "hidden": _hidden_fields(d), "digest": digest, "recipients_count": len(users),
         "audience_label": audience_label_for(d["audience_kind"], d["audience_ids"]),
         "skipped_count": skipped, "no_device_count": no_device,
+        "unregistered_count": unregistered,
         "sms_parts": sms_parts(sms_text_length(d["body"], bool(d["link_path"]))),
     })
 
@@ -291,7 +300,7 @@ def _build_detail_table_context(request, broadcast_id):
 
         return {
             "cells": [
-                {"type": "text", "value": n.user.get_full_name() or n.user.username},
+                {"type": "text", "value": n.recipient_label},
                 {"type": "badge", "value": status_lbl, "variant": variant},
                 {"type": "text", "value": seen_time},
                 {"type": "text", "value": to_fa_digits(n.clicks_count)},
@@ -315,7 +324,7 @@ def _build_detail_table_context(request, broadcast_id):
         empty_icon="users",
         empty_text="گیرنده‌ای یافت نشد.",
         list_url=reverse("notifications:broadcast_detail_table", args=[broadcast_id]),
-        search_fields=["user__first_name", "user__last_name", "user__username", "user__phone_number"],
+        search_fields=["user__first_name", "user__last_name", "user__username", "user__phone_number", "recipient_phone"],
         search_placeholder="جستجو در نام، نام کاربری یا شماره...",
     )
 

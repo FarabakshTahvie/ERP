@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}بنرها | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+            <h1 class="fb-page-title">بنرها</h1>
+            <p class="fb-page-sub">بنر باریک زیر هدر؛ چند بنر هم‌زمان به‌صورت اسلایدر دیده می‌شوند (حداکثر ۸).</p>
+        </div>
+        <a href="{% url 'banners:create' %}" class="btn btn-primary btn-sm">{% icon "plus" "w-4 h-4" %} بنر جدید</a>
+    </div>
+    {{ table_html }}
+</div>
+{% endblock %}

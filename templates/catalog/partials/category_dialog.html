@@ -1,0 +1,18 @@
+{% load custom_tags %}
+<dialog id="category-dialog" class="modal modal-bottom sm:modal-middle" aria-labelledby="category-dialog-title">
+    <div class="modal-box max-w-sm flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+            <h3 id="category-dialog-title" class="font-bold text-base">دسته‌بندی محصولات</h3>
+            <button type="button" class="btn btn-ghost btn-sm btn-square" data-fb-close aria-label="بستن">{% icon "x" "w-4 h-4" %}</button>
+        </div>
+        <ul class="fb-tree">
+            <li>
+                <div class="fb-tree-row">
+                    <button type="button" class="fb-tree-pick" data-cat-pick=""{% if not filters.cat %} aria-current="true"{% endif %}>همه‌ی دسته‌ها</button>
+                </div>
+            </li>
+            {% include "catalog/partials/category_tree.html" with nodes=cats.roots %}
+        </ul>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>بستن</button></form>
+</dialog>

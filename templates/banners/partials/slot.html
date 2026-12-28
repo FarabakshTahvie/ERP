@@ -1,0 +1,28 @@
+{% load static custom_tags %}
+{% if active_banners %}
+<section class="fb-banner" aria-label="بنرها" data-banner>
+    <div class="fb-banner-track" data-banner-track>
+        {% for b in active_banners %}
+        <div class="fb-banner-slide fb-banner-slide--{{ b.tone }}" data-banner-slide>
+            {% if b.link_url %}<a href="{{ b.link_url }}" class="fb-banner-body">{% else %}<div class="fb-banner-body">{% endif %}
+                {% if b.image %}<img src="{{ b.image_url }}" alt="{{ b.title }}" class="fb-banner-img"{% if not forloop.first %} loading="lazy"{% endif %}>
+                {% else %}<span class="fb-banner-text">{{ b.title }}</span>{% endif %}
+            {% if b.link_url %}</a>{% else %}</div>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% if active_banners|length > 1 %}
+    <div class="fb-banner-controls">
+        <button type="button" class="btn btn-ghost btn-xs btn-square" data-banner-prev aria-label="بنر قبلی">{% icon "chevron-left" "w-4 h-4 rotate-180" %}</button>
+        {% for b in active_banners %}
+        <button type="button" class="fb-banner-dot" data-banner-dot aria-label="بنر {{ forloop.counter|fa_digits }}"{% if forloop.first %} aria-current="true"{% endif %}></button>
+        {% endfor %}
+        <button type="button" class="btn btn-ghost btn-xs btn-square" data-banner-next aria-label="بنر بعدی">{% icon "chevron-left" "w-4 h-4" %}</button>
+        <button type="button" class="btn btn-ghost btn-xs btn-square" data-banner-pause aria-pressed="false" aria-label="توقف یا ادامه‌ی حرکت خودکار">
+            {% icon "pause" "w-4 h-4" %}{% icon "play" "w-4 h-4 hidden" %}
+        </button>
+    </div>
+    {% endif %}
+</section>
+<script src="{% static_v 'js/banner_slider.js' %}" defer></script>
+{% endif %}
