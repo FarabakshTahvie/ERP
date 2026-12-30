@@ -199,6 +199,8 @@ def suspended_table_context(request):
                 {"type": "text", "value": to_fa_digits(separate_digits(r.revenue))},
                 {"type": "text", "value": to_fa_digits(separate_digits(r.paid))},
                 {"type": "text", "value": to_fa_digits(separate_digits(r.remaining))},
+                {"type": "muted", "value": jalali_str(r.suspended_since, fmt="%Y/%m/%d") if r.suspended_since else "—"},
+                {"type": "muted", "value": jalali_str(r.created_at, fmt="%Y/%m/%d")},
             ]
         }
 
@@ -212,6 +214,10 @@ def suspended_table_context(request):
             {"label": "فروش", "sort_field": "revenue"},
             {"label": "دریافتی", "sort_field": "paid"},
             {"label": "مانده", "sort_field": "remaining"},
+            {"label": "تاریخ تعلیق", "filter_key": "since", "filter_type": "date_range",
+             "filter_field": "suspended_since"},
+            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "created",
+             "filter_type": "date_range", "filter_field": "created_at"},
         ],
         row_builder=row_builder, container_id="table-held-suspended", param_prefix="hs_",
         empty_icon="alert-triangle", empty_text="پروژه‌ی معلقی وجود ندارد.",
@@ -241,6 +247,7 @@ def cancelled_table_context(request):
                 {"type": "text", "value": to_fa_digits(separate_digits(r.revenue))},
                 {"type": "text", "value": to_fa_digits(separate_digits(r.paid))},
                 {"type": "text", "value": to_fa_digits(separate_digits(r.remaining))},
+                {"type": "muted", "value": jalali_str(r.created_at, fmt="%Y/%m/%d")},
             ]
         }
 
@@ -249,11 +256,14 @@ def cancelled_table_context(request):
         columns=[
             {"label": "پروژه", "sort_field": "name"},
             {"label": "طرف‌حساب"},
-            {"label": "تاریخ لغو", "sort_field": "cancelled_at"},
+            {"label": "تاریخ لغو", "sort_field": "cancelled_at", "filter_key": "cancelled",
+             "filter_type": "date_range", "filter_field": "cancelled_at"},
             {"label": "وضعیت فاکتور"},
             {"label": "فروش", "sort_field": "revenue"},
             {"label": "دریافتی", "sort_field": "paid"},
             {"label": "مانده", "sort_field": "remaining"},
+            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "created",
+             "filter_type": "date_range", "filter_field": "created_at"},
         ],
         row_builder=row_builder, container_id="table-held-cancelled", param_prefix="hc_",
         empty_icon="x-circle", empty_text="پروژه‌ی لغوشده‌ای وجود ندارد.",

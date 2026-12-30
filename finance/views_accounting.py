@@ -103,6 +103,7 @@ def _projects_ctx(request):
             {"type": "text", "value": _m(p.actual_cost)},
             {"type": "text", "value": _m(p.net_result)},
             {"type": "badge", "value": "بعد از تسویه" if p.final_done else "موقت", "variant": "neutral"},
+            {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d")},
         ]}
 
     return build_table_context(
@@ -119,6 +120,8 @@ def _projects_ctx(request):
             {"label": "فروش منهای هزینه‌ها (تومان)", "sort_field": "net_result", "filter_key": "net_result", "filter_type": "number_range"},
             {"label": "حساب", "sort_field": "final_done", "filter_key": "final", "filter_type": "boolean",
              "filter_field": "final_done", "true_label": "بعد از تسویه", "false_label": "موقت"},
+            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date",
+             "filter_type": "date_range", "filter_field": "created_at", "no_export": True},
         ],
         row_builder=row_builder, container_id="table-acc-projects", param_prefix="ap_",
         empty_icon="folder-kanban", empty_text="هنوز پروژه‌ای ثبت نشده.",

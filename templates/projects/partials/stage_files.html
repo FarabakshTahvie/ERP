@@ -27,6 +27,7 @@
                         <button type="button" class="btn btn-ghost btn-xs" data-zoom="{{ f.file.url }}" data-zoom-name="{{ f.display_name }}" aria-label="بزرگ‌نمایی">{% icon "eye" "w-4 h-4" %}</button>
                         {% endif %}
                         <a href="{{ f.file.url }}" download="{{ f.display_name }}" class="btn btn-ghost btn-xs" aria-label="دانلود">{% icon "download" "w-4 h-4" %}</a>
+                        {% if s.can_delete_files %}{% include "projects/partials/stage_file_delete.html" %}{% endif %}
                     </div>
                 </div>
                 {% endfor %}

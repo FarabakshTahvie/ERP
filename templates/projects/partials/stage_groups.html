@@ -16,6 +16,7 @@
                 <span class="flex items-center gap-2 shrink-0">
                     <span class="fb-badge fb-badge-neutral">{{ f.cut_count|fa_digits }} برش</span>
                     <a href="{{ f.file.url }}" download="{{ f.display_name }}" class="btn btn-ghost btn-xs" aria-label="دانلود {{ f.display_name }}">{% icon "download" "w-4 h-4" %}</a>
+                    {% if s.can_delete_files and f.stage_id == s.id %}{% include "projects/partials/stage_file_delete.html" %}{% endif %}
                 </span>
             </div>
             {% empty %}
@@ -28,6 +29,18 @@
     </details>
     {% empty %}
     <p class="fb-hint">هنوز گروهی ساخته نشده.</p>
+    {% endfor %}
+
+    {% for f in s.file_list %}
+    {% if not f.group_id %}
+    <div class="fb-inset flex items-center justify-between gap-2 text-xs" data-ungrouped-file>
+        <span class="break-all" dir="auto">{{ f.display_name }} <span class="fb-badge fb-badge-warning">بدون گروه</span></span>
+        <span class="flex items-center gap-2 shrink-0">
+            <a href="{{ f.file.url }}" download="{{ f.display_name }}" class="btn btn-ghost btn-xs" aria-label="دانلود {{ f.display_name }}">{% icon "download" "w-4 h-4" %}</a>
+            {% if s.can_delete_files %}{% include "projects/partials/stage_file_delete.html" %}{% endif %}
+        </span>
+    </div>
+    {% endif %}
     {% endfor %}
 
     {% if s.can_upload %}

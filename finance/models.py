@@ -47,6 +47,10 @@ class Invoice(TimeStampedModel):
     settled_at = models.DateTimeField(null=True, blank=True, verbose_name="زمان تسویه کامل")
 
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, verbose_name="شناسه یکتا")
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="issued_invoices", verbose_name="صادرکننده",
+    )
 
     history = HistoricalRecords()
 

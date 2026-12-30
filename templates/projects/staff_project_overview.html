@@ -11,6 +11,22 @@
                 {{ project.get_status_display }}
             </span>
         </div>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs fb-muted" data-project-registration>
+            <span class="inline-flex items-center gap-1 min-w-0">
+                {% icon "user" "w-4 h-4 shrink-0" %} ثبت‌کننده:
+                <span class="font-semibold text-base-content break-words">{{ project.created_by|person_name:"ثبت نشده" }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
+                {% icon "calendar" "w-4 h-4 shrink-0" %} تاریخ ثبت:
+                <span class="font-technical text-base-content">{{ project.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
+            </span>
+            {% if stage_invoice %}
+            <span class="inline-flex items-center gap-1 min-w-0" data-invoice-issuer>
+                {% icon "file-text" "w-4 h-4 shrink-0" %} صادرکننده‌ی {{ stage_invoice.get_document_type_display }}:
+                <span class="font-semibold text-base-content break-words">{{ stage_invoice.issued_by|person_name:"ثبت نشده" }}</span>
+            </span>
+            {% endif %}
+        </div>
     </div>
 
     {% include "projects/partials/project_tabs.html" with active="stages" %}
@@ -103,6 +119,9 @@
                     {% if s.return_title %}<div class="text-xs text-info mt-0.5">بعد از تکمیل به «{{ s.return_title }}» برمی‌گردد.</div>{% endif %}
                     {% if s.parked %}<div class="text-xs fb-muted mt-0.5">متوقف تا برگشت</div>{% endif %}
                     {% if s.early_note %}<div class="text-xs text-info mt-0.5">{{ s.early_note }}</div>{% endif %}
+                    {% if s.kind == 'proforma' and s.status == 'pending' and stage_invoice %}
+                    <div class="text-xs fb-muted mt-0.5">صدور زودهنگام توسط {{ stage_invoice.issued_by|person_name:"ثبت نشده" }}</div>
+                    {% endif %}
                     <div class="flex items-center gap-2 flex-wrap text-xs fb-muted mt-0.5">
                         <span>
                         {% if s.kind == 'ship_schedule' %}

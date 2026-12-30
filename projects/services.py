@@ -703,6 +703,7 @@ def assign_stage(stage, target_user, actor, comment):
 
 
 CANCEL_EVENT_PREFIX = "پروژه لغو شد"   # تنها منبع متن ردپای لغو؛ تاریخ لغو در جدول از همین پیدا می‌شود
+FILE_DELETE_EVENT_PREFIX = "فایل حذف شد: "   # ردپای حذف پیوست؛ «دلیل» یا «زمان» مرحله حساب نمی‌شود
 
 
 def held_project_ids():
@@ -723,7 +724,8 @@ def suspended_stage_reasons(project):
     """مرحله‌های معلق با آخرین دلیل ثبت‌شده و دلیل رد مشتری؛ منبع مشترک صفحه‌ی مراحل و held_detail."""
     rows = []
     for stage in project.stages.filter(status=ProjectStage.Status.SUSPENDED).order_by("order"):
-        event = stage.events.order_by("-created_at").first()
+        event = (stage.events.exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
+                 .order_by("-created_at").first())
         approval = stage.approvals.order_by("-sent_at").first()
         rows.append({
             "stage": stage,
@@ -1157,7 +1159,7 @@ def create_project_from_technician_intake(*, created_by, party_id=None, party_da
         return project, None, False
 
     from finance.services import generate_invoice_for_project, ensure_billed_party_account, notify_invoice_issued
-    invoice = generate_invoice_for_project(project)
+    invoice = generate_invoice_for_project(project, issued_by=created_by)
     user, raw_password = ensure_billed_party_account(invoice)
 
     advance_stage(stages[0], actor=created_by, new_status=ProjectStage.Status.DONE, comment="پیش‌فاکتور صادر و ثبت شد.")

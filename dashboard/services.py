@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import jdatetime
 from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Subquery, Value, When
-from projects.services import EXTERNAL_APPROVAL_TYPES, CANCEL_EVENT_PREFIX
+from projects.services import EXTERNAL_APPROVAL_TYPES, CANCEL_EVENT_PREFIX, FILE_DELETE_EVENT_PREFIX
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
@@ -67,7 +67,9 @@ def unassigned_stages():
 
 def stale_stages(now, skip_ids=()):
     """در حال انجام و بیش از N روز بدون هیچ رویداد (آخرین رویداد، وگرنه زمان شروع)."""
-    last_event = StageEvent.objects.filter(stage=OuterRef("pk")).order_by("-created_at").values("created_at")[:1]
+    last_event = (StageEvent.objects.filter(stage=OuterRef("pk"))
+                  .exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
+                  .order_by("-created_at").values("created_at")[:1])
     return (ProjectStage.objects
             .filter(status=ProjectStage.Status.IN_PROGRESS, **_LIVE)
             .exclude(kind=StageKind.SHIP_SCHEDULE)
@@ -213,7 +215,9 @@ def attention_items(stats, now=None):
 
 def active_stages_qs():
     """همه‌ی مراحل در حال انجامِ پروژه‌های در حال اجرا؛ برای جدول ارجاع."""
-    last_event = StageEvent.objects.filter(stage=OuterRef("pk")).order_by("-created_at").values("created_at")[:1]
+    last_event = (StageEvent.objects.filter(stage=OuterRef("pk"))
+                  .exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
+                  .order_by("-created_at").values("created_at")[:1])
     pool = ProjectStage.candidate_users.through.objects.filter(projectstage_id=OuterRef("pk"))
     return (ProjectStage.objects
             .filter(status=ProjectStage.Status.IN_PROGRESS, **_LIVE)
@@ -234,6 +238,7 @@ def held_projects_qs(kind):
         return base.filter(status=Project.Status.CANCELLED).annotate(cancelled_at=Subquery(at))
     sus = ProjectStage.objects.filter(project=OuterRef("pk"), status=ProjectStage.Status.SUSPENDED).order_by("order")
     since = (StageEvent.objects.filter(stage__project=OuterRef("pk"), stage__status=ProjectStage.Status.SUSPENDED)
+             .exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
              .order_by("-created_at").values("created_at")[:1])
     return (base.filter(status=Project.Status.IN_PROGRESS)
             .annotate(has_suspended=Exists(sus), suspended_title=Subquery(sus.values("title")[:1]),

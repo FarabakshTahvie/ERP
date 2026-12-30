@@ -8,6 +8,7 @@
         {% if state %}<div class="mt-2"><span class="fb-badge fb-badge-{{ state.1 }}">{{ state.0 }}</span></div>{% endif %}
     </div>
 
+    {% include "banners/partials/size_guide.html" %}
     <form method="post" action="{{ action_url }}" enctype="multipart/form-data" data-fb-dialog-form data-upload-progress
           data-banner-form data-convert-url="{% url 'banners:convert_date' %}" class="flex flex-col gap-5">
         {% csrf_token %}
@@ -30,7 +31,7 @@
             <div class="fb-field">
                 <label class="fb-label" for="banner-image">تصویر (اختیاری)</label>
                 <input id="banner-image" type="file" name="image_file" accept=".jpg,.jpeg,.png,.webp" class="file-input w-full">
-                <span class="fb-hint">اندازه‌ی پیشنهادی ۱۶۰۰ در ۲۰۰ پیکسل؛ متن مهم وسط تصویر باشد. تصویر بنر عمومی است.</span>
+                <span class="fb-hint">اندازه‌ی پیشنهادی ۱۶۰۰ در ۲۰۰ پیکسل؛ متن مهم وسط تصویر باشد (راهنمای بالای صفحه). تصویر بنر عمومی است.</span>
             </div>
             {% if banner.image %}
             <img src="{{ banner.image_url }}" alt="{{ banner.title }}" class="w-full max-h-32 object-contain rounded-field bg-base-200">

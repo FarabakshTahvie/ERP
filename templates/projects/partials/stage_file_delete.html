@@ -1,0 +1,11 @@
+{% load custom_tags %}
+<form method="post" action="{% url 'projects:stage_file_delete' f.id %}" class="inline-flex"
+      data-fb-once
+      data-fb-confirm="فایل «{{ f.display_name }}» برای همیشه حذف می‌شود و قابل بازگشت نیست."
+      data-fb-confirm-title="حذف فایل"
+      data-fb-confirm-label="حذف فایل"
+      data-fb-confirm-danger>
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}#stage-{{ s.id }}">
+    <button type="submit" class="btn btn-soft btn-error btn-xs" aria-label="حذف {{ f.display_name }}">{% icon "trash-2" "w-4 h-4" %}</button>
+</form>

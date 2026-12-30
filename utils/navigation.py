@@ -163,7 +163,7 @@ NON_PAGE = {
     "projects:move_stage", "projects:my_task_claim",
     "projects:my_task_complete", "projects:my_task_transfer", "projects:new_project_party_search",
     "projects:reverse_geocode", "projects:new_project_submit", "projects:portal_project_file", "projects:portal_confirmation_image",
-    "projects:stage_file_upload", "protected_media",
+    "projects:stage_file_upload", "projects:stage_file_delete", "protected_media",
     "projects:voice_transcript", "projects:voice_transcript_retry",
     "projects:delivery_schedule_set",
     "projects:supervisor_add", "projects:supervisor_remove", "projects:supervisor_resend",

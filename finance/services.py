@@ -226,7 +226,8 @@ def recalculate_invoice_total(invoice):
 
 
 @transaction.atomic
-def generate_invoice_for_project(project, issue_date=None, document_type=Invoice.DocumentType.PROFORMA):
+def generate_invoice_for_project(project, issue_date=None, document_type=Invoice.DocumentType.PROFORMA,
+                                 issued_by=None):
     if hasattr(project, "invoice"):
         raise ValueError("این پروژه قبلاً فاکتور دارد (هر پروژه فقط یک فاکتور دارد).")
 
@@ -239,6 +240,7 @@ def generate_invoice_for_project(project, issue_date=None, document_type=Invoice
                     billed_party=resolve_billing_party(project),
                     address_snapshot=project.location.address_text if project.location else "",
                     contract_date=project.contract_date, issue_date=issue_date or timezone.localdate(),
+                    issued_by=issued_by,
                 )
             break
         except IntegrityError:

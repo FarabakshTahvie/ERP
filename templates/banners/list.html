@@ -10,6 +10,7 @@
         </div>
         <a href="{% url 'banners:create' %}" class="btn btn-primary btn-sm">{% icon "plus" "w-4 h-4" %} بنر جدید</a>
     </div>
+    {% include "banners/partials/size_guide.html" %}
     {{ table_html }}
 </div>
 {% endblock %}
