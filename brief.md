@@ -1,163 +1,140 @@
 # بریف اجرایی Claude Code — FaraBakhsh
 
-**موضوع فاز:** طرف‌حساب در داشبورد تکنسین، ثبت‌کننده و صادرکننده، حذف پیوست مرحله، راهنمای بنر، فیلتر تاریخ، رفع دسترسی «پذیرش»، حواله انبار.
+**موضوع فاز:** آپلود فایل مرحله توسط حسابدار، صفحه‌ی «آمار مالی»، و اتصال کارت‌های «مالی (این ماه)» داشبورد مدیر به آن.
 
-فهرست بخش‌ها: §۱ مشخصات، §۲ Read Whitelist، §۳ Edit Whitelist، §۴ قفل محدوده و تصمیم‌ها، §۵ قوانین سختگیرانه، §۶ ازسرگیری و کانتکست، §۷ گام صفر، §۸ گام‌های ۱ تا ۸، §۹ تست‌ها و Mutation، §۱۰ گام ۹ (دروازه‌ی کیفیت و مستندات)، §۱۱ گزارش پیشرفت، §۱۲ گزارش پایانی، §۱۳ دستور توقف.
-
----
-
-## §۱) مشخصات
-
-- **شاخه‌ی پیشنهادی:** `feature/intake-files-issuer-dates`
-- ساخت شاخه‌ی محلی با `git switch -c feature/intake-files-issuer-dates` مجاز است، فقط وقتی working tree تمیز است (خود `brief.md` استثنا). `commit` و `push` بدون اجازه‌ی صریح کاربر ممنوع است.
-- **ترتیب وابستگی اپ‌ها (از README):** `core → accounts → catalog → inventory → projects → finance → notifications → utils → dashboard → people → tasks → … → banners → website`. هیچ import چرخه‌ای تازه‌ای نساز.
-
-| # | خواسته | گام |
-|---|---|---|
-| ۷ | رفع ثبت پروژه برای تخصص «پذیرش» | ۱ |
-| ۱ | نام طرف‌حساب در جدول‌های داشبورد تکنسین | ۲ |
-| ۲ | ثبت‌کننده و تاریخ ثبت در صفحه‌ی مراحل | ۳ |
-| ۳ | صادرکننده‌ی فاکتور | ۴ |
-| ۴ | حذف پیوست مرحله و پاک‌سازی از ذخیره‌ساز | ۵ |
-| ۶ | فیلتر تاریخ | ۶ (بخش «پروژه‌های من» در گام ۲) |
-| ۸ | ساعت و امضای راننده در حواله | ۷ |
-| ۵ | راهنمای ابعاد بنر | ۸ |
-| ۹ | گزارش پیشرفت و ادامه‌پذیری | همه‌ی گام‌ها |
+**فهرست:**
+§۱ قوانین سختگیرانه · §۲ مشخصات · §۳ Read Whitelist · §۴ Edit Whitelist · §۵ قفل محدوده و تصمیم‌ها · §۶ گام صفر · §۷ گام‌های اجرایی · §۸ تست‌ها و Mutation · §۹ دروازه‌ی کیفیت و تست دستی · §۱۰ مستندات · §۱۱ گزارش پیشرفت · §۱۲ گزارش پایانی · §۱۳ دستور توقف
 
 ---
 
-## §۲) Read Whitelist
+## §۱) قوانین سختگیرانه برای Claude Code
 
-باز کردن هر فایلی خارج از این فهرست ممنوع است. «grep» یعنی فقط خروجی خط‌های منطبق (با `-n` و در صورت لزوم `-A/-B` کوچک).
-
-### ۲.۱ فایل‌های محدوده (خواندن بازه‌ای در گام مربوط)
-همه‌ی فایل‌های جدول §۳، به‌علاوه‌ی این فایل‌های فقط‌خواندنی:
-
-- `README.md`، `docs/DESIGN_SYSTEM.md`، `docs/ICONS.md`
-- `utils/generic_table.py`، `utils/nav_menu.py`، `utils/context_processors.py`، `utils/jalali.py`، `utils/templatetags/custom_tags.py`
-- `static/js/confirm.js`، `static/js/jalali_picker.js`
-- `static/src/input.css` (فقط بلوک «بنر باریک زیر هدر»)
-- `templates/base.html` (فقط برای محل banner slot و create menu)
-- `projects/models.py`
-
-### ۲.۲ فایل‌های تکمیلی (فقط گام صفر، و دوباره فقط اگر گامی صریحاً بخواهد)
-
-| فایل | برای چه |
-|---|---|
-| `static/icons/sprite.svg` | grep شناسه‌ی آیکون‌ها |
-| `tasks/views.py`، `templates/tasks/partials/my_tasks_panel.html` | تب واقعی «کارهای من» |
-| `templates/utils/partials/generic_table.html`، `utils/table_export.py` | مودال تاریخ و `no_export` |
-| `core/models.py` (فقط کلاس `Specialty`) | نرمال‌سازی نام تخصص |
-| `core/tests_capabilities.py` (اگر هست)، `core/tests.py` | تست ماتریسی قابلیت‌ها |
-| `utils/tests.py`، `utils/tests_ux_p0.py`، `utils/tests_ux_p2.py` (اگر هستند) | تست‌های نگهبان |
-| `dashboard/tests.py`، `finance/tests.py`، `banners/tests.py` | اثر ستون و متن تازه |
-| `banners/models.py`، `utils/image_utils.py` | محدودیت تصویر، نسخه‌های جانبی فایل |
-| `projects/ops.py`، `projects/stage_move.py`، `projects/admin.py`، `projects/views_confirm.py` | مصرف‌کننده‌های `ProjectFile` و `StageEvent` |
-| `projects/views_location.py`، `accounts/middleware.py` | ریشه‌یابی «پذیرش» |
-| `utils/media_views.py` | اطمینان از دست‌نخوردن امنیت media |
-| `config/settings.py` | فقط grep تنظیمات ذخیره‌ساز |
-| `finance/migrations/` | فقط `ls` و `git ls-files` |
-
-خروجی `grep -rn` روی مخزن، فقط با الگوهای نوشته‌شده در گام صفر، مجاز است. `node_modules`، `venv`، `.venv` و `__pycache__` را همیشه کنار بگذار. فایل `.env` را باز نکن.
-
----
-
-## §۳) Edit Whitelist
-
-فقط این فایل‌ها ساخته یا ویرایش می‌شوند. حذف هیچ فایلی مجاز نیست.
-
-| فایل | گام | نوع |
-|---|---|---|
-| `brief.md` | همه | فقط §۱۱ |
-| `core/capabilities.py` | ۱، ۵ | ویرایش |
-| `core/models.py` (فقط `Specialty`) | ۱ | ویرایش |
-| `core/management/commands/fix_specialty_names.py` | ۱ | جدید |
-| `core/management/commands/setup_initial_data.py` | ۱ | ویرایش |
-| `projects/views.py` | ۲، ۳، ۴، ۵ | ویرایش |
-| `tasks/views.py` (فقط اگر گام ۰ لازم دانست) | ۲ | مشروط |
-| `templates/tasks/partials/my_tasks_panel.html` (همان شرط) | ۲ | مشروط |
-| `templates/projects/staff_project_overview.html` | ۳، ۴ | ویرایش |
-| `finance/models.py` | ۴ | ویرایش |
-| `finance/migrations/XXXX_invoice_issued_by.py` | ۴ | جدید (فقط با `makemigrations`) |
-| `finance/services.py` | ۴ | ویرایش |
-| `projects/proforma.py` | ۴ | ویرایش |
-| `projects/services.py` | ۴، ۵ | ویرایش |
-| `templates/projects/partials/proforma_body.html` | ۴ | ویرایش |
-| `templates/finance/accounting_project.html` | ۴ | ویرایش |
-| `projects/stage_ops.py` | ۵ | ویرایش |
-| `projects/urls.py`، `utils/navigation.py` | ۵ | ویرایش |
-| `dashboard/services.py` | ۵ | ویرایش |
-| `templates/projects/partials/stage_file_delete.html` | ۵ | جدید |
-| `templates/projects/partials/stage_files.html`، `stage_groups.html` | ۵ | ویرایش |
-| `projects/list_views.py`، `projects/views_visits.py` | ۶ | ویرایش |
-| `finance/views_accounting.py`، `dashboard/views.py` | ۶ | ویرایش |
-| `templates/utils/partials/table_date_modal.html` | ۶ | ویرایش |
-| `projects/shipping_slip.py` | ۷ | ویرایش |
-| `templates/projects/shipping_slip_pdf.html`، `templates/projects/partials/shipping_slip_form.html` | ۷ | ویرایش |
-| `templates/banners/partials/size_guide.html` | ۸ | جدید |
-| `templates/banners/list.html`، `templates/banners/form.html` | ۸ | ویرایش |
-| `projects/brief_testing.py`، `projects/tests_brief_*.py` | ۱ تا ۸ | جدید |
-| `core/tests_capabilities.py` (اگر هست) | ۵ | فقط افزودن ردیف |
-| `README.md` | ۹ | فقط افزودن بخش کوتاه |
-
----
-
-## §۴) قفل محدوده و تصمیم‌های ثابت
-
-### خطوط قرمز
-- قوانین طلایی `README.md` و قوانین `docs/DESIGN_SYSTEM.md` دست نمی‌خورند.
-- تصمیم دسترسی فقط با `core/capabilities.py` (`can`، `cap_required`، `caps.*`). مقایسه‌ی تازه‌ی `role` یا `is_staff` ممنوع است.
-- هر URL تازه در `utils/navigation.py` ثبت می‌شود. این فاز فقط یک URL دارد: `projects:stage_file_delete` در `NON_PAGE`. صفحه‌ی تازه‌ای ساخته نمی‌شود.
-- `utils/media_views.py`، مسیرهای media و nginx تغییر نمی‌کنند.
-- فایل JS تازه یا تغییر JS لازم نیست.
-- `utils/nav_menu.py` تغییر نمی‌کند.
-- نصب پکیج ممنوع است.
-
-### تصمیم‌های ثابت این فاز (دوباره تصمیم‌گیری نکن)
-1. **«طرف‌حساب» در جدول‌ها** = `project.owner or project.partner`، همان قاعده‌ی `projects/list_views.py` و کارت «اطلاعات پروژه». این با `resolve_billing_party` (گیرنده‌ی فاکتور) فرق دارد و عمدی است.
-2. **«تکنسین دارای دسترسی» برای حذف فایل** = همان کسانی که `can_upload_to_stage` دارند: مسئول مرحله، ثبت‌کننده‌ی پروژه، مدیر. کاندیدای استخر که کار را برنداشته حذف نمی‌کند.
-3. حذف فایل در مرحله‌ی `done` یا پروژه‌ی `cancelled` فقط با مدیر است. بقیه‌ی وضعیت‌ها (`pending`، `in_progress`، `waiting_approval`، `rejected`، `suspended`) برای افراد بند ۲ باز است.
-4. هر حذف یک `StageEvent` ردپا می‌سازد. این رویداد نباید «دلیل تعلیق»، «زمان تعلیق» یا «آخرین حرکت مرحله» را عوض کند.
-5. **صادرکننده‌ی فاکتور** داخلی است: در PDF، پرتال مشتری و پیامک نمایش داده نمی‌شود. برای فاکتورهای قدیمی backfill حدسی انجام نمی‌شود و «ثبت نشده» نشان داده می‌شود.
-6. زمان صدور = `Invoice.created_at` (فیلد زمان جدا اضافه نمی‌شود).
-7. زمان حواله = همان لحظه‌ای که تاریخ حواله از آن ساخته می‌شود.
-
----
-
-## §۵) قوانین سختگیرانه برای Claude Code
-
-1. **Read Whitelist (ممنوعیت خواندن سرخود):** فقط فایل‌های §۲ را بخوان. باز کردن هر فایل دیگر بدون اجازه‌ی صریح کاربر ممنوع است.
-2. **Edit Whitelist (ممنوعیت ویرایش سرخود):** فقط فایل‌های §۳ را بساز یا ویرایش کن. refactor، تمیزکاری، مرتب‌سازی import، تغییر فرمت و «بهبود» خارج از بریف ممنوع است.
-3. **قفل محدوده:** فقط کار همین بریف. خطوط قرمز §۴ را نقض نکن.
-4. **عدم حدس:** اگر در گام صفر کد واقعی حتی کمی با مفروضات این بریف فرق داشت، **پیش از اولین ویرایش** متوقف شو و تعارض را با فایل، شماره‌ی خط، «انتظار بریف» و «واقعیت» گزارش بده. اگر تعارض بعداً وسط یک گام پیدا شد، همان‌جا متوقف شو و در §۱۱ ثبتش کن.
-5. **Git و تداوم:** بدون اجازه‌ی صریح، `push`، `commit`، `merge`، `rebase`، `pull`، `reset`، `checkout --`، `clean`، `stash` و نصب پکیج ممنوع است.
-6. **پیوسته کار کن:** پس از هر گام برای تأیید از کاربر **متوقف نشو و نپرس «ادامه بدهم؟»**. گام‌ها را پشت‌سرهم تا پایان اجرا کن. تنها دلایل توقف: تعارض واقعی (بند ۴) یا دستور توقف نهایی §۱۳.
-7. **ثبت پیشرفت اجباری است:** ابتدای هر گام در §۱۱ علامت `[~]` بگذار. پایان هر گام **بلافاصله** `[x]`، فهرست فایل‌های تغییریافته، مایگریشن‌ها و نتیجه‌ی تست را بنویس؛ سپس گام بعد را شروع کن.
-8. **تست را ضعیف نکن:** تست شکست‌خورده با حذف، `skip` یا شل کردن assert «درست» نمی‌شود. اگر فرض fixture غلط بود (مثلاً فیلد اجباری دیگری در مدل)، فقط fixture را اصلاح کن و در گزارش بنویس.
+1. **Read Whitelist:** فقط فایل‌های §۳ را باز کن. باز کردن هر فایل دیگر بدون اجازه‌ی صریح کاربر ممنوع است. `grep -rn` سراسری فقط با الگوهای نوشته‌شده در §۶ مجاز است. `.env`، `node_modules`، `venv`، `.venv` و `__pycache__` را باز نکن.
+2. **Edit Whitelist:** فقط فایل‌های §۴ را بساز یا ویرایش کن. در این فاز حذف هیچ فایلی مجاز نیست. refactor، تمیزکاری، مرتب‌سازی import، تغییر فرمت و «بهبود» خارج از بریف ممنوع است.
+3. **قفل محدوده:** فقط کار همین بریف. قوانین طلایی `README.md`، قواعد `docs/DESIGN_SYSTEM.md`، قوانین `core/capabilities.py` (بدون مقایسه‌ی مستقیم `role` یا `is_staff`)، قوانین `utils/navigation.py`، ترتیب وابستگی اپ‌ها و امنیت `media` دست نمی‌خورند.
+4. **عدم حدس:** اگر کد واقعی حتی کمی با مفروضات §۶ فرق داشت، پیش از اولین ویرایش متوقف شو. تعارض را با فایل، شماره‌ی خط، «انتظار بریف» و «واقعیت» گزارش بده. اگر تعارض وسط کار پیدا شد، همان‌جا متوقف شو و در §۱۱ ثبت کن.
+5. **Git و پکیج:** `commit`، `push`، `merge`، `rebase`، `pull`، `reset`، `checkout --`، `restore`، `clean`، `stash` و `pip install` ممنوع است. در این فاز **هیچ پکیج `pnpm` یا `npm` تازه‌ای نصب نمی‌شود**. `package.json` و `pnpm-lock.yaml` تغییر نمی‌کنند.
+6. **پیوسته کار کن:** بعد از هر گام نپرس «ادامه بدهم؟». تنها دلایل توقف، تعارض واقعی و §۱۳ است.
+7. **ثبت پیشرفت:** ابتدای هر گام در §۱۱ علامت `[~]` بگذار و پایان آن `[x]` همراه فایل‌ها و نتیجه‌ی تست.
+8. **تست را ضعیف نکن:** حذف، `skip` یا شل کردن assert ممنوع است. اگر fixture غلط بود (مثلاً فیلد اجباری تازه)، فقط fixture را اصلاح کن و علت را بنویس.
 9. روی دیتابیس production هیچ کاری نکن.
+10. **Skill طراحی:** از `skills/unslop/` فقط اصول طراحی را به کار ببر. روند تعاملی آن (توقف برای تأیید جهت)، اسکریپت‌هایش، تولید تصویر و ویدیو اجرا نمی‌شوند. جهت طراحی در §۵ نوشته شده است.
 
 ---
 
-## §۶) ازسرگیری سشن و مدیریت کانتکست
+## §۲) مشخصات
 
-### ازسرگیری (اگر سشن تازه است یا کانتکست پر شد)
-1. `grep -nE "^## |^### " brief.md`
-2. فقط §۴، §۵، §۶ و §۱۱ را با `sed -n 'A,Bp' brief.md` بخوان.
-3. اولین گام با علامت `[~]` یا `[ ]` را پیدا کن. فقط بخش همان گام و بلوک تست همان گام در §۹ را بخوان.
-4. `git status --short` را با «فایل‌های تغییریافته»ی §۱۱ تطبیق بده. گام `[~]` را از روی diff همان فایل‌ها کامل کن؛ کد را دوباره درج نکن.
-5. گام‌های `[x]` و گام صفر را تکرار نکن.
-
-### صرفه‌جویی کانتکست (۳۰۰ هزار توکن)
-- کل `brief.md` را یک‌جا دوباره نخوان.
-- اول `grep -n`، بعد فقط بازه‌ی لازم با `sed -n`. فایل‌های بزرگ (`input.css`، `utils/navigation.py`، `finance/views_accounting.py`، `finance/services.py`، `projects/services.py`، `projects/views.py`) را کامل `cat` نکن.
-- خروجی تست و build همیشه با `2>&1 | tail -n 40`.
-- `git diff` فقط برای فایل‌های همان گام.
+- **شاخه‌ی پیشنهادی:** `feature/accountant-upload-finance-stats`
+- ساخت شاخه با `git switch -c feature/accountant-upload-finance-stats` مجاز است، فقط وقتی working tree تمیز است (استثنا: `brief.md` و `dump.rdb`).
+- **ترتیب وابستگی:** `core → accounts → catalog → inventory → projects → finance → notifications → utils → dashboard → …`
+  `finance/stats.py` نباید از `dashboard` یا `people` چیزی import کند.
+- **مایگریشن:** ندارد. اگر `makemigrations --check` چیزی نشان داد، متوقف شو.
 
 ---
 
-## §۷) گام صفر — پیش‌نیازها و راستی‌آزمایی (بدون هیچ ویرایش کد)
+## §۳) Read Whitelist
 
-### ۷.۱ Git و خط پایه
+| فایل | نحوه | برای چه |
+|---|---|---|
+| همه‌ی فایل‌های §۴ که از قبل وجود دارند | بازه‌ای | ویرایش |
+| `README.md`، `docs/DESIGN_SYSTEM.md`، `docs/ICONS.md`، `package.json` | کامل | قوانین |
+| `skills/unslop/SKILL.md`، `skills/unslop/references/tokens.md`، `skills/unslop/references/signs.md` | کامل | اصول طراحی |
+| `finance/accounting.py`، `finance/reports.py`، `finance/work_queue.py`، `finance/models.py` | بازه‌ای | تعریف‌های موجود |
+| `finance/services.py` | فقط grep | `counted_payments`، `cheque_soon_q` |
+| `finance/deadline.py` | فقط grep | `suspended_invoices_qs` |
+| `finance/views_accounting.py` | فقط grep و بازه‌ی `financial_report_page` | الگوی بازه‌ی زمانی |
+| `inventory/models.py`، `inventory/sales.py` | بازه‌ای | فیلدها و جمع فروش |
+| `inventory/services.py`، `inventory/views.py`، `people/views.py` | فقط grep | امضای تابع و دسترسی مقصدها |
+| `projects/models.py` | بازه‌ای | فیلدها |
+| `projects/services.py` | فقط grep | `held_project_ids` |
+| `projects/ops.py` | فقط `can_view_project_internals` | دسترسی حسابدار به صفحه‌ی مراحل |
+| `core/periods.py` | فقط grep | `MONTH_NAMES` |
+| `utils/test_helpers.py`، `utils/context_processors.py`، `utils/templatetags/custom_tags.py` | بازه‌ای | کمکی تست و تگ‌ها |
+| `templates/base.html`، `templates/finance/accounting_report.html`، `templates/finance/partials/stat_card.html`، `integrity_alert.html`، `customer_aging_breakdown.html` | بازه‌ای | الگو و استفاده‌ی مجدد |
+| `templates/projects/staff_project_overview.html`، `templates/projects/partials/stage_files.html`، `stage_groups.html` | بازه‌ای | تأیید عدم نیاز به تغییر |
+| `static/icons/sprite.svg` | فقط grep | شناسه‌ی آیکون‌ها |
+| `deploy/update.sh` | فقط grep | build و collectstatic |
+| `core/tests*.py`، `utils/tests*.py`، `utils/tests.py`، `utils/tests_ux_p2.py` (اگر هست)، `dashboard/tests*.py`، `finance/tests*.py`، `projects/tests*.py` | grep و بازه‌ی لازم | تست‌های نگهبان |
+
+---
+
+## §۴) Edit Whitelist
+
+| فایل | نوع | گام |
+|---|---|---|
+| `brief.md` | فقط §۱۱ | همه |
+| `core/capabilities.py` | ویرایش | ۱ |
+| `core/tests_capabilities.py` | فقط افزودن ردیف | ۱ |
+| `projects/stage_ops.py` | ویرایش | ۱ |
+| `projects/views.py` | ویرایش | ۱ |
+| `projects/tests_stage_upload.py` | جدید | ۱ |
+| `finance/aging.py` | فقط افزودن تابع | ۲ |
+| `finance/stats.py` | جدید | ۲ |
+| `finance/views_stats.py` | جدید | ۳ |
+| `finance/urls.py` | ویرایش | ۳ |
+| `templates/finance/financial_stats.html` | جدید | ۴ |
+| `templates/finance/partials/stats_card.html` | جدید | ۴ |
+| `templates/finance/partials/stats_ranked.html` | جدید | ۴ |
+| `templates/finance/partials/stats_trend.html` | جدید | ۴ |
+| `static/src/input.css` | فقط افزودن یک بلوک | ۵ |
+| `utils/nav_menu.py` | ویرایش | ۶ |
+| `utils/navigation.py` | ویرایش | ۶ |
+| `templates/dashboard/overview.html` | ویرایش | ۷ |
+| `finance/tests_stats.py` | جدید | ۲ تا ۷ |
+| `README.md`، `docs/DESIGN_SYSTEM.md` | فقط افزودن | ۸ |
+
+`templates/projects/staff_project_overview.html` عمداً در این جدول نیست. دراپ‌زون و فرم «گروه تازه» از قبل با `s.can_upload` کنترل می‌شوند و اصلاح `projects/views.py` کافی است.
+
+---
+
+## §۵) قفل محدوده و تصمیم‌های ثابت
+
+### ۵.۱ آپلود حسابدار
+1. قابلیت تازه: `stage_files.upload_any` = مدیر یا حسابدار.
+2. تابع تازه‌ی `can_add_stage_file` = `can_upload_to_stage` یا قابلیت بالا. فقط در **افزودن فایل** و **ساخت گروه جی‌کد** استفاده می‌شود. ساخت گروه لازم است، چون فایل جی‌کد بدون گروه پذیرفته نمی‌شود.
+3. بدنه‌ی `can_upload_to_stage` **تغییر نمی‌کند**. حذف فایل (`can_access_stage_files`) و تیک برش (`set_group_cut_done`) مثل قبل از همین تابع استفاده می‌کنند.
+4. آپلود فقط در مرحله‌ی `in_progress` و پروژه‌ی غیرلغوشده است (شرط موجود `add_stage_file`).
+5. قانون `stage_files.delete_done` دست نمی‌خورد.
+
+### ۵.۲ صفحه‌ی آمار مالی
+1. آدرس `/accounting/stats/`، نام `finance:accounting_stats`، دسترسی `cap_required("accounting.access")` (مدیر و حسابدار). قابلیت تازه‌ای لازم نیست. دیگران ۴۰۴ و مهمان ریدایرکت ورود می‌گیرد.
+2. صفحه‌ی «گزارش‌ها» (`finance:accounting_reports`) و خروجی CSV آن تغییر نمی‌کند.
+3. صفحه **فقط می‌خواند**. تعریف تازه‌ای از پول، بدهی، فروش یا ارزش انبار ساخته نمی‌شود.
+4. بازه‌ی پیش‌فرض «این ماه» است.
+5. **قانون ۴۲:** واژه‌های «سود» و «زیان» و رنگ‌گذاری مثبت/منفی روی نتایج ممنوع است. عدد نتیجه فقط «فروش منهای هزینه‌های ثبت‌شده» با برچسب «موقت» یا «بعد از تسویه» است.
+6. **نمودار:** HTML/CSS سمت سرور، بدون JS و بدون پکیج. دلیل‌ها: تم روشن و تاریک با متغیرهای CSS خودکار است، RTL طبیعی است، در `collectstatic` چیز تازه‌ای لازم نیست و با تست Django قابل بررسی است.
+7. پروژه‌های معلق و لغوشده از فروش، دریافت، مانده‌ی پروژه و هزینه‌ها بیرون‌اند. دو استثنا روی صفحه توضیح داده می‌شود: آمار «مشتریان بدهکار» (همان مرکز مشتریان) و فهرست چک‌ها (همان جدول پرداخت‌ها).
+
+### ۵.۳ کارت‌های داشبورد
+
+| کارت | مقصد |
+|---|---|
+| فروش (فاکتور صادرشده) | `?period=this_month#sales` |
+| دریافت‌شده (تاییدشده) | `?period=this_month#collections` |
+| مانده‌ی بدهی مشتریان | `?period=this_month#receivables` |
+| ارزش فعلی موجودی انبار | `?period=this_month#inventory` |
+
+کارت مانده لینک دوم («مشاهده»ی پروژه‌های معلق) دارد. برای آن از «لینک کشیده» (overlay) استفاده می‌شود و `<a>` تودرتو ممنوع است.
+
+### ۵.۴ جهت طراحی (unslop، در چارچوب DESIGN_SYSTEM)
+- **محصول:** دفتر آمار مالی یک شرکت تهویه برای مدیر و حسابدار.
+- **شخصیت:** دقیق، آرام، کاری.
+- **دنیا:** دفتر حساب خط‌کشی‌شده.
+- **لحظه‌ها:** نمودار ۱۲ ماهه‌ی فروش و دریافت، و نوار سن بدهی. بقیه‌ی صفحه ساکت است.
+- **امضا:** هر گروه عدد زیر یک خط عنوان‌دار «در این بازه» یا «تا این لحظه» می‌آید (`fb-scope`).
+
+قواعد اجرا:
+- یک رنگ تأکیدی (`primary`) فقط روی سری «دریافت» و ردیف اول رتبه‌بندی‌ها.
+- کارت آماری فقط عدد و برچسب دارد؛ بدون آیکون تزئینی و sparkline.
+- بدون گرادیان، درخشش و انیمیشن.
+- برچسب‌های کوتاه بدون نقطه‌ی پایانی.
+- اگر unslop با DESIGN_SYSTEM تعارض داشت (مثلاً وزن قلم `fb-stat-value`)، DESIGN_SYSTEM برنده است.
+
+---
+
+## §۶) گام صفر — پیش‌نیازها و راستی‌آزمایی (بدون هیچ ویرایش)
+
+### ۶.۱ Git و خط پایه
 ```bash
 git status --short
 git branch --show-current
@@ -166,1421 +143,1202 @@ python manage.py check 2>&1 | tail -n 10
 python manage.py makemigrations --check --dry-run 2>&1 | tail -n 20
 python manage.py test 2>&1 | tail -n 40
 ```
-- تعداد تست‌ها و نام شکست‌های از قبل موجود را در §۱۱ بنویس.
-- اگر `makemigrations --check` تغییر معوق نشان داد، متوقف شو.
-- اگر تست‌ها به‌خاطر محیط (PostgreSQL، Redis، کتابخانه) اجرا نشدند، متوقف شو و خطا را گزارش بده؛ چیزی نصب نکن.
+- اگر تغییر commit‌نشده‌ای غیر از `brief.md` و `dump.rdb` هست (مثلاً باقی‌مانده‌ی فاز قبل)، **متوقف شو** و از کاربر بخواه تکلیفش را روشن کند.
+- تعداد تست‌ها را در §۱۱ بنویس. گزارش فاز قبل ۷۹۶ تست و ۱ skip بود؛ عدد واقعی ملاک است.
+- اگر خط پایه سبز نیست یا محیط اجرا نمی‌شود، متوقف شو. چیزی نصب نکن.
 
-### ۷.۲ مایگریشن‌ها
-درخت پروژه‌ای که بریف از آن نوشته شده پوشه‌ی `finance/migrations` را نشان نمی‌داد.
+### ۶.۲ متغیر کمکی
 ```bash
-ls finance/migrations/ | tail -n 8
-git ls-files finance/migrations | tail -n 8
-```
-اگر پوشه نبود یا مایگریشن‌ها در git ردیابی نمی‌شدند، متوقف شو.
-
-### ۷.۳ ریشه‌یابی «پذیرش»
-```bash
-EX="--exclude-dir=node_modules --exclude-dir=venv --exclude-dir=.venv --exclude-dir=__pycache__ --exclude-dir=migrations"
-grep -rnE "پذیرش|پذيرش|SPECIALTY_INTAKE|INTAKE_SPECIALTY" --include=*.py $EX . | head -n 60
-grep -rnE "specialties__name|specialties\.filter\(name|Specialty\.objects" --include=*.py $EX .
-grep -rn "technician_home_view" --include=*.py $EX .
-grep -n -B6 -A10 "def reverse_geocode" projects/views_location.py
-grep -nE "role|specialt|redirect|Http404" accounts/middleware.py
-grep -n -A20 "class Specialty" core/models.py
-python manage.py shell -c "
-from core.models import Specialty
-for s in Specialty.objects.order_by('pk'):
-    print(s.pk, s.name.encode('unicode_escape').decode(), s.technicians.count())
-"
+EX="--exclude-dir=node_modules --exclude-dir=venv --exclude-dir=.venv --exclude-dir=__pycache__ --exclude-dir=migrations --exclude-dir=staticfiles"
 ```
 
-**تحلیل فعلی (فرضیه‌ی اصلی):** `core/capabilities.py` نام تخصص را **نویسه‌به‌نویسه** مقایسه می‌کند. از میان تخصص‌های مؤثر در دسترسی (`حسابدار`، `انباردار`، `فروش`، `پذیرش`)، **فقط «پذیرش» حرف «ی» دارد**. اگر این تخصص با «ي» عربی (U+064A) ساخته شده باشد (کیبورد عربی یا ورود دستی در ادمین)، حسابدار کار می‌کند ولی پذیرش نه؛ دقیقاً با علامت گزارش‌شده می‌خواند. دیتابیس محلی ممکن است با سرور فرق داشته باشد؛ نبودنِ نویسه‌ی عربی در محلی فرضیه را رد نمی‌کند.
-
-بررسی کن که هیچ دروازه‌ی **دیگری** پذیرش را نبندد:
-
-| مسیر | دروازه‌ی مورد انتظار |
-|---|---|
-| `projects:new_project_form` و `new_project_submit` | `user_can_create_projects` ← `projects.create` |
-| `projects:new_project_party_search` | `can_search_parties_for_purchase` |
-| `projects:reverse_geocode` | ورود کاربر یا `projects.create` (در `views_location.py` تأیید کن) |
-| `projects:stage_file_upload` | `can_upload_to_stage` (ثبت‌کننده مجاز است) |
-| منوی «ثبت جدید» | `CREATE_ITEMS` ← `projects.create` |
-| دکمه‌ی «پروژه جدید» در خانه | `can_create_projects` |
-
-اگر `reverse_geocode`، middleware یا `home` شرط دیگری داشت که پذیرش را می‌بندد و فایلش در §۳ نیست، متوقف شو. اگر جایی تخصصی را با `specialties__name=` و نامی دارای «ی» یا «ک» مقایسه می‌کرد و فایلش در §۳ نیست، آن را گزارش کن.
-
-### ۷.۴ تب «کارهای من»
-`technician_home_view` این تب را با `tasks.views.eager_panel` می‌سازد، **نه** با `_my_tasks_table_context`.
+### ۶.۳ آپلود مرحله
 ```bash
-grep -nE "def eager_panel|def my_panel|_my_tasks|ProjectStage|build_table_context|select_related|render" tasks/views.py
-cat templates/tasks/partials/my_tasks_panel.html
+grep -rnE "can_upload_to_stage|can_add_stage_file|stage_files\.upload_any" --include=*.py --include=*.html $EX .
+grep -n -A15 "def can_view_project_internals" projects/ops.py
+grep -rnE "stage_file_upload|group_create|add_stage_file|create_group" --include=test*.py $EX .
 ```
-در §۱۱ بنویس کدام حالت است:
-- **الف:** پنل، جدول مرحله‌ها را از `projects.views._my_tasks_table_context` می‌گیرد.
-- **ب:** پنل، اشیای مرحله را خودش در تمپلیت حلقه می‌زند.
-- **ج:** `tasks/views.py` جدول مرحله‌ی خودش را با `build_table_context` می‌سازد.
-- **د:** هیچ‌کدام ← متوقف شو.
+**انتظار:**
+- `can_add_stage_file` و `stage_files.upload_any` وجود ندارند.
+- `can_view_project_internals` برای حسابدار `True` برمی‌گرداند.
+- هیچ تستی انتظار ندارد که حسابدارِ غیرمسئول نتواند آپلود کند یا گروه بسازد.
 
-### ۷.۵ مصرف‌کننده‌های رویداد و فایل
+مصرف‌کننده‌های دیگر `can_upload_to_stage` (مثلاً در `usage.py`) فقط در §۱۱ ثبت می‌شوند، چون این تابع تغییر نمی‌کند.
+
+### ۶.۴ تعریف‌های مالی
 ```bash
-grep -rnE "events\.(order_by|first|last|latest|filter)|StageEvent\.objects\.(filter|order_by|latest)" --include=*.py $EX .
-grep -rn "ProjectFile" --include=*.py $EX . | grep -vE "/tests" | head -n 50
-grep -rnE "ForeignKey\([\"']?(projects\.)?ProjectFile" --include=*.py $EX .
-grep -nE "thumb|variant|\.save\(|\.delete\(" utils/image_utils.py
-grep -nE "MEDIA_ROOT|STORAGES|DEFAULT_FILE_STORAGE|USE_ARVANCLOUD_MEDIA" config/settings.py
+grep -nE "^def (_dt|_range_q|_sum|period_range|period_flows|overview_for_range|accounting_overview|previous_range|check_report_bounds|purchases_total|projects_financial_queryset)|^(ZERO|MONEY|VALUE|LOT_VALUE|PERIODS)\b" finance/accounting.py
+grep -nE "^def (debt_invoices|debtors_queryset|debtors_stats|get_customer_aging_data|_bucket_for_delta|_bucket_percents|company_aging_summary)" finance/aging.py
+grep -nE "^def |^OVERDUE_INVOICE_DAYS" finance/work_queue.py
+grep -nE "def (counted_payments|cheque_soon_q)" finance/services.py
+grep -n -A8 "def suspended_invoices_qs" finance/deadline.py
+grep -n "MONTH_NAMES" core/periods.py
+grep -n "def low_stock_items_count" inventory/services.py
+grep -n "def held_project_ids" projects/services.py
+grep -rnE "accounting_stats|accounting/stats|views_stats|finance\.stats|from \. import .*stats" --include=*.py --include=*.html $EX .
+ls finance/stats.py finance/views_stats.py templates/finance/financial_stats.html 2>&1
 ```
-انتظار:
-- مصرف‌کننده‌هایی که «آخرین رویداد» را به‌عنوان دلیل یا زمان برمی‌دارند فقط در `dashboard/services.py` (`stale_stages`، `active_stages_qs`، `held_projects_qs`) و `projects/services.py::suspended_stage_reasons` هستند. بقیه فقط فهرست نمایشی‌اند یا با پیشوند فیلتر می‌کنند. اگر مصرف‌کننده‌ی دیگری از نوع اول پیدا شد، متوقف شو.
-- هیچ `ForeignKey` با `PROTECT` به `ProjectFile` نیست (`replaces` خودارجاع با `SET_NULL` است).
-- هر `ProjectFile` فقط یک فایل فیزیکی دارد (بدون thumbnail جدا). اگر نسخه‌ی جانبی ساخته می‌شود، متوقف شو.
-- تست‌ها باید با ذخیره‌ساز محلی اجرا شوند. اگر محیط تست به ابر آروان وصل است، متوقف شو.
+**انتظار:**
+- همه‌ی تابع‌ها با همان نام وجود دارند و `company_aging_summary` وجود ندارد.
+- `period_flows(start, end, held=None)`.
+- `MONTH_NAMES` فهرستی است که از فروردین شروع می‌شود.
+- `low_stock_items_count()` بدون آرگومان فراخوانی می‌شود.
+- هیچ اثری از مسیر و فایل‌های تازه نیست.
 
-### ۷.۶ فاکتور
+### ۶.۵ آیکون‌ها
 ```bash
-grep -rnE "generate_invoice_for_project|Invoice\.objects\.(create|get_or_create)" --include=*.py $EX .
-grep -rn "issued_by" finance/ projects/
+for i in activity receipt banknote clock folder-kanban coins tag package file-text users chevron-left alert-triangle; do
+  printf '%s: ' "$i"; grep -c "id=\"$i\"" static/icons/sprite.svg
+done
 ```
-انتظار: تعریف در `finance/services.py`؛ فراخوان‌های اجرایی در `projects/proforma.py` (دو مورد) و `projects/services.py` (یک مورد). فرمان‌های seed و تست‌ها می‌توانند بدون `issued_by` بمانند. اگر **ویو یا سرویس کاربری دیگری** فاکتور می‌سازد و در §۳ نیست، متوقف شو. `issued_by` نباید از قبل وجود داشته باشد.
+هر مورد باید `1` یا بیشتر باشد. sprite ویرایش نمی‌شود؛ اگر آیکونی نبود متوقف شو.
 
-### ۷.۷ آیکون، مودال تاریخ و تست‌های نگهبان
+### ۶.۶ نمودار، build و استقرار
 ```bash
-for i in user calendar image trash-2 download info file-text; do printf '%s: ' "$i"; grep -c "id=\"$i\"" static/icons/sprite.svg; done
-grep -n "table_date_modal" templates/utils/partials/generic_table.html
-grep -n "no_export" utils/table_export.py utils/generic_table.py
-grep -rnE "data-date-range|ffrom_|date_range|stage_slip|shipping_slip_pdf|امضای|۱۶۰۰" --include=test*.py --include=*.cjs $EX . | head -n 60
-grep -rnE "\[.cells.\]\[|cells\[[0-9]|assertNumQueries|NON_PAGE" --include=test*.py $EX . | head -n 40
-grep -n -A6 "def optimize_upload" utils/image_utils.py
+grep -nE '"(tailwindcss|daisyui|@tailwindcss/cli|chart\.js|apexcharts|echarts)"' package.json
+grep -nE "pnpm|collectstatic|npm " deploy/update.sh
 ```
-- هر آیکون باید `1` یا بیشتر باشد. اگر آیکونی نبود، متوقف شو (sprite ویرایش نمی‌شود).
-- `table_date_modal` باید در `generic_table.html` include شده باشد.
-- `no_export` باید در `utils/table_export.py` رعایت شود. اگر نه، متوقف شو.
-- تست‌هایی که به **اندیس ستون** یا **تعداد ستون** جدول‌های این فاز وابسته‌اند را در §۱۱ فهرست کن. اگر افزودن ستون آن‌ها را می‌شکند، متوقف شو.
+- **انتظار:** `update.sh` هم `pnpm run build` و هم `collectstatic` را اجرا می‌کند. اگر نه، متوقف شو، چون کلاس‌های تازه روی سرور ساخته نمی‌شوند.
+- روش نمودار HTML/CSS است. بررسی نسخه یا مستندات کتابخانه و جستجوی وب لازم نیست.
 
-### ۷.۸ شرط توقف
-اگر هر کدام از مفروضات ۷.۱ تا ۷.۷ برقرار نبود: **هیچ ویرایشی نکن**، تعارض را گزارش بده و منتظر بمان. وگرنه در §۱۱ گام صفر را `[x]` بزن و **بدون پرسیدن** گام ۱ را شروع کن.
+### ۶.۷ تست‌های نگهبان
+```bash
+grep -rnE "NAV_GROUPS|MENU_ROOTS|MULTI_ENTRY|PAGE_PARENTS|build_menu|nav_menu" --include=test*.py $EX . | head -n 60
+grep -rnE "<table|rounded-full|style=|fb-stat-value|<script" --include=test*.py $EX . | head -n 40
+grep -rnE "stat_card|مانده‌ی بدهی|مالی \(این ماه\)|dashboard/overview" --include=test*.py $EX . | head -n 40
+grep -n "stage_files" core/tests_capabilities.py
+```
+متوقف شو اگر تستی:
+- منوی سایدبار را از داشتن مقصد `MULTI_ENTRY` منع می‌کند،
+- `<table>` یا `style=` را خارج از فهرست مجاز در تمپلیت‌ها رد می‌کند،
+- یا به ساختار فعلی کارت‌های «مالی (این ماه)» وابسته است و تغییر §۷ آن را می‌شکند.
+
+### ۶.۸ پایان گام صفر
+اگر همه‌چیز برقرار بود، در §۱۱ علامت `[x]` بزن، شاخه را بساز و بدون پرسیدن گام ۱ را شروع کن.
 
 ---
 
-## §۸) گام‌های اجرایی
+## §۷) گام‌های اجرایی
 
-قالب هر گام: کد ← فایل تست همان گام از §۹ ← اجرا ← ثبت در §۱۱ ← گام بعد.
-
-## گام ۱ — رفع دسترسی «پذیرش»
+## گام ۱ — آپلود فایل مرحله توسط حسابدار
 
 ### ۱.۱ `core/capabilities.py`
-بلوک ثابت‌های `SPECIALTY_*` را نگه دار و **بلافاصله بعدش** اضافه کن:
+در `CAPABILITIES`، بلافاصله بعد از ردیف `"stage_files.delete_done"`:
 
 ```python
-# نام تخصص را ممکن است کسی با کیبورد عربی (ي، ك) یا با نویسه‌ی نامرئی نوشته باشد.
-_SPECIALTY_CHARS = str.maketrans({
-    "\u064a": "\u06cc",   # ي عربی ← ی
-    "\u0649": "\u06cc",   # ى ← ی
-    "\u0643": "\u06a9",   # ك عربی ← ک
-    "\u0640": None,       # کشیده
-    "\u200d": None, "\u200e": None, "\u200f": None,
-    "\u202a": None, "\u202b": None, "\u202c": None, "\ufeff": None,
-    "\u00a0": " ",
-})
-
-
-def normalize_specialty_name(name):
-    """شکل استاندارد برای ذخیره: حروف فارسی و بدون فاصله‌ی اضافه. نیم‌فاصله‌ی میان کلمه می‌ماند."""
-    text = str(name or "").translate(_SPECIALTY_CHARS)
-    return " ".join(text.split()).strip("\u200c ")
-
-
-def specialty_key(name):
-    """فقط برای مقایسه: فاصله و نیم‌فاصله هم اثری ندارند."""
-    return normalize_specialty_name(name).replace("\u200c", "").replace(" ", "")
+    "stage_files.upload_any": _manager_or_accountant,          # افزودن فایل و گروه در هر مرحله‌ی «در حال انجام»؛ حذف را باز نمی‌کند
 ```
 
-در `_Facts.__init__` دو خط `self.names = ...` و `self.accountant = ...` را جایگزین کن:
+### ۱.۲ `core/tests_capabilities.py`
+یک ردیف با همان قالب ردیف‌های موجود اضافه کن: `stage_files.upload_any` = مدیر، superuser و حسابدار. بقیه `False`.
+
+### ۱.۳ `projects/stage_ops.py`
+بلافاصله **بعد از** تابع `can_upload_to_stage` (خودِ آن تغییر نمی‌کند):
 
 ```python
-        self.names = ({specialty_key(n) for n in user.specialties.values_list("name", flat=True)}
-                      if self.employee else set())
-        self.accountant = specialty_key(SPECIALTY_ACCOUNTANT) in self.names
+def can_add_stage_file(user, stage):
+    """فقط «افزودن» فایل و گروه جی‌کد: افراد can_upload_to_stage به‌علاوه‌ی دارنده‌ی stage_files.upload_any.
+    حذف فایل و تیک برش عمداً روی can_upload_to_stage می‌مانند."""
+    if not user.is_authenticated:
+        return False
+    return bool(can_upload_to_stage(user, stage) or can(user, "stage_files.upload_any"))
 ```
 
-قاعده‌های `CAPABILITIES` تغییری نمی‌خواهند: چهار ثابت فاصله و نیم‌فاصله ندارند و کلیدشان با خودشان برابر است. تعداد کوئری هم عوض نمی‌شود.
-
-### ۱.۲ `core/models.py` — فقط کلاس `Specialty`
-این دو متد را اضافه کن. اگر کلاس از قبل `clean` یا `save` دارد، فقط خط نرمال‌سازی را در ابتدای همان متد بگذار.
-
+در `add_stage_file`:
 ```python
-    def clean(self):
-        from core.capabilities import normalize_specialty_name
-        super().clean()
-        self.name = normalize_specialty_name(self.name)   # پیش از validate_unique در فرم ادمین
-
-    def save(self, *args, **kwargs):
-        from core.capabilities import normalize_specialty_name
-        self.name = normalize_specialty_name(self.name)
-        super().save(*args, **kwargs)
+    if not can_add_stage_file(uploader, stage):
+        raise ValueError("شما اجازه‌ی ارسال فایل در این مرحله را ندارید.")
 ```
-این تغییر مایگریشن ندارد.
 
-### ۱.۳ فایل جدید `core/management/commands/fix_specialty_names.py`
-
+در `create_group`:
 ```python
-from django.core.management.base import BaseCommand
-from django.db import transaction
-
-from core.capabilities import specialty_key
-from core.management.commands.setup_initial_data import SPECIALTIES
-from core.models import Specialty
-
-
-class Command(BaseCommand):
-    help = ("یکسان‌سازی نام تخصص‌های استاندارد (ی و ک عربی، فاصله) و ادغام تکراری‌ها. "
-            "بدون --apply فقط گزارش می‌دهد.")
-
-    def add_arguments(self, parser):
-        parser.add_argument("--apply", action="store_true", help="تغییرات را اعمال کن")
-
-    @transaction.atomic
-    def handle(self, *args, **options):
-        apply = options["apply"]
-        canonical = {specialty_key(name): name for name in SPECIALTIES}
-        groups = {}
-        for row in Specialty.objects.order_by("pk"):
-            key = specialty_key(row.name)
-            if key in canonical:   # تخصص‌های دلخواه مدیر دست نمی‌خورند
-                groups.setdefault(key, []).append(row)
-
-        changes = 0
-        for key, rows in groups.items():
-            wanted = canonical[key]
-            keep = next((r for r in rows if r.name == wanted), rows[0])
-            for extra in [r for r in rows if r.pk != keep.pk]:
-                changes += 1
-                self.stdout.write(f"ادغام {extra.name!r} (#{extra.pk}) در #{keep.pk} «{wanted}»")
-                if apply:
-                    self._move_relations(extra, keep)
-                    extra.delete()
-            if keep.name != wanted:
-                changes += 1
-                self.stdout.write(f"تغییر نام #{keep.pk}: {keep.name!r} ← «{wanted}»")
-                if apply:
-                    Specialty.objects.filter(pk=keep.pk).update(name=wanted)
-
-        if not changes:
-            self.stdout.write("نام تخصص‌ها یکدست است.")
-        elif not apply:
-            self.stdout.write(self.style.WARNING("چیزی تغییر نکرد؛ برای اعمال --apply بدهید."))
-        else:
-            self.stdout.write(self.style.SUCCESS(f"{changes} تغییر اعمال شد."))
-
-    def _move_relations(self, source, target):
-        """کاربران، مرحله‌های قالب و هر رابطه‌ی دیگرِ تخصص تکراری به تخصص اصلی منتقل می‌شود."""
-        for rel in Specialty._meta.related_objects:
-            manager = rel.related_model._default_manager
-            linked = manager.filter(**{rel.field.name: source})
-            if rel.many_to_many:
-                for obj in list(linked):
-                    getattr(obj, rel.field.name).add(target)
-            else:
-                linked.update(**{rel.field.name: target})
+    if not can_add_stage_file(actor, locked):
+        raise ValueError("شما اجازه‌ی ساخت گروه در این مرحله را ندارید.")
 ```
 
-### ۱.۴ `core/management/commands/setup_initial_data.py`
-در `handle`، **پیش از** حلقه‌ی `for name in SPECIALTIES:` اضافه کن:
+`can_access_stage_files` و `set_group_cut_done` **دست نمی‌خورند**.
 
+### ۱.۴ `projects/views.py`
+در import از `.stage_ops`، خط `can_upload_to_stage,` را با `can_add_stage_file,` جایگزین کن. سپس `grep -n "can_upload_to_stage" projects/views.py` بزن. اگر غیر از دو مورد زیر استفاده‌ی دیگری بود، هر دو نام را import کن و آن استفاده را تغییر نده.
+
+در `_render_staff_project_view`:
 ```python
-        call_command("fix_specialty_names", apply=True, stdout=self.stdout)   # پیش از get_or_create تا تکراری ساخته نشود
+        s.can_upload = s.status == ProjectStage.Status.IN_PROGRESS and can_add_stage_file(user, s)
+```
+ترتیب شرط را عوض نکن؛ کوئری قابلیت فقط برای مرحله‌ی در حال انجام زده می‌شود.
+
+در `stage_file_upload`:
+```python
+    if not can_add_stage_file(request.user, stage):
+        return JsonResponse({"ok": False, "error": "شما اجازه‌ی ارسال فایل در این مرحله را ندارید."}, status=403)
 ```
 
-> روی سرور برای این رفع فقط `fix_specialty_names` لازم است. `setup_initial_data` را فقط برای این کار اجرا نکن، چون سیاست‌های اعلان را با `force=True` بازنویسی می‌کند.
-
-**تست:** فایل T1 از §۹ (و `projects/brief_testing.py` از T0).
+### ۱.۵ تست
+فایل `projects/tests_stage_upload.py` را از §۸.۱ بساز.
 ```bash
-python manage.py test projects.tests_brief_intake 2>&1 | tail -n 40
+python manage.py test projects.tests_stage_upload core 2>&1 | tail -n 40
 ```
-**ثبت در §۱۱**، سپس گام ۲.
 
 ---
 
-## گام ۲ — طرف‌حساب در داشبورد تکنسین‌ها (و تاریخ «پروژه‌های من»)
+## گام ۲ — لایه‌ی داده‌ی آمار مالی
 
-### ۲.۱ `projects/views.py`
-پیش از `_my_tasks_base_qs` اضافه کن:
-
-```python
-def _party_name(project):
-    """طرف‌حساب نمایشی پروژه؛ همان قاعده‌ی «همه‌ی پروژه‌ها»."""
-    party = project.owner or project.partner
-    return party.name if party else "—"
-
-
-STAGE_PARTY_RELATED = ("project", "project__owner", "project__partner", "step_template")
-STAGE_PARTY_SEARCH = ["project__owner__name", "project__partner__name"]
-```
-
-توابع زیر را کامل جایگزین کن (دکوراتورها و ویوهای `dashboard_*_table` بدون تغییر می‌مانند).
+### ۲.۱ `finance/aging.py`
+بعد از `get_customer_aging_data` اضافه کن:
 
 ```python
-def _my_tasks_base_qs(request):
-    return (ProjectStage.objects
-            .filter(status=ProjectStage.Status.IN_PROGRESS, assigned_to=request.user)
-            .exclude(project__status=Project.Status.CANCELLED)
-            .select_related(*STAGE_PARTY_RELATED).order_by("project__name", "order"))
+def company_aging_summary(*, exclude_project_ids=(), today=None):
+    """سن بدهی کل شرکت؛ همان قاعده‌ی get_customer_aging_data روی همه‌ی طرف‌حساب‌ها.
+    خروجی هم‌شکل summary همان تابع است تا partial سن بدهی دوباره استفاده شود."""
+    today = today or timezone.localdate()
+    rows = (
+        debt_invoices(Invoice.objects.all())
+        .exclude(status=Invoice.Status.PAID)
+        .exclude(project_id__in=list(exclude_project_ids))
+        .values_list("total_amount", "paid_amount", "due_date", "issue_date")
+    )
+    amounts = {k: ZERO for k in BUCKET_ORDER}
+    counts = {k: 0 for k in BUCKET_ORDER}
+    overdue_count = 0
+    for total, paid, due_date, issue_date in rows:
+        remaining = total - paid
+        if remaining <= 0:
+            continue
+        base = due_date or issue_date
+        delta = (today - base).days if base else 0
+        bucket = _bucket_for_delta(delta)
+        amounts[bucket] += remaining
+        counts[bucket] += 1
+        overdue_count += int(delta > 0)
 
-
-def _my_tasks_table_context(request):
-    def row_builder(stage):
-        return {
-            "url": reverse("projects:my_task_detail", args=[stage.id]),
-            "cells": [
-                {"type": "text", "value": stage.project.name},
-                {"type": "muted", "value": _party_name(stage.project)},
-                {"type": "text", "value": stage.client_label or stage.title},
-                {"type": "badge", "value": "در حال انجام", "variant": "info"},
-            ],
-        }
-
-    return build_table_context(
-        request, _my_tasks_base_qs(request),
-        columns=[
-            {"label": "پروژه", "sort_field": "project__name"},
-            {"label": "طرف‌حساب"},
-            {"label": "مرحله", "sort_field": "title"},
-            {"label": "وضعیت"},
+    total_outstanding = sum(amounts.values(), ZERO)
+    percents = _bucket_percents(amounts, total_outstanding)
+    return {
+        "total_outstanding": total_outstanding,
+        "overdue": total_outstanding - amounts["current"],
+        "invoice_count": sum(counts.values()),
+        "overdue_count": overdue_count,
+        "buckets": [
+            {
+                "key": k,
+                "label": BUCKET_LABELS[k],
+                "amount": amounts[k],
+                "percent": percents[k],
+                "count": counts[k],
+                "variant": BUCKET_VARIANTS[k],
+                "bar_class": BUCKET_BAR_CLASSES[k],
+                "has_amount": amounts[k] > 0,
+            }
+            for k in BUCKET_ORDER
         ],
-        row_builder=row_builder,
-        container_id="table-my-tasks",
-        export_enabled=False,
-        param_prefix="mt_",
-        empty_icon="check-circle", empty_text="فعلاً کار فعالی برای شما ثبت نشده.",
-        list_url=reverse("projects:dashboard_my_tasks_table"),
-        search_fields=["project__name", "title", "client_label", *STAGE_PARTY_SEARCH],
-        search_placeholder="جستجو در پروژه، طرف‌حساب یا مرحله...",
-    )
-
-
-def _claimable_base_qs(request):
-    return (ProjectStage.objects
-            .filter(status=ProjectStage.Status.IN_PROGRESS, candidate_users=request.user)
-            .exclude(assigned_to=request.user)
-            .exclude(project__status=Project.Status.CANCELLED)
-            .select_related(*STAGE_PARTY_RELATED).distinct().order_by("project__name", "order"))
-
-
-def _claimable_table_context(request):
-    def row_builder(stage):
-        return {
-            "url": reverse("projects:my_task_detail", args=[stage.id]),
-            "cells": [
-                {"type": "text", "value": stage.project.name},
-                {"type": "muted", "value": _party_name(stage.project)},
-                {"type": "text", "value": stage.client_label or stage.title},
-                {"type": "muted", "value": jalali_str(stage.started_at, fmt="%Y/%m/%d %H:%M") if stage.started_at else "—"},
-                {"type": "badge", "value": "بدون مسئول ثابت", "variant": "warning"},
-            ],
-        }
-
-    return build_table_context(
-        request, _claimable_base_qs(request),
-        columns=[
-            {"label": "پروژه", "sort_field": "project__name"},
-            {"label": "طرف‌حساب"},
-            {"label": "مرحله", "sort_field": "title"},
-            {"label": "تاریخ شروع", "sort_field": "started_at", "filter_key": "date",
-             "filter_type": "date_range", "filter_field": "started_at"},
-            {"label": "وضعیت"},
-        ],
-        row_builder=row_builder,
-        container_id="table-claimable",
-        export_enabled=False,
-        param_prefix="cl_",
-        empty_icon="folder-kanban", empty_text="فعلاً کاری در استخر قابل‌برداشتن نیست.",
-        list_url=reverse("projects:dashboard_claimable_table"),
-        search_fields=["project__name", "title", "client_label", *STAGE_PARTY_SEARCH],
-        search_placeholder="جستجو در پروژه، طرف‌حساب یا مرحله...",
-    )
-
-
-def _completed_base_qs(request):
-    return ProjectStage.objects.filter(
-        status=ProjectStage.Status.DONE, completed_by=request.user
-    ).select_related(*STAGE_PARTY_RELATED).order_by("-completed_at")
-
-
-def _completed_table_context(request):
-    def row_builder(stage):
-        return {
-            "url": reverse("projects:my_task_detail", args=[stage.id]) if stage.assigned_to_id == request.user.id else None,
-            "cells": [
-                {"type": "text", "value": stage.project.name},
-                {"type": "muted", "value": _party_name(stage.project)},
-                {"type": "text", "value": stage.client_label or stage.title},
-                {"type": "muted", "value": jalali_str(stage.completed_at, fmt="%Y/%m/%d %H:%M")},
-                {"type": "badge", "value": "تکمیل شد", "variant": "success"},
-            ],
-        }
-
-    return build_table_context(
-        request, _completed_base_qs(request),
-        columns=[
-            {"label": "پروژه", "sort_field": "project__name"},
-            {"label": "طرف‌حساب"},
-            {"label": "مرحله", "sort_field": "title"},
-            {"label": "تاریخ تکمیل", "sort_field": "completed_at"},
-            {"label": "وضعیت"},
-        ],
-        row_builder=row_builder,
-        container_id="table-completed",
-        export_enabled=False,
-        param_prefix="dn_",
-        empty_icon="check-circle", empty_text="هنوز هیچ کاری را تکمیل نکرده‌اید.",
-        list_url=reverse("projects:dashboard_completed_table"),
-        search_fields=["project__name", "title", *STAGE_PARTY_SEARCH],
-        search_placeholder="جستجو در پروژه، طرف‌حساب یا مرحله...",
-    )
-
-
-def _my_projects_base_qs(request):
-    return (Project.objects.filter(created_by=request.user)
-            .select_related("owner", "partner").order_by("-created_at"))
-
-
-def _my_projects_table_context(request):
-    def row_builder(project):
-        total = project.stages.count()
-        done = project.stages.filter(status=ProjectStage.Status.DONE).count()
-        percent = int((done / total) * 100) if total else 0
-        status_variant = {"completed": "success", "cancelled": "error", "in_progress": "info"}.get(project.status, "neutral")
-        return {
-            "url": reverse("projects:staff_project_overview", args=[project.id]),
-            "cells": [
-                {"type": "text", "value": project.name},
-                {"type": "muted", "value": _party_name(project)},
-                {"type": "muted", "value": to_fa_digits(project.code)},
-                {"type": "muted", "value": to_fa_digits(f"{percent}٪")},
-                {"type": "badge", "value": project.get_status_display(), "variant": status_variant},
-                {"type": "muted", "value": jalali_str(project.created_at, fmt="%Y/%m/%d")},
-            ],
-        }
-
-    return build_table_context(
-        request, _my_projects_base_qs(request),
-        columns=[
-            {"label": "پروژه", "sort_field": "name"},
-            {"label": "طرف‌حساب"},
-            {"label": "کد", "sort_field": "code"},
-            {"label": "پیشرفت"},
-            {"label": "وضعیت", "sort_field": "status", "filter_key": "status", "filter_type": "select",
-             "choices": Project.Status.choices},
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date",
-             "filter_type": "date_range", "filter_field": "created_at"},
-        ],
-        row_builder=row_builder,
-        container_id="table-my-projects",
-        export_enabled=False,
-        param_prefix="pr_",
-        empty_icon="folder-kanban", empty_text="هنوز پروژه‌ای ثبت نکرده‌اید.",
-        list_url=reverse("projects:dashboard_my_projects_table"),
-        search_fields=["name", "code", "owner__name", "partner__name"],
-        search_placeholder="جستجو در نام پروژه، کد یا طرف‌حساب...",
-    )
+    }
 ```
 
-### ۲.۲ تب «کارهای من» (طبق حالت ۷.۴)
-
-- **حالت الف:** کار دیگری لازم نیست.
-- **حالت ب:** در `tasks/views.py` به `select_related` همان queryset مرحله‌ها `"project__owner", "project__partner"` را اضافه کن. در `my_tasks_panel.html` زیر نام پروژه‌ی هر مرحله اضافه کن (نام متغیر `stage` را با متغیر واقعی حلقه یکی کن):
-```django
-<span class="text-xs fb-muted" data-stage-party>طرف‌حساب: {% firstof stage.project.owner.name stage.project.partner.name "—" %}</span>
-```
-اگر پنل جستجو روی مرحله‌ها دارد، `project__owner__name` و `project__partner__name` را هم به آن `Q` اضافه کن.
-- **حالت ج:** در همان `build_table_context`، ستون `{"label": "طرف‌حساب"}` را بعد از ستون پروژه بگذار، سلول `{"type": "muted", "value": ...}` را در همان اندیس اضافه کن، `select_related` و `search_fields` را مثل ۲.۱ کامل کن. تابع نام را در `tasks/views.py` با `from projects.views import _party_name` **import نکن**؛ همان دو خط را محلی بنویس.
-
-**تست:** T2.
-```bash
-python manage.py test projects.tests_brief_party 2>&1 | tail -n 40
-```
-**ثبت در §۱۱**، سپس گام ۳.
-
----
-
-## گام ۳ — ثبت‌کننده و تاریخ ثبت در صفحه‌ی مراحل
-
-### ۳.۱ `projects/views.py`
-```python
-@login_required
-def staff_project_overview(request, project_id):
-    project = get_object_or_404(
-        Project.objects.select_related("created_by", "owner", "partner", "location"), id=project_id)
-    return _render_staff_project_view(request, project)
-```
-کنترل دسترسی داخل `_render_staff_project_view` است و تغییر نمی‌کند.
-
-### ۳.۲ `templates/projects/staff_project_overview.html`
-در اولین `<div>` داخل `fb-page`، **بعد از** ردیف بج‌های کد و وضعیت:
-
-```django
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs fb-muted" data-project-registration>
-            <span class="inline-flex items-center gap-1 min-w-0">
-                {% icon "user" "w-4 h-4 shrink-0" %} ثبت‌کننده:
-                <span class="font-semibold text-base-content break-words">{{ project.created_by|person_name:"ثبت نشده" }}</span>
-            </span>
-            <span class="inline-flex items-center gap-1">
-                {% icon "calendar" "w-4 h-4 shrink-0" %} تاریخ ثبت:
-                <span class="font-technical text-base-content">{{ project.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
-            </span>
-        </div>
-```
-این بلوک بیرون از آکاردئون است تا همیشه دیده شود.
-
-**تست:** T3.
-```bash
-python manage.py test projects.tests_brief_registrar 2>&1 | tail -n 40
-```
-**ثبت در §۱۱**، سپس گام ۴.
-
----
-
-## گام ۴ — صادرکننده‌ی فاکتور
-
-### ۴.۱ `finance/models.py` — در `Invoice`، بعد از `uuid`
-```python
-    issued_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-        related_name="issued_invoices", verbose_name="صادرکننده",
-    )
-```
-
-### ۴.۲ مایگریشن
-```bash
-python manage.py makemigrations finance --name invoice_issued_by
-cat finance/migrations/*_invoice_issued_by.py
-python manage.py migrate finance 2>&1 | tail -n 10
-python manage.py makemigrations --check --dry-run
-```
-فایل باید **فقط** دو عملیات داشته باشد (چون `Invoice` تاریخچه دارد). `dependencies` را دستی تغییر نده:
+### ۲.۲ فایل جدید `finance/stats.py`
 
 ```python
-    operations = [
-        migrations.AddField(
-            model_name="historicalinvoice",
-            name="issued_by",
-            field=models.ForeignKey(
-                blank=True, db_constraint=False, null=True,
-                on_delete=django.db.models.deletion.DO_NOTHING, related_name="+",
-                to=settings.AUTH_USER_MODEL, verbose_name="صادرکننده"),
-        ),
-        migrations.AddField(
-            model_name="invoice",
-            name="issued_by",
-            field=models.ForeignKey(
-                blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL,
-                related_name="issued_invoices", to=settings.AUTH_USER_MODEL, verbose_name="صادرکننده"),
-        ),
-    ]
-```
-اگر عملیات دیگری هم ساخته شد، فایل تازه را نگه ندار: متوقف شو و گزارش بده.
-
-### ۴.۳ `finance/services.py`
-امضای تابع:
-```python
-@transaction.atomic
-def generate_invoice_for_project(project, issue_date=None, document_type=Invoice.DocumentType.PROFORMA,
-                                 issued_by=None):
-```
-و در `Invoice.objects.create(...)` این آرگومان را اضافه کن:
-```python
-                    issued_by=issued_by,
-```
-
-### ۴.۴ `projects/proforma.py`
-در **هر دو** تابع `issue_proforma` و `issue_proforma_early`:
-```python
-    invoice = generate_invoice_for_project(project, issued_by=actor)
-```
-
-### ۴.۵ `projects/services.py::create_project_from_technician_intake`
-```python
-    invoice = generate_invoice_for_project(project, issued_by=created_by)
-```
-
-### ۴.۶ `templates/projects/partials/proforma_body.html`
-در ستون اطلاعات سربرگ، **بعد از** `div` «وضعیت»:
-```django
-                        {% if invoice %}
-                        <div data-invoice-issuer>
-                            <span class="fb-muted">صادرکننده:</span>
-                            <span class="font-semibold">{{ invoice.issued_by|person_name:"ثبت نشده" }}</span>
-                            <span class="fb-muted">—</span>
-                            <span class="font-technical">{{ invoice.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
-                        </div>
-                        {% endif %}
-```
-
-### ۴.۷ `templates/finance/accounting_project.html`
-در تب «خلاصه»، بعد از ردیف «وضعیت فاکتور»:
-```django
-                <div class="flex justify-between gap-2" data-invoice-issuer><span class="fb-muted">صادرکننده</span><span>{{ invoice.issued_by|person_name:"ثبت نشده" }}</span></div>
-                <div class="flex justify-between gap-2"><span class="fb-muted">زمان صدور</span><span class="font-technical">{{ invoice.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></div>
-```
-
-### ۴.۸ `projects/views.py::_render_staff_project_view`
-خط `invoice_exists = getattr(project, "invoice", None) is not None` را جایگزین کن:
-```python
-    stage_invoice = getattr(project, "invoice", None)
-    invoice_exists = stage_invoice is not None
-```
-و در دیکشنری context همان `render` اضافه کن:
-```python
-        "stage_invoice": stage_invoice,
-```
-
-### ۴.۹ `templates/projects/staff_project_overview.html`
-داخل `data-project-registration` (گام ۳)، به‌عنوان آخرین فرزند (بدون مبلغ؛ قانون ۳۸):
-```django
-            {% if stage_invoice %}
-            <span class="inline-flex items-center gap-1 min-w-0" data-invoice-issuer>
-                {% icon "file-text" "w-4 h-4 shrink-0" %} صادرکننده‌ی {{ stage_invoice.get_document_type_display }}:
-                <span class="font-semibold text-base-content break-words">{{ stage_invoice.issued_by|person_name:"ثبت نشده" }}</span>
-            </span>
-            {% endif %}
-```
-و بلافاصله بعد از خط `{% if s.early_note %}...{% endif %}` (متن `early_note` موجود تغییر نکند):
-```django
-                    {% if s.kind == 'proforma' and s.status == 'pending' and stage_invoice %}
-                    <div class="text-xs fb-muted mt-0.5">صدور زودهنگام توسط {{ stage_invoice.issued_by|person_name:"ثبت نشده" }}</div>
-                    {% endif %}
-```
-
-**تست:** T4.
-```bash
-python manage.py test projects.tests_brief_issuer 2>&1 | tail -n 40
-```
-**ثبت در §۱۱**، سپس گام ۵.
-
----
-
-## گام ۵ — حذف پیوست مرحله
-
-### ۵.۱ `core/capabilities.py`
-در `CAPABILITIES`، پیش از `"staff.nav"`:
-```python
-    # --- فایل مرحله ---
-    "stage_files.delete": lambda f: f.manager or f.employee,   # دروازه‌ی کلی؛ شرط خودِ مرحله در projects/stage_ops
-    "stage_files.delete_done": _manager,                       # حذف از مرحله‌ی تکمیل‌شده یا پروژه‌ی لغوشده
-```
-اگر `core/tests_capabilities.py` (یا ماتریس داخل `core/tests.py`) هست، دو ردیف با همان قالب موجود اضافه کن:
-`stage_files.delete` = مدیر، superuser و هر `employee`؛ `stage_files.delete_done` = فقط مدیر و superuser.
-
-### ۵.۲ `projects/services.py`
-کنار `CANCEL_EVENT_PREFIX`:
-```python
-FILE_DELETE_EVENT_PREFIX = "فایل حذف شد: "   # ردپای حذف پیوست؛ «دلیل» یا «زمان» مرحله حساب نمی‌شود
-```
-در `suspended_stage_reasons` خط `event = ...` را جایگزین کن:
-```python
-        event = (stage.events.exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
-                 .order_by("-created_at").first())
-```
-
-### ۵.۳ `dashboard/services.py`
-import را کامل کن:
-```python
-from projects.services import EXTERNAL_APPROVAL_TYPES, CANCEL_EVENT_PREFIX, FILE_DELETE_EVENT_PREFIX
-```
-در `stale_stages` و `active_stages_qs` (هر دو):
-```python
-    last_event = (StageEvent.objects.filter(stage=OuterRef("pk"))
-                  .exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
-                  .order_by("-created_at").values("created_at")[:1])
-```
-در `held_projects_qs`:
-```python
-    since = (StageEvent.objects.filter(stage__project=OuterRef("pk"), stage__status=ProjectStage.Status.SUSPENDED)
-             .exclude(comment__startswith=FILE_DELETE_EVENT_PREFIX)
-             .order_by("-created_at").values("created_at")[:1])
-```
-
-### ۵.۴ `projects/stage_ops.py`
-importها:
-```python
-import logging
-import os
-import uuid
-from django.core.files.storage import default_storage
-from django.db import transaction
-```
-```python
-from .services import advance_stage, user_is_accountant, FILE_DELETE_EVENT_PREFIX
-```
-```python
-from core.capabilities import can, is_manager as _is_manager
-```
-زیر ثابت‌ها:
-```python
-logger = logging.getLogger(__name__)
-FILE_GONE = "فایل پیدا نشد؛ شاید قبلاً حذف شده است."
-```
-بعد از `add_stage_file`:
-```python
-def can_access_stage_files(user, stage):
-    """همان کسانی که می‌توانند در این مرحله فایل بفرستند."""
-    return bool(can(user, "stage_files.delete") and can_upload_to_stage(user, stage))
-
-
-def stage_file_delete_problem(user, stage):
-    """پیام خطا یا None. تنها منبع شرط حذف پیوست مرحله."""
-    if not can_access_stage_files(user, stage):
-        return "شما اجازه‌ی حذف فایل این مرحله را ندارید."
-    if can(user, "stage_files.delete_done"):
-        return None
-    if stage.project.status == Project.Status.CANCELLED:
-        return "پروژه لغو شده است؛ حذف فایل فقط با مدیر است."
-    if stage.status == ProjectStage.Status.DONE:
-        return "این مرحله تکمیل شده است؛ حذف فایل فقط با مدیر است."
-    return None
-
-
-def can_delete_stage_file(user, stage):
-    return stage_file_delete_problem(user, stage) is None
-
-
-def _remove_from_storage(path):
-    """فقط بعد از commit. شکست ذخیره‌ساز حذفِ ثبت‌شده را برنمی‌گرداند؛ در لاگ می‌ماند."""
-    if not path or ProjectFile.objects.filter(file=path).exists():
-        return
-    try:
-        default_storage.delete(path)
-    except Exception:
-        logger.exception("حذف فایل از ذخیره‌ساز ناموفق بود: %s", path)
-
-
-@transaction.atomic
-def delete_stage_file(*, file_id, actor):
-    """رکورد و فایل فیزیکی را حذف می‌کند؛ خروجی: نام فایل. ترتیب قفل مثل ارسال: اول مرحله، بعد فایل."""
-    stage_id = ProjectFile.objects.filter(pk=file_id).values_list("stage_id", flat=True).first()
-    if stage_id is None:
-        raise ValueError(FILE_GONE)
-    stage = ProjectStage.objects.select_for_update(of=("self",)).select_related("project").get(pk=stage_id)
-    record = ProjectFile.objects.select_for_update(of=("self",)).filter(pk=file_id, stage_id=stage_id).first()
-    if record is None:
-        raise ValueError(FILE_GONE)
-    problem = stage_file_delete_problem(actor, stage)
-    if problem:
-        raise ValueError(problem)
-
-    name, path, kind, group_id = record.display_name, record.file.name, record.kind, record.group_id
-    promote = record.is_current and not record.is_attachment
-    record.delete()
-
-    if promote:   # مسیر قدیمی نسخه‌دار: نسخه‌ی قبلی دوباره «آخرین» می‌شود
-        previous = (ProjectFile.objects.filter(stage=stage, kind=kind, is_attachment=False)
-                    .order_by("-version").first())
-        if previous:
-            ProjectFile.objects.filter(pk=previous.pk).update(is_current=True)
-    if group_id and not ProjectFile.objects.filter(group_id=group_id, cut_count__gt=0).exists():
-        FileGroup.objects.filter(pk=group_id).update(cut_done=False, cut_done_by=None, cut_done_at=None)
-
-    StageEvent.objects.create(stage=stage, actor=actor, from_status=stage.status, to_status=stage.status,
-                              comment=f"{FILE_DELETE_EVENT_PREFIX}{name}")
-    transaction.on_commit(lambda: _remove_from_storage(path))
-    return name
-```
-رفتار گروه‌ها:
-- اگر در گروه فایل برش‌دار دیگری مانده باشد، تیک «انجام شد» می‌ماند.
-- گروه خالی حذف نمی‌شود و تیکش پاک می‌شود.
-- وضعیت مرحله‌ی تکمیل‌شده با حذف فایل عوض نمی‌شود.
-- اگر مدیر همه‌ی فایل‌های جی‌کد را حذف کند، برش‌کاری طبق شرط فعلی تا ارسال فایل تازه تکمیل نمی‌شود.
-
-### ۵.۵ `projects/views.py`
-به import از `.stage_ops` اضافه کن: `can_access_stage_files, can_delete_stage_file, delete_stage_file`.
-
-در حلقه‌ی `for s in stages:` بعد از `s.can_upload = ...`:
-```python
-        s.can_delete_files = (bool(s.file_list or s.kind == StageKind.GCODE)
-                              and can_delete_stage_file(user, s))
-```
-ویو جدید، بعد از `stage_file_upload`:
-```python
-@login_required
-@require_POST
-def stage_file_delete(request, file_id):
-    record = get_object_or_404(ProjectFile.objects.select_related("stage__project"), pk=file_id)
-    stage = record.stage
-    if not can_access_stage_files(request.user, stage):
-        raise Http404
-    back = reverse("projects:staff_project_overview", args=[stage.project_id]) + f"#stage-{stage.pk}"
-    try:
-        name = delete_stage_file(file_id=record.pk, actor=request.user)
-    except ValueError as e:
-        messages.error(request, str(e))
-    else:
-        messages.success(request, f"فایل «{name}» حذف شد.")
-    return redirect_next(request, back)
-```
-
-### ۵.۶ `projects/urls.py`
-بعد از مسیر `stage_file_upload`:
-```python
-    path("staff/stage-files/<int:file_id>/delete/", views.stage_file_delete, name="stage_file_delete"),
-```
-
-### ۵.۷ `utils/navigation.py`
-در `NON_PAGE`، کنار `"projects:stage_file_upload"`:
-```python
-    "projects:stage_file_delete",
-```
-
-### ۵.۸ فایل جدید `templates/projects/partials/stage_file_delete.html`
-```django
-{% load custom_tags %}
-<form method="post" action="{% url 'projects:stage_file_delete' f.id %}" class="inline-flex"
-      data-fb-once
-      data-fb-confirm="فایل «{{ f.display_name }}» برای همیشه حذف می‌شود و قابل بازگشت نیست."
-      data-fb-confirm-title="حذف فایل"
-      data-fb-confirm-label="حذف فایل"
-      data-fb-confirm-danger>
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}#stage-{{ s.id }}">
-    <button type="submit" class="btn btn-soft btn-error btn-xs" aria-label="حذف {{ f.display_name }}">{% icon "trash-2" "w-4 h-4" %}</button>
-</form>
-```
-پنجره‌ی تأیید را `static/js/confirm.js` موجود باز می‌کند؛ JS تازه ننویس.
-
-### ۵.۹ `templates/projects/partials/stage_files.html`
-در `div` دکمه‌های هر فایل (`flex items-center gap-1`)، بعد از لینک دانلود:
-```django
-                        {% if s.can_delete_files %}{% include "projects/partials/stage_file_delete.html" %}{% endif %}
-```
-
-### ۵.۱۰ `templates/projects/partials/stage_groups.html`
-در `span` هر فایل گروه، بعد از لینک دانلود:
-```django
-                    {% if s.can_delete_files and f.stage_id == s.id %}{% include "projects/partials/stage_file_delete.html" %}{% endif %}
-```
-فایل‌های قدیمی بدون گروه در این نما دیده نمی‌شوند ولی مانع تکمیل‌اند. **پیش از** فرم «گروه تازه» اضافه کن:
-```django
-    {% for f in s.file_list %}
-    {% if not f.group_id %}
-    <div class="fb-inset flex items-center justify-between gap-2 text-xs" data-ungrouped-file>
-        <span class="break-all" dir="auto">{{ f.display_name }} <span class="fb-badge fb-badge-warning">بدون گروه</span></span>
-        <span class="flex items-center gap-2 shrink-0">
-            <a href="{{ f.file.url }}" download="{{ f.display_name }}" class="btn btn-ghost btn-xs" aria-label="دانلود {{ f.display_name }}">{% icon "download" "w-4 h-4" %}</a>
-            {% if s.can_delete_files %}{% include "projects/partials/stage_file_delete.html" %}{% endif %}
-        </span>
-    </div>
-    {% endif %}
-    {% endfor %}
-```
-
-**تست:** T5.
-```bash
-python manage.py test projects.tests_brief_files core dashboard 2>&1 | tail -n 40
-```
-**ثبت در §۱۱**، سپس گام ۶.
-
----
-
-## گام ۶ — فیلتر بازه‌ی تاریخ
-
-ستون‌های تازه **در انتهای** جدول اضافه می‌شوند تا اندیس ستون‌های موجود عوض نشود. «پروژه‌های من» در گام ۲ انجام شده است.
-
-### ۶.۱ `projects/list_views.py`
-import:
-```python
-from utils.jalali import jalali_str, to_fa_digits
-```
-در `row_builder`، بعد از سلول `badge` (آخرین سلول):
-```python
-            {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d")},
-```
-در `columns`، بعد از `{"label": "وضعیت مرحله"}`:
-```python
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date",
-             "filter_type": "date_range", "filter_field": "created_at"},
-```
-
-### ۶.۲ `finance/views_accounting.py::_projects_ctx`
-آخرین سلول:
-```python
-            {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d")},
-```
-آخرین ستون:
-```python
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date",
-             "filter_type": "date_range", "filter_field": "created_at", "no_export": True},
-```
-`no_export` لازم است چون `PROJECT_EXPORT_EXTRA` از قبل «تاریخ ثبت» دارد و خروجی نباید دو ستون هم‌نام بگیرد.
-
-### ۶.۳ `dashboard/views.py::suspended_table_context`
-بعد از آخرین سلول (مانده):
-```python
-                {"type": "muted", "value": jalali_str(r.suspended_since, fmt="%Y/%m/%d") if r.suspended_since else "—"},
-                {"type": "muted", "value": jalali_str(r.created_at, fmt="%Y/%m/%d")},
-```
-بعد از ستون «مانده»:
-```python
-            {"label": "تاریخ تعلیق", "filter_key": "since", "filter_type": "date_range",
-             "filter_field": "suspended_since"},
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "created",
-             "filter_type": "date_range", "filter_field": "created_at"},
-```
-
-### ۶.۴ `dashboard/views.py::cancelled_table_context`
-ستون موجود «تاریخ لغو» را جایگزین کن:
-```python
-            {"label": "تاریخ لغو", "sort_field": "cancelled_at", "filter_key": "cancelled",
-             "filter_type": "date_range", "filter_field": "cancelled_at"},
-```
-بعد از آخرین سلول:
-```python
-                {"type": "muted", "value": jalali_str(r.created_at, fmt="%Y/%m/%d")},
-```
-بعد از ستون «مانده»:
-```python
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "created",
-             "filter_type": "date_range", "filter_field": "created_at"},
-```
-کارت‌های آمار بالای صفحه جمع کل می‌مانند و با فیلتر جدول تغییر نمی‌کنند.
-
-### ۶.۵ `projects/views_visits.py::_table_context`
-آخرین سلول:
-```python
-                {"type": "muted", "value": jalali_str(obj.created_at, fmt="%Y/%m/%d")},
-```
-آخرین ستون:
-```python
-            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "created",
-             "filter_type": "date_range", "filter_field": "created_at"},
-```
-فیلتر «تاریخ بازدید» (`vr_ffrom_date`) دست نمی‌خورد و `allow_future` خود را نگه می‌دارد.
-
-### ۶.۶ `templates/utils/partials/table_date_modal.html`
-مودال برای چند ستون تاریخ برچسبی ندارد و کاربر دو بازه را تشخیص نمی‌دهد. خط `<div class="flex flex-col gap-2" data-date-range>` را جایگزین کن:
-```django
-            <div class="flex flex-col gap-2" data-date-range role="group" aria-label="{{ col.label }}">
-                <span class="fb-label">{{ col.label }}</span>
-```
-بقیه‌ی بلوک (دو input، `data-date-range-error` و بستن `div`) بدون تغییر می‌ماند. اعتبارسنجی «از/تا» در `jalali_picker.js` به‌ازای هر `[data-date-range]` کار می‌کند.
-
-**تست:** T6.
-```bash
-python manage.py test projects.tests_brief_dates dashboard finance utils 2>&1 | tail -n 40
-```
-**ثبت در §۱۱**، سپس گام ۷.
-
----
-
-## گام ۷ — ساعت و امضای راننده در حواله انبار
-
-### ۷.۱ `projects/shipping_slip.py`
-تابع `slip_date` را با این سه تابع جایگزین کن:
-```python
-def _slip_moment(stage, when=None):
-    """لحظه‌ی حواله: همین دانلود (when)، وگرنه آخرین دانلود، وگرنه زمان تکمیل مرحله، وگرنه الان."""
-    return when or stage.slip_downloaded_at or stage.completed_at or timezone.now()
-
-
-def slip_date(stage, when=None):
-    return jalali_str(_slip_moment(stage, when), fmt="%Y/%m/%d")
-
-
-def slip_time(stage, when=None):
-    return jalali_str(_slip_moment(stage, when), fmt="%H:%M")
-```
-در `slip_data` پیش از `return`:
-```python
-    moment = _slip_moment(stage, when)   # تاریخ و ساعت از یک لحظه
-```
-و در دیکشنری خروجی، `"date": slip_date(stage, when),` را جایگزین کن:
-```python
-"date": slip_date(stage, moment), "time": slip_time(stage, moment),
-```
-
-### ۷.۲ `templates/projects/shipping_slip_pdf.html`
-سلول `hd-date`:
-```django
-        <td class="hd-date">
-            <div><span class="lbl">تاریخ:</span> {{ slip.date }}</div>
-            <div><span class="lbl">ساعت:</span> <span dir="ltr">{{ slip.time }}</span></div>
-        </td>
-```
-در CSS، دو خط `.sign` و `.sign td` را جایگزین کن:
-```css
-        .sign { margin-top: 6mm; page-break-inside: avoid; table-layout: fixed; }
-        .sign td { width: 33.33%; padding: 0 3mm; }
-```
-جدول امضا (ترتیب راست به چپ: انباردار، راننده، تحویل‌گیرنده):
-```django
-<table class="sign">
-    <tr>
-        <td><div class="line"></div><div class="cap">امضای انباردار</div></td>
-        <td><div class="line"></div><div class="cap">امضای راننده</div></td>
-        <td><div class="line"></div><div class="cap">امضای تحویل‌گیرنده</div></td>
-    </tr>
-</table>
-```
-
-### ۷.۳ `templates/projects/partials/shipping_slip_form.html`
-خط «تاریخ» را جایگزین کن:
-```django
-    <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <span><span class="fb-muted">تاریخ:</span> <span class="font-technical">{{ slip.date }}</span></span>
-        <span><span class="fb-muted">ساعت:</span> <span class="font-technical">{{ slip.time }}</span></span>
-    </div>
-```
-صفحه‌ی راننده و صفحه‌ی مشتری در این فاز تغییر نمی‌کنند.
-
-**تست:** T7.
-```bash
-python manage.py test projects.tests_brief_slip 2>&1 | tail -n 40
-```
-**ثبت در §۱۱**، سپس گام ۸.
-
----
-
-## گام ۸ — راهنمای ابعاد بنر
-
-**مبنا (`static/src/input.css`، بدون تغییر):** ارتفاع اسلاید `clamp(3.5rem, 12.5vw, 8rem)` یعنی ۵۶ تا ۱۲۸ پیکسل؛ عرض محتوا حداکثر ۱۲۳۲ پیکسل؛ تصویر `object-fit: cover` و وسط‌چین.
-
-| نمایشگر | ناحیه‌ی بنر (تقریبی) | نسبت |
-|---|---|---|
-| موبایل ۳۶۰ | ۳۲۸×۵۶ | ۵٫۹ : ۱ |
-| موبایل ۴۳۰ | ۳۹۸×۵۶ | ۷٫۱ : ۱ |
-| تبلت ۷۶۸ | ۷۲۰×۹۶ | ۷٫۵ : ۱ |
-| دسکتاپ ۱۰۲۴ با سایدبار | ۷۳۶×۱۲۸ | ۵٫۸ : ۱ |
-| دسکتاپ ۱۴۴۰ | ۱۲۳۲×۱۲۸ | ۹٫۶ : ۱ |
-
-پیشنهاد ۱۶۰۰×۲۰۰ (۸ به ۱) است. متن مهم باید در ۱۰۰۰×۱۶۰ وسط باشد.
-
-### ۸.۱ فایل جدید `templates/banners/partials/size_guide.html`
-```django
-{% load custom_tags %}
-<section class="fb-card fb-pad" data-banner-size-guide>
-    <details class="fb-more">
-        <summary>
-            <span class="inline-flex items-center gap-1 font-semibold">{% icon "image" "w-4 h-4 shrink-0" %} بهترین اندازه‌ی تصویر: عرض ۱۶۰۰ و ارتفاع ۲۰۰ پیکسل (نسبت ۸ به ۱)</span>
-        </summary>
-        <ul class="list-disc ps-5">
-            <li>برای وضوح بیشتر می‌توانید عرض ۲۴۰۰ و ارتفاع ۳۰۰ بدهید؛ نسبت همان است.</li>
-            <li>ارتفاع جایگاه در موبایل ۵۶ و در دسکتاپ تا ۱۲۸ پیکسل است و تصویر از وسط بریده می‌شود تا جایگاه را پر کند.</li>
-            <li>در موبایل و دسکتاپِ کوچک، دو طرف تصویر و در نمایشگر عریض، بالا و پایین آن کمی بریده می‌شود.</li>
-            <li>متن، لوگو و هر چیز مهم را وسط تصویر، در محدوده‌ی عرض ۱۰۰۰ و ارتفاع ۱۶۰ بگذارید.</li>
-            <li>حروف داخل تصویر (در اندازه‌ی ۱۶۰۰ در ۲۰۰) دست‌کم ۵۰ پیکسل ارتفاع داشته باشند تا در موبایل خوانده شوند.</li>
-            <li>فرمت JPG، PNG یا WEBP و حجم حداکثر ۸ مگابایت.</li>
-        </ul>
-    </details>
-</section>
-```
-اگر در ۷.۷ دیدی `optimize_upload` بزرگ‌ترین ضلع را کمتر از ۲۴۰۰ می‌کند، فقط جمله‌ی «۲۴۰۰ و ۳۰۰» را حذف کن.
-
-### ۸.۲ `templates/banners/list.html`
-بین سربرگ و `{{ table_html }}`:
-```django
-    {% include "banners/partials/size_guide.html" %}
-```
-
-### ۸.۳ `templates/banners/form.html`
-بلافاصله پیش از `<form method="post" action="{{ action_url }}" ...>`:
-```django
-    {% include "banners/partials/size_guide.html" %}
-```
-و متن `fb-hint` فیلد تصویر را جایگزین کن:
-```django
-                <span class="fb-hint">اندازه‌ی پیشنهادی ۱۶۰۰ در ۲۰۰ پیکسل؛ متن مهم وسط تصویر باشد (راهنمای بالای صفحه). تصویر بنر عمومی است.</span>
-```
-
-**تست:** T8.
-```bash
-python manage.py test projects.tests_brief_banner banners 2>&1 | tail -n 40
-pnpm run build 2>&1 | tail -n 15
-```
-**ثبت در §۱۱**، سپس گام ۹ (§۱۰).
-
----
-
-## §۹) تست‌های خودکار و Mutation
-
-فایل‌های T0 تا T8 را همان‌طور که آمده بساز. T0 را در گام ۱ و هر T دیگر را در گام هم‌شماره‌اش ایجاد کن.
-
-**استثنای Read Whitelist، فقط برای ساخت fixture:** اگر ساخت `Service` یا `Party` به‌خاطر فیلد اجباری شکست خورد، خواندن تعریف همان کلاس مجاز است:
-```bash
-grep -n -A30 "^class Service(" catalog/models.py
-grep -n -A30 "^class Party(" core/models.py
-```
-در این حالت فقط `projects/brief_testing.py` را اصلاح کن و علت را در §۱۱ بنویس.
-
-### T0 — `projects/brief_testing.py`
-```python
-"""داده‌ی مشترک تست‌های این فاز. نامش با test شروع نمی‌شود تا به‌عنوان تست کشف نشود."""
-from itertools import count
-
-from accounts.models import User
-from catalog.models import Service
-from core.models import Party, Specialty
-from projects.models import Project, ProjectStage, StageKind, WorkflowStepTemplate, WorkflowTemplate
-from utils.jalali import jalali_str
-
-PASSWORD = "Brief-pass-12345"
-_seq = count(1)
-
-
-def make_party(name, **extra):
-    n = next(_seq)
-    extra.setdefault("is_partner", True)
-    extra.setdefault("phone_number", f"0935{n:07d}")
-    return Party.objects.create(name=name, entity_type=Party.EntityType.COMPANY,
-                                company_registration_number=f"77{n:06d}", **extra)
-
-
-def make_manager(username, **extra):
-    return User.objects.create_user(username=username, password=PASSWORD, role=User.Role.ADMIN, **extra)
-
-
-def make_employee(username, *specialties, **extra):
-    user = User.objects.create_user(username=username, password=PASSWORD, role=User.Role.EMPLOYEE, **extra)
-    for name in specialties:
-        user.specialties.add(Specialty.objects.get_or_create(name=name)[0])
-    return user
-
-
-def make_project(name, *, partner=None, owner=None, created_by=None, status=Project.Status.IN_PROGRESS):
-    partner = partner or make_party(f"شریک {next(_seq)}")
-    return Project.objects.create(name=name, partner=partner, owner=owner,
-                                  created_by=created_by, status=status)
-
-
-def make_stage(project, *, order=1, title="مرحله", kind=StageKind.GENERIC,
-               status=ProjectStage.Status.IN_PROGRESS, step=None, **extra):
-    if project.workflow_template is None:
-        project.workflow_template = WorkflowTemplate.objects.create(name=f"قالب تست {project.pk}")
-        project.save(update_fields=["workflow_template"])
-    step_template = WorkflowStepTemplate.objects.create(
-        template=project.workflow_template, order=order, title=title, kind=kind, **(step or {}))
-    return ProjectStage.objects.create(project=project, step_template=step_template, order=order,
-                                       title=title, kind=kind, status=status, **extra)
-
-
-def make_service():
-    return Service.objects.create(name=f"خدمت تست {next(_seq)}")
-
-
-def jdate(day):
-    """تاریخ شمسی با رقم لاتین، برای پارامتر فیلتر و ورودی فرم."""
-    return jalali_str(day, fmt="%Y/%m/%d", persian=False)
-
-
-def after_marker(response, marker, length=2500):
-    """تکه‌ی HTML بعد از نشانه؛ تا نام کاربر در هدر صفحه با متن بلوک اشتباه نشود."""
-    html = response.content.decode()
-    if marker not in html:
-        raise AssertionError(f"نشانه‌ی {marker} در صفحه نیست.")
-    return html.split(marker, 1)[1][:length]
-```
-
-### T1 — `projects/tests_brief_intake.py`
-```python
-from datetime import timedelta
-from io import StringIO
-
-from django.core.management import call_command
-from django.test import TestCase
-from django.urls import reverse
+"""
+داده‌ی صفحه‌ی «آمار مالی». فقط می‌خواند.
+تعریف تازه‌ای از پول، بدهی، فروش یا ارزش انبار نمی‌سازد؛ همه از accounting، aging، work_queue
+و services می‌آیند تا عددهای این صفحه با داشبورد و گزارش‌ها یکی باشند.
+"""
+from datetime import datetime, timedelta
+
+import jdatetime
+from django.db.models import Count, F, Q, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from core.capabilities import can, normalize_specialty_name, specialty_key
-from core.models import Specialty
-from projects.models import Project
+from core.periods import MONTH_NAMES
+from inventory.models import (
+    Purchase, PurchaseLine, Sale, SaleClaim, SaleLine, SaleOrder, SalePayment, StockLot, StockMovement,
+)
+from inventory.services import low_stock_items_count
+from projects.models import Project, ProjectCost
+from projects.services import held_project_ids
+from utils.jalali import to_fa_digits
 
-from .brief_testing import jdate, make_employee
+from . import accounting, aging, work_queue
+from .models import CHEQUE_ACTIVE, Invoice, InvoiceLine, Payment
+from .services import cheque_soon_q, counted_payments
 
-INTAKE = "پذیرش"
-ARABIC_INTAKE = "\u067e\u0630\u064a\u0631\u0634"   # همان «پذیرش» با ي عربی
-
-
-class IntakeSpecialtyTests(TestCase):
-    def setUp(self):
-        self.user = make_employee("b_intake", INTAKE)
-        self.spec = Specialty.objects.get(name=INTAKE)
-
-    def _dirty(self):
-        Specialty.objects.filter(pk=self.spec.pk).update(name=ARABIC_INTAKE)
-
-    def test_normalization_helpers(self):
-        self.assertEqual(normalize_specialty_name(f"  {ARABIC_INTAKE} \u200f"), INTAKE)
-        self.assertEqual(specialty_key("حساب\u200cدار"), specialty_key("حسابدار"))
-
-    def test_save_stores_persian_letters(self):
-        self.spec.name = ARABIC_INTAKE
-        self.spec.save()
-        self.spec.refresh_from_db()
-        self.assertEqual(self.spec.name, INTAKE)
-
-    def test_arabic_yeh_in_database_still_grants_access(self):
-        self._dirty()
-        for capability in ("projects.create", "visit_requests.manage", "broadcast.use"):
-            self.assertTrue(can(self.user, capability), capability)
-
-    def test_pages_are_reachable(self):
-        self._dirty()
-        self.client.force_login(self.user)
-        new_url = reverse("projects:new_project_form")
-        self.assertEqual(self.client.get(new_url).status_code, 200)
-        search = self.client.get(reverse("projects:new_project_party_search"), {"phone_number": "09120000000"})
-        self.assertEqual(search.status_code, 200)
-        self.assertContains(self.client.get(reverse("home")), new_url)
-
-    def test_employee_without_specialty_is_still_blocked(self):
-        self.client.force_login(make_employee("b_plain"))
-        self.assertEqual(self.client.get(reverse("projects:new_project_form")).status_code, 302)
-
-    def test_intake_user_can_submit_a_project(self):
-        call_command("setup_initial_data", stdout=StringIO())
-        self._dirty()
-        self.client.force_login(self.user)
-        response = self.client.post(reverse("projects:new_project_submit"), {
-            "project_name": "پروژه‌ی پذیرش", "party_name": "مشتری تازه", "phone_number": "09121112233",
-            "entity_type": "individual", "roles": ["client"],
-            "visit_date": jdate(timezone.localdate() + timedelta(days=3)),
-        })
-        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False)
-        self.assertTrue(Project.objects.filter(name="پروژه‌ی پذیرش", created_by=self.user).exists())
-
-
-class FixSpecialtyNamesTests(TestCase):
-    def _dirty_user(self):
-        user = make_employee("b_dup", "موقت")
-        Specialty.objects.filter(name="موقت").update(name=ARABIC_INTAKE)
-        return user
-
-    def test_dry_run_changes_nothing(self):
-        self._dirty_user()
-        call_command("fix_specialty_names", stdout=StringIO())
-        self.assertTrue(Specialty.objects.filter(name=ARABIC_INTAKE).exists())
-
-    def test_apply_merges_duplicate_and_moves_users(self):
-        user = self._dirty_user()
-        canonical, _ = Specialty.objects.get_or_create(name=INTAKE)
-        call_command("fix_specialty_names", apply=True, stdout=StringIO())
-        self.assertEqual(list(user.specialties.values_list("pk", flat=True)), [canonical.pk])
-        self.assertFalse(Specialty.objects.filter(name=ARABIC_INTAKE).exists())
-```
-
-### T2 — `projects/tests_brief_party.py`
-```python
-from django.db import connection
-from django.test import TestCase
-from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
-from django.utils import timezone
-
-from projects.models import ProjectStage
-
-from .brief_testing import make_employee, make_party, make_project, make_stage
-
-TABLES = (
-    ("projects:dashboard_my_tasks_table", "mt_"),
-    ("projects:dashboard_claimable_table", "cl_"),
-    ("projects:dashboard_completed_table", "dn_"),
-    ("projects:dashboard_my_projects_table", "pr_"),
+ZERO = accounting.ZERO
+TOP = 5
+CATEGORY_TOP = 8
+TREND_MONTHS = 12
+MOBILE_MONTHS = 6
+HEADLINE = (
+    ("sales", "فروش (پروژه و کالا)", "sales"),
+    ("collected", "دریافت‌شده (پروژه و کالا)", "collections"),
+    ("purchases", "خرید کالا", "purchases"),
+    ("costs", "هزینه‌ی ثبت‌شده‌ی پروژه‌ها", "costs"),
 )
 
 
-class DashboardPartyTests(TestCase):
-    def setUp(self):
-        self.tech = make_employee("b_tech", "پذیرش")
-        self.partner = make_party("شریک آلفا")
-        self._build("پروژه‌یک", "کارفرمای آلفا")
-        self._build("پروژه‌دو", "کارفرمای بتا")
-        self.client.force_login(self.tech)
+# ---------- کمکی‌ها ----------
+def percent(part, whole):
+    if not part or not whole or part <= 0 or whole <= 0:
+        return 0
+    return max(1, min(100, int(part * 100 / whole)))
 
-    def _build(self, name, owner_name):
-        owner = make_party(owner_name, is_client=True, is_partner=False)
-        project = make_project(name, partner=self.partner, owner=owner, created_by=self.tech)
-        make_stage(project, order=1, assigned_to=self.tech)
-        pool = make_stage(project, order=2)
-        pool.candidate_users.add(self.tech)
-        make_stage(project, order=3, status=ProjectStage.Status.DONE, assigned_to=self.tech,
-                   completed_by=self.tech, completed_at=timezone.now())
-        return project
 
-    def test_every_table_shows_the_party_and_searches_it(self):
-        for name, prefix in TABLES:
-            with self.subTest(name):
-                url = reverse(name)
-                page = self.client.get(url)
-                self.assertContains(page, "کارفرمای آلفا")
-                self.assertContains(page, "کارفرمای بتا")
-                self.assertNotContains(page, "شریک آلفا")
-                found = self.client.get(url, {f"{prefix}q": "کارفرمای بتا"})
-                self.assertContains(found, "پروژه‌دو")
-                self.assertNotContains(found, "پروژه‌یک")
+def ranked(rows):
+    peak = max((r["value"] for r in rows), default=0)
+    for row in rows:
+        row["percent"] = percent(row["value"], peak)
+    return rows
 
-    def test_partner_is_used_when_there_is_no_owner(self):
-        project = make_project("پروژه‌سه", partner=self.partner, created_by=self.tech)
-        make_stage(project, assigned_to=self.tech)
-        response = self.client.get(reverse("projects:dashboard_my_tasks_table"))
-        self.assertContains(response, "شریک آلفا")
 
-    def test_home_my_tasks_tab_shows_party(self):
-        self.assertContains(self.client.get(reverse("home")), "کارفرمای آلفا")
+def grouped(qs, fields, expr, *, limit=None, labels=None, empty="بدون عنوان"):
+    """جمع expr به تفکیک fields؛ fields[0] کلید و fields[-1] برچسب است. بزرگ‌ترین اول."""
+    data = qs.order_by().values(*fields).annotate(t=Sum(expr)).order_by("-t", fields[0])
+    if limit:
+        data = data[:limit]
+    rows = []
+    for d in data:
+        label = d[fields[-1]]
+        if labels is not None:
+            label = labels.get(label, label)
+        rows.append({"key": d[fields[0]], "label": label or empty, "value": d["t"] or ZERO})
+    return ranked(rows)
 
-    def test_party_column_adds_no_query_per_row(self):
-        url = reverse("projects:dashboard_my_tasks_table")
-        self.client.get(url)   # گرم‌کردن نشست و ثبت حضور
-        with CaptureQueriesContext(connection) as before:
-            self.client.get(url)
-        for i in range(3):
-            self._build(f"پروژه‌ی اضافه {i}", f"کارفرمای اضافه {i}")
-        with CaptureQueriesContext(connection) as after:
-            self.client.get(url)
-        self.assertEqual(len(after), len(before))
+
+def count_sum(qs, expr):
+    data = qs.order_by().aggregate(n=Count("pk"), t=Sum(expr))
+    return {"count": data["n"], "total": data["t"] or ZERO}
+
+
+def live_invoices(held, start=None, end=None):
+    """همان تعریف «فروش پروژه» در accounting.project_flows."""
+    return (Invoice.objects.exclude(status=Invoice.Status.CANCELLED).exclude(project_id__in=held)
+            .filter(accounting._range_q("issue_date", start, end, is_date=True)))
+
+
+def effective_payments(held):
+    """همان تعریف «دریافت پروژه» در accounting.project_flows."""
+    return (counted_payments(Payment.objects.all())
+            .exclude(invoice__project_id__in=held)
+            .annotate(eff_at=Coalesce("paid_at", "approved_at", "created_at")))
+
+
+def costs_qs(held, start, end):
+    return (ProjectCost.objects.exclude(project_id__in=held)
+            .filter(accounting._range_q("created_at", start, end)))
+
+
+# ---------- بخش‌ها ----------
+def sales_section(held, start, end):
+    live = live_invoices(held, start, end)
+    summary = count_sum(live, "total_amount")
+    by_doc = {d["document_type"]: d for d in live.order_by().values("document_type")
+              .annotate(n=Count("pk"), t=Sum("total_amount"))}
+    documents = ranked([
+        {"label": f"{label} ({to_fa_digits(by_doc.get(key, {}).get('n', 0))} سند)",
+         "value": by_doc.get(key, {}).get("t") or ZERO}
+        for key, label in Invoice.DocumentType.choices
+    ])
+    lines = InvoiceLine.objects.filter(invoice__in=live)
+    discounts = accounting._sum(lines.filter(line_type=InvoiceLine.LineType.DISCOUNT), F("total"))
+    cancelled = (Invoice.objects.filter(status=Invoice.Status.CANCELLED)
+                 .filter(accounting._range_q("issue_date", start, end, is_date=True)))
+    return {
+        "count": summary["count"],
+        "average": summary["total"] / summary["count"] if summary["count"] else ZERO,
+        "discounts": abs(discounts),
+        "cancelled": count_sum(cancelled, "total_amount"),
+        "documents": documents,
+        "by_type": grouped(lines.exclude(line_type=InvoiceLine.LineType.DISCOUNT), ("line_type",), "total",
+                           labels=dict(InvoiceLine.LineType.choices)),
+        "top_services": grouped(lines.filter(line_type=InvoiceLine.LineType.SERVICE), ("title",), "total",
+                                limit=TOP),
+    }
+
+
+def collections_section(held, start, end):
+    in_range = effective_payments(held).filter(accounting._range_q("eff_at", start, end))
+    goods = (SalePayment.objects.exclude(sale__status=Sale.Status.CANCELLED)
+             .filter(accounting._range_q("paid_date", start, end, is_date=True)))
+    rejected = (Payment.objects.filter(status=Payment.Status.REJECTED)
+                .filter(accounting._range_q("approved_at", start, end)))
+    credit = (Payment.objects.filter(method=Payment.Method.CREDIT, status=Payment.Status.APPROVED)
+              .exclude(invoice__project_id__in=held)
+              .filter(accounting._range_q("approved_at", start, end)))
+    return {
+        "project_methods": grouped(in_range, ("method",), "amount", labels=dict(Payment.Method.choices)),
+        "goods_methods": grouped(goods, ("method",), "amount", labels=dict(SalePayment.Method.choices)),
+        "pending": count_sum(work_queue.pending_payments_qs(), Coalesce("claimed_amount", "amount")),
+        "claims": count_sum(SaleClaim.objects.filter(status=SaleClaim.Status.PENDING), "claimed_amount"),
+        "rejected": count_sum(rejected, "amount"),
+        "credit": count_sum(credit, "amount"),
+    }
+
+
+def receivables_section(held, today):
+    overdue = list(work_queue.overdue_invoices(today))
+    confirmed_ids = aging.debt_invoices(Invoice.objects.all()).values("pk")
+    cheques = Payment.objects.filter(method=Payment.Method.CHEQUE, status=Payment.Status.APPROVED)
+    active = cheques.filter(cheque_status__in=CHEQUE_ACTIVE)
+    week, month = today + timedelta(days=7), today + timedelta(days=30)
+    windows = (
+        ("سررسید گذشته", Q(cheque_due_date__lt=today)),
+        ("امروز تا ۷ روز", Q(cheque_due_date__gte=today, cheque_due_date__lte=week)),
+        ("۸ تا ۳۰ روز", Q(cheque_due_date__gt=week, cheque_due_date__lte=month)),
+        ("بیش از ۳۰ روز", Q(cheque_due_date__gt=month)),
+    )
+    window_rows = []
+    for label, condition in windows:
+        data = count_sum(active.filter(condition), "amount")
+        window_rows.append({"label": f"{label} ({to_fa_digits(data['count'])} چک)", "value": data["total"]})
+    unconfirmed = (Invoice.objects.exclude(status=Invoice.Status.CANCELLED)
+                   .exclude(project_id__in=held).exclude(pk__in=confirmed_ids))
+    return {
+        "aging": aging.company_aging_summary(exclude_project_ids=held, today=today),
+        "overdue": {"count": len(overdue), "total": sum((i.remaining for i in overdue), ZERO)},
+        "overdue_days": work_queue.OVERDUE_INVOICE_DAYS,
+        "unconfirmed": count_sum(unconfirmed, "total_amount"),
+        "expired": count_sum(work_queue.suspended_proformas_qs(today), "total_amount"),
+        "cheques_active": count_sum(active, "amount"),
+        "cheques_soon": count_sum(Payment.objects.filter(cheque_soon_q(today)), "amount"),
+        "cheques_bounced": count_sum(cheques.filter(cheque_status=Payment.ChequeStatus.BOUNCED), "amount"),
+        "cheque_windows": ranked(window_rows),
+    }
+
+
+def projects_section(held):
+    held_set = set(held)
+    rows = list(accounting.projects_financial_queryset())
+    statuses = dict(Project.objects.order_by().values_list("status").annotate(n=Count("pk")))
+
+    def totals(items):
+        fields = ("revenue", "paid", "remaining", "actual_cost", "net_result")
+        return {"count": len(items), **{f: sum((getattr(p, f) for p in items), ZERO) for f in fields}}
+
+    owing = sorted((p for p in rows if p.pk not in held_set and p.remaining > 0),
+                   key=lambda p: (-p.remaining, p.pk))[:TOP]
+    return {
+        "statuses": ranked([{"label": label, "value": statuses.get(key, 0)}
+                            for key, label in Project.Status.choices]),
+        "running": totals([p for p in rows
+                           if p.status == Project.Status.IN_PROGRESS and p.pk not in held_set]),
+        "suspended": totals([p for p in rows
+                             if p.pk in held_set and p.status != Project.Status.CANCELLED]),
+        "cancelled": totals([p for p in rows if p.status == Project.Status.CANCELLED]),
+        "top_remaining": ranked([{"key": p.pk, "label": p.name, "value": p.remaining} for p in owing]),
+        "proforma_waiting": work_queue.proforma_stages_qs().count(),
+        "final_review_waiting": work_queue.final_review_stages_qs().count(),
+    }
+
+
+def costs_section(held, start, end):
+    qs = costs_qs(held, start, end)
+    return {**count_sum(qs, "amount"),
+            "kinds": grouped(qs, ("kind",), "amount", labels=dict(ProjectCost.Kind.choices))}
+
+
+def goods_section(start, end):
+    in_range = Sale.objects.filter(accounting._range_q("sold_at", start, end))
+    live = in_range.exclude(status=Sale.Status.CANCELLED)
+    delivered = (Sale.objects.filter(status=Sale.Status.DELIVERED)
+                 .filter(accounting._range_q("delivered_at", start, end)))
+    orders = dict(SaleOrder.objects.order_by().values_list("status").annotate(n=Count("pk")))
+    return {
+        "count": live.count(),
+        "cancelled": in_range.filter(status=Sale.Status.CANCELLED).count(),
+        "waiting_delivery": Sale.objects.filter(status=Sale.Status.REGISTERED).count(),
+        "delivered": delivered.count(),
+        "delivered_cost": accounting._sum(SaleLine.objects.filter(sale__in=delivered), F("cost_total")),
+        "top_items": grouped(SaleLine.objects.filter(sale__in=live), ("item_id", "item__name"), "total",
+                             limit=TOP),
+        "orders": ranked([{"label": label, "value": orders.get(key, 0)}
+                          for key, label in SaleOrder.Status.choices]),
+    }
+
+
+def inventory_section(flows, start, end):
+    lots = StockLot.objects.filter(qty_remaining__gt=0)
+    sold = accounting._sum(
+        StockMovement.objects.filter(movement_type=StockMovement.MovementType.SALE)
+        .filter(accounting._range_q("created_at", start, end)), accounting.VALUE)
+    moves = (
+        ("مصرف و خروج", flows["consumption"]),
+        ("خروج برای فروش کالا", sold),
+        ("برگشت از پروژه", flows["returns"]),
+        ("کسری (تعدیل کاهشی)", flows["adjust_loss"]),
+        ("اضافه (تعدیل افزایشی)", flows["adjust_gain"]),
+        ("موجودی اولیه", flows["opening"]),
+    )
+    return {
+        "low_stock": low_stock_items_count(),
+        "movements": ranked([{"label": label, "value": value} for label, value in moves]),
+        "warehouses": grouped(lots, ("warehouse_id", "warehouse__name"), accounting.LOT_VALUE),
+        "categories": grouped(lots, ("item__category_id", "item__category__name"), accounting.LOT_VALUE,
+                              limit=CATEGORY_TOP, empty="بدون دسته"),
+        "top_items": grouped(lots, ("item_id", "item__name"), accounting.LOT_VALUE, limit=TOP),
+    }
+
+
+def purchases_section(start, end):
+    lines = PurchaseLine.objects.filter(accounting._range_q("purchase__purchased_at", start, end))
+    documents = Purchase.objects.filter(accounting._range_q("purchased_at", start, end)).count()
+    total = accounting._sum(lines, accounting.VALUE)
+    return {
+        "documents": documents,
+        "lines": lines.count(),
+        "average": total / documents if documents else ZERO,
+        "suppliers": grouped(lines, ("purchase__supplier_id", "purchase__supplier__name"), accounting.VALUE,
+                             limit=TOP),
+        "top_items": grouped(lines, ("item_id", "item__name"), accounting.VALUE, limit=TOP),
+    }
+
+
+def customers_section(held, start, end, today):
+    debtors = aging.debtors_queryset(today=today)
+    billed = live_invoices(held, start, end)
+    top = debtors.order_by("-outstanding", "name", "pk")[:TOP]
+    return {
+        **aging.debtors_stats(qs=debtors),
+        "over_limit": debtors.filter(credit_limit__gt=0, outstanding__gt=F("credit_limit")).count(),
+        "billed_count": billed.order_by().values("billed_party_id").distinct().count(),
+        "top_debtors": ranked([{"key": p.pk, "label": p.name, "value": p.outstanding} for p in top]),
+        "top_billed": grouped(billed, ("billed_party_id", "billed_party__name"), "total_amount", limit=TOP),
+    }
+
+
+# ---------- روند ماهانه ----------
+def month_buckets(today, count=TREND_MONTHS):
+    """ماه‌های شمسی، قدیمی‌ترین اول؛ آخری ماه جاری است."""
+    current = jdatetime.date.fromgregorian(date=today)
+    year, month = current.year, current.month
+    out = []
+    for _ in range(count):
+        following = (year + 1, 1) if month == 12 else (year, month + 1)
+        out.append({
+            "year": year, "month": month,
+            "start": jdatetime.date(year, month, 1).togregorian(),
+            "end": jdatetime.date(following[0], following[1], 1).togregorian(),
+            "label": MONTH_NAMES[month - 1], "year_label": to_fa_digits(year),
+            "sales": ZERO, "collected": ZERO, "purchases": ZERO,
+        })
+        year, month = (year, month - 1) if month > 1 else (year - 1, 12)
+    out.reverse()
+    return out
+
+
+def month_trend(held, today):
+    """پنج کوئری و دسته‌بندی در حافظه؛ مستقل از بازه‌ی انتخابی."""
+    months = month_buckets(today)
+    index = {(m["year"], m["month"]): m for m in months}
+    first, last = months[0]["start"], months[-1]["end"]
+    first_dt, last_dt = accounting._dt(first), accounting._dt(last)
+
+    def add(rows, field):
+        for moment, amount in rows:
+            day = timezone.localtime(moment).date() if isinstance(moment, datetime) else moment
+            j = jdatetime.date.fromgregorian(date=day)
+            bucket = index.get((j.year, j.month))
+            if bucket is not None:
+                bucket[field] += amount or ZERO
+
+    add(live_invoices(held, first, last).values_list("issue_date", "total_amount"), "sales")
+    add(SaleLine.objects.exclude(sale__status=Sale.Status.CANCELLED)
+        .filter(sale__sold_at__gte=first_dt, sale__sold_at__lt=last_dt)
+        .values_list("sale__sold_at", "total"), "sales")
+    add(effective_payments(held).filter(eff_at__gte=first_dt, eff_at__lt=last_dt)
+        .values_list("eff_at", "amount"), "collected")
+    add(SalePayment.objects.exclude(sale__status=Sale.Status.CANCELLED)
+        .filter(paid_date__gte=first, paid_date__lt=last)
+        .values_list("paid_date", "amount"), "collected")
+    add(PurchaseLine.objects
+        .filter(purchase__purchased_at__gte=first_dt, purchase__purchased_at__lt=last_dt)
+        .annotate(line_value=accounting.VALUE)
+        .values_list("purchase__purchased_at", "line_value"), "purchases")
+
+    peak = max(max(m["sales"], m["collected"]) for m in months)
+    for position, m in enumerate(months):
+        m["sales_pct"] = percent(m["sales"], peak)
+        m["collected_pct"] = percent(m["collected"], peak)
+        m["older"] = position < len(months) - MOBILE_MONTHS
+    return {"months": months, "rows": months[::-1], "peak": peak}
+
+
+# ---------- گردآوری ----------
+def _period_totals(flows, purchases, costs):
+    return {
+        "sales": flows["sales"] + flows["goods_sales"],
+        "collected": flows["collected"] + flows["goods_collected"],
+        "purchases": purchases,
+        "costs": costs,
+    }
+
+
+def build(*, start, end, previous_start=None, previous_end=None, today=None):
+    today = today or timezone.localdate()
+    held = held_project_ids()
+    flows = accounting.overview_for_range(start, end)
+    costs = costs_section(held, start, end)
+    current = _period_totals(flows, flows["purchases"], costs["total"])
+    previous = None
+    if previous_start:
+        previous = _period_totals(
+            accounting.period_flows(previous_start, previous_end, held),
+            accounting.purchases_total(previous_start, previous_end),
+            count_sum(costs_qs(held, previous_start, previous_end), "amount")["total"])
+    return {
+        "flows": flows,
+        "integrity": flows["integrity"],
+        "headline": [
+            {"key": key, "label": label, "anchor": anchor, "value": current[key],
+             "previous": previous[key] if previous else None}
+            for key, label, anchor in HEADLINE
+        ],
+        "trend": month_trend(held, today),
+        "sales": sales_section(held, start, end),
+        "collections": collections_section(held, start, end),
+        "receivables": receivables_section(held, today),
+        "projects": projects_section(held),
+        "costs": costs,
+        "goods": goods_section(start, end),
+        "inventory": inventory_section(flows, start, end),
+        "purchases": purchases_section(start, end),
+        "customers": customers_section(held, start, end, today),
+    }
 ```
 
-### T3 — `projects/tests_brief_registrar.py`
+---
+
+## گام ۳ — ویو و URL
+
+### ۳.۱ فایل جدید `finance/views_stats.py`
+
 ```python
-from django.test import TestCase
+from datetime import timedelta
+
+from django.shortcuts import render
 from django.urls import reverse
 
-from projects.models import Project, StageKind
+from core.capabilities import cap_required
 from utils.jalali import jalali_str
+from utils.navigation import keep_next, nav_reverse
 
-from .brief_testing import after_marker, make_employee, make_manager, make_project, make_stage
+from . import accounting, stats
+from .reports import get_jalali_date_range
+
+DEFAULT_PERIOD = "this_month"
+SECTIONS = (
+    ("summary", "خلاصه"), ("trend", "روند"), ("sales", "فروش پروژه"), ("collections", "دریافتی"),
+    ("receivables", "مانده و چک"), ("projects", "پروژه‌ها"), ("costs", "هزینه‌ها"),
+    ("goods", "فروش کالا"), ("inventory", "انبار"), ("purchases", "خرید"), ("customers", "مشتریان"),
+)
 
 
-class RegistrationInfoTests(TestCase):
-    def setUp(self):
-        self.manager = make_manager("b_mgr")
-        self.creator = make_employee("b_creator", "پذیرش", first_name="سارا", last_name="محمدی")
-        self.worker = make_employee("b_worker")
-        self.project = make_project("پروژه‌ی ثبت", created_by=self.creator)
-        make_stage(self.project, kind=StageKind.VISIT, title="بازدید", assigned_to=self.worker)
-        self.url = reverse("projects:staff_project_overview", args=[self.project.pk])
+def _attach_urls(request, data):
+    """آدرس ردیف‌های قابل‌کلیک؛ لایه‌ی داده از request بی‌خبر است."""
+    for row in data["projects"]["top_remaining"]:
+        row["url"] = nav_reverse(request, "finance:accounting_project", args=[row["key"]])
+    for row in data["customers"]["top_debtors"] + data["customers"]["top_billed"]:
+        row["url"] = nav_reverse(request, "people:party_detail", args=[row["key"]])
+    for row in data["purchases"]["suppliers"]:
+        row["url"] = reverse("finance:accounting_supplier", args=[row["key"]])
 
-    def test_visible_to_manager_creator_and_technician(self):
-        self.project.refresh_from_db()
-        stamp = jalali_str(self.project.created_at, fmt="%Y/%m/%d %H:%M")
-        for user in (self.manager, self.creator, self.worker):
-            with self.subTest(user.username):
-                self.client.force_login(user)
-                block = after_marker(self.client.get(self.url), "data-project-registration")
-                self.assertIn("سارا محمدی", block)
-                self.assertIn(stamp, block)
 
-    def test_missing_creator(self):
-        Project.objects.filter(pk=self.project.pk).update(created_by=None)
-        self.client.force_login(self.manager)
-        block = after_marker(self.client.get(self.url), "data-project-registration")
-        self.assertIn("ثبت نشده", block)
+@cap_required("accounting.access")
+def financial_stats(request):
+    start_date = request.GET.get("start_date", "").strip()
+    end_date = request.GET.get("end_date", "").strip()
+    period = request.GET.get("period", "") or ("custom" if (start_date or end_date) else DEFAULT_PERIOD)
+    if period != "custom" and period not in dict(accounting.PERIODS):
+        period = DEFAULT_PERIOD
+
+    start = end = None
+    error_msg = ""
+    try:
+        if period == "custom":
+            if not (start_date and end_date):
+                raise ValueError("هر دو تاریخ شروع و پایان را وارد کنید.")
+            start, last = get_jalali_date_range(start_date, end_date)
+            accounting.check_report_bounds(start, last)
+            end = last + timedelta(days=1)
+        else:
+            start, end = accounting.period_range(period)
+    except ValueError as e:
+        error_msg = str(e)
+
+    base = keep_next(request, reverse("finance:accounting_stats"))
+    separator = "&" if "?" in base else "?"
+    context = {
+        "period": period, "start_date": start_date, "end_date": end_date, "error_msg": error_msg,
+        "sections": SECTIONS,
+        "period_links": [{"key": key, "label": label, "url": f"{base}{separator}period={key}"}
+                         for key, label in accounting.PERIODS],
+    }
+    if not error_msg:
+        previous_start, previous_end = accounting.previous_range(period, start, end)
+        data = stats.build(start=start, end=end, previous_start=previous_start, previous_end=previous_end)
+        _attach_urls(request, data)
+        context.update(data)
+        if start and end:
+            context["range_label"] = f"از {jalali_str(start)} تا {jalali_str(end - timedelta(days=1))}"
+    return render(request, "finance/financial_stats.html", context)
 ```
 
-### T4 — `projects/tests_brief_issuer.py`
+### ۳.۲ `finance/urls.py`
 ```python
-from io import StringIO
-
-from django.core.management import call_command
-from django.test import TestCase
-from django.urls import reverse
-
-from finance.models import Invoice
-from finance.services import generate_invoice_for_project
-from projects.models import Project, ProjectService, ProjectStage, StageKind
-from projects.proforma import issue_proforma, issue_proforma_early
-from projects.services import create_project_from_technician_intake
-
-from .brief_testing import (after_marker, make_manager, make_party, make_project, make_service,
-                            make_stage)
-
-
-class InvoiceIssuerTests(TestCase):
-    def setUp(self):
-        self.issuer = make_manager("b_issuer", first_name="مریم", last_name="رضایی")
-        self.viewer = make_manager("b_viewer")
-        self.project = make_project("پروژه‌ی فاکتور", partner=make_party("شریک مالی"),
-                                    created_by=self.viewer)
-        self.proforma = make_stage(self.project, order=1, title="صدور پیش‌فاکتور",
-                                   kind=StageKind.PROFORMA, status=ProjectStage.Status.PENDING)
-        make_stage(self.project, order=2, title="تایید", status=ProjectStage.Status.PENDING,
-                   step={"requires_payment_selection": True})
-        ProjectService.objects.create(project=self.project, service=make_service(),
-                                      qty=1, unit_price=1_000_000)
-
-    def _early(self):
-        invoice, conflict = issue_proforma_early(project=self.project, actor=self.issuer)
-        self.assertFalse(conflict)
-        return invoice
-
-    def test_early_issue_records_actor_and_history(self):
-        invoice = self._early()
-        self.assertEqual(Invoice.objects.get(pk=invoice.pk).issued_by, self.issuer)
-        self.assertEqual(invoice.history.first().issued_by_id, self.issuer.pk)
-
-    def test_normal_issue_records_actor(self):
-        ProjectStage.objects.filter(pk=self.proforma.pk).update(status=ProjectStage.Status.IN_PROGRESS)
-        invoice, _ = issue_proforma(project=Project.objects.get(pk=self.project.pk), actor=self.issuer)
-        self.assertEqual(invoice.issued_by, self.issuer)
-
-    def test_intake_path_records_creator(self):
-        call_command("setup_initial_data", stdout=StringIO())
-        _project, invoice, _conflict = create_project_from_technician_intake(
-            created_by=self.issuer,
-            party_data={"name": "مشتری ثبت", "phone_number": "09124445566",
-                        "entity_type": "individual", "is_client": True},
-            service_lines=[{"id": make_service().pk, "qty": 1, "unit_price": 500000}],
-        )
-        self.assertEqual(invoice.issued_by, self.issuer)
-
-    def test_internal_pages_show_issuer(self):
-        self._early()
-        self.client.force_login(self.viewer)
-        pk = self.project.pk
-        for name in ("projects:proforma_editor", "projects:staff_project_overview",
-                     "finance:accounting_project"):
-            with self.subTest(name):
-                block = after_marker(self.client.get(reverse(name, args=[pk])),
-                                     "data-invoice-issuer", 600)
-                self.assertIn("مریم رضایی", block)
-        overview = self.client.get(reverse("projects:staff_project_overview", args=[pk]))
-        self.assertContains(overview, "صدور زودهنگام توسط")
-
-    def test_old_invoice_shows_unknown_issuer(self):
-        invoice = generate_invoice_for_project(self.project)
-        self.assertIsNone(invoice.issued_by)
-        self.client.force_login(self.viewer)
-        response = self.client.get(reverse("projects:proforma_editor", args=[self.project.pk]))
-        self.assertIn("ثبت نشده", after_marker(response, "data-invoice-issuer", 600))
-
-    def test_customer_does_not_see_issuer(self):
-        invoice = self._early()
-        self.client.force_login(invoice.billed_party.users.get())
-        response = self.client.get(reverse("finance:portal_invoice_detail", args=[invoice.uuid]))
-        self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, "مریم رضایی")
+from . import views, views_accounting, views_orders, views_sales, views_stats
+```
+بلافاصله بعد از مسیر `accounting_reports`:
+```python
+    path("accounting/stats/", views_stats.financial_stats, name="accounting_stats"),
 ```
 
-### T5 — `projects/tests_brief_files.py`
+---
+
+## گام ۴ — تمپلیت‌ها
+
+### ۴.۱ `templates/finance/partials/stats_card.html`
+```django
+{% load custom_tags %}
+<div class="fb-card fb-pad min-w-0">
+    <div class="fb-stat-value font-technical"{% if hook %} data-stat="{{ hook }}"{% endif %}>{{ value|intcomma_fa }}</div>
+    <div class="fb-stat-label">{{ label }}</div>
+    {% if count is not None %}<div class="fb-hint mt-1">{{ count|intcomma_fa }} {{ count_unit }}</div>{% endif %}
+    {% if note %}<div class="fb-hint mt-1">{{ note }}</div>{% endif %}
+</div>
+```
+
+### ۴.۲ `templates/finance/partials/stats_ranked.html`
+```django
+{% load custom_tags %}
+<div class="fb-card fb-pad flex flex-col gap-3 min-w-0">
+    <h3 class="fb-section-title">{{ title }}</h3>
+    {% if rows %}
+    <ul class="fb-rank{% if flat %} fb-rank--flat{% endif %}">
+        {% for r in rows %}
+        <li class="flex flex-col gap-1 min-w-0">
+            <div class="flex items-baseline justify-between gap-2 min-w-0">
+                {% if r.url %}<a href="{{ r.url }}" class="link link-hover text-sm min-w-0 break-words">{{ r.label }}</a>
+                {% else %}<span class="text-sm min-w-0 break-words">{{ r.label }}</span>{% endif %}
+                <span class="text-xs fb-muted shrink-0"><span class="font-technical font-semibold text-base-content">{{ r.value|intcomma_fa }}</span> {{ unit }}</span>
+            </div>
+            <div class="fb-meter" aria-hidden="true"><span style="width: {{ r.percent }}%"></span></div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="fb-empty">داده‌ای برای نمایش نیست</p>
+    {% endif %}
+</div>
+```
+
+### ۴.۳ `templates/finance/partials/stats_trend.html`
+```django
+{% load custom_tags %}
+<figure class="fb-card fb-pad flex flex-col gap-3 min-w-0">
+    <figcaption class="flex items-center justify-between gap-3 flex-wrap">
+        <span class="fb-legend">
+            <span><i class="fb-key fb-key-quiet" aria-hidden="true"></i>فروش</span>
+            <span><i class="fb-key fb-key-lead" aria-hidden="true"></i>دریافت</span>
+        </span>
+        <span class="text-xs fb-muted">سقف نمودار: <span class="font-technical">{{ trend.peak|intcomma_fa }}</span> تومان</span>
+    </figcaption>
+
+    {% if trend.peak %}
+    <div class="fb-bars" role="img" aria-label="فروش و دریافت ماهانه؛ اعداد دقیق در جدول زیر نمودار">
+        {% for m in trend.months %}
+        <div class="fb-bars-col{% if m.older %} fb-bars-older{% endif %}"
+             title="{{ m.label }} {{ m.year_label }}: فروش {{ m.sales|intcomma_fa }}، دریافت {{ m.collected|intcomma_fa }} تومان">
+            <div class="fb-bars-pair">
+                <span class="fb-bar fb-bar-quiet" style="height: {{ m.sales_pct }}%"></span>
+                <span class="fb-bar fb-bar-lead" style="height: {{ m.collected_pct }}%"></span>
+            </div>
+            <span class="fb-bars-label">{{ m.label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="fb-empty">در ۱۲ ماه اخیر فروش یا دریافتی ثبت نشده</p>
+    {% endif %}
+
+    <details class="fb-more">
+        <summary>جدول اعداد ۱۲ ماه</summary>
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr class="text-xs fb-muted">
+                        <th class="font-medium">ماه</th>
+                        <th class="font-medium">فروش</th>
+                        <th class="font-medium">دریافت</th>
+                        <th class="font-medium">خرید</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in trend.rows %}
+                    <tr>
+                        <td class="whitespace-nowrap">{{ m.label }} {{ m.year_label }}</td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ m.sales|intcomma_fa }}</span></td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ m.collected|intcomma_fa }}</span></td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ m.purchases|intcomma_fa }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+</figure>
+```
+
+### ۴.۴ `templates/finance/financial_stats.html`
+```django
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}آمار مالی | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <h1 class="fb-page-title">آمار مالی</h1>
+            <p class="fb-page-sub">{% if error_msg %}بازه‌ی نامعتبر{% elif range_label %}{{ range_label }}{% else %}همه‌ی زمان‌ها{% endif %}؛ مبلغ‌ها به تومان</p>
+        </div>
+        <a href="{% url 'finance:accounting_reports' %}" class="btn btn-soft btn-sm">{% icon "file-text" "w-4 h-4" %} گزارش‌ها و خروجی</a>
+    </div>
+
+    <div class="fb-card fb-pad flex flex-col gap-3">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="بازه‌ی آمار">
+            {% for p in period_links %}
+            <a href="{{ p.url }}" class="btn btn-sm {% if period == p.key %}btn-primary{% else %}btn-soft{% endif %}"{% if period == p.key %} aria-current="true"{% endif %}>{{ p.label }}</a>
+            {% endfor %}
+        </div>
+        <form method="get" class="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="period" value="custom">
+            {% next_field %}
+            <div class="fb-field">
+                <label class="fb-label" for="st-start">از تاریخ</label>
+                <input type="text" id="st-start" name="start_date" value="{{ start_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="st-end">تا تاریخ</label>
+                <input type="text" id="st-end" name="end_date" value="{{ end_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
+            </div>
+            <button type="submit" class="btn btn-soft btn-sm">نمایش بازه</button>
+        </form>
+    </div>
+
+    {% if error_msg %}
+    <div role="alert" class="alert alert-soft alert-error">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span class="text-sm">{{ error_msg }}</span>
+    </div>
+    {% else %}
+
+    {% include "finance/partials/integrity_alert.html" %}
+
+    <nav class="fb-stats-jump" aria-label="بخش‌های آمار">
+        {% for anchor, label in sections %}
+        <a href="#{{ anchor }}" class="btn btn-ghost btn-sm shrink-0">{{ label }}</a>
+        {% endfor %}
+    </nav>
+
+    {# ---------- خلاصه ---------- #}
+    <section id="summary" class="fb-stats-section">
+        <h2 class="fb-section-title">خلاصه</h2>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% for h in headline %}
+            <a href="#{{ h.anchor }}" class="fb-card-link block min-w-0">
+                <div class="fb-card fb-pad min-w-0">
+                    <div class="fb-stat-value font-technical" data-stat="total-{{ h.key }}">{{ h.value|intcomma_fa }}</div>
+                    <div class="fb-stat-label">{{ h.label }}</div>
+                    {% if h.previous is not None %}<div class="fb-hint mt-1">دوره‌ی قبل: <span class="font-technical">{{ h.previous|intcomma_fa }}</span></div>{% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        <p class="fb-hint">پروژه‌های معلق و لغوشده در فروش، دریافت، مانده‌ی پروژه و هزینه‌ها حساب نمی‌شوند</p>
+    </section>
+
+    {# ---------- روند ---------- #}
+    <section id="trend" class="fb-stats-section">
+        <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "activity" "w-4 h-4" %} روند ۱۲ ماه اخیر</h2>
+        {% include "finance/partials/stats_trend.html" %}
+    </section>
+
+    {# ---------- فروش پروژه ---------- #}
+    <section id="sales" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "receipt" "w-4 h-4" %} فروش پروژه‌ها</h2>
+            <a href="{% url 'finance:accounting_projects' %}" class="btn btn-ghost btn-sm">وضعیت مالی پروژه‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش پروژه (فاکتور صادرشده)" value=flows.sales hook="project-sales" %}
+            {% include "finance/partials/stats_card.html" with label="تعداد فاکتور صادرشده" value=sales.count %}
+            {% include "finance/partials/stats_card.html" with label="میانگین هر فاکتور" value=sales.average %}
+            {% include "finance/partials/stats_card.html" with label="جمع تخفیف‌ها" value=sales.discounts %}
+            {% include "finance/partials/stats_card.html" with label="مبلغ فاکتورهای لغوشده" value=sales.cancelled.total count=sales.cancelled.count count_unit="فاکتور" %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="پیش‌فاکتور و قطعی" rows=sales.documents flat=True unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="به تفکیک نوع ردیف" rows=sales.by_type unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="پرفروش‌ترین خدمات" rows=sales.top_services unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- دریافتی ---------- #}
+    <section id="collections" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "banknote" "w-4 h-4" %} دریافتی‌ها</h2>
+            <a href="{% url 'finance:payments_review' %}" class="btn btn-ghost btn-sm">پرداخت‌ها و چک‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="دریافت پروژه (تاییدشده)" value=flows.collected hook="project-collected" %}
+            {% include "finance/partials/stats_card.html" with label="دریافت فروش کالا" value=flows.goods_collected %}
+            {% include "finance/partials/stats_card.html" with label="پرداخت‌های ردشده" value=collections.rejected.total count=collections.rejected.count count_unit="پرداخت" %}
+            {% include "finance/partials/stats_card.html" with label="اعتباری تاییدشده" value=collections.credit.total count=collections.credit.count count_unit="مورد" note="در دریافتی حساب نمی‌شود" %}
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="پرداخت پروژه منتظر تأیید" value=collections.pending.total count=collections.pending.count count_unit="پرداخت" %}
+            {% include "finance/partials/stats_card.html" with label="اعلام پرداخت کالا منتظر تأیید" value=collections.claims.total count=collections.claims.count count_unit="اعلام" %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="روش دریافت پروژه (در این بازه)" rows=collections.project_methods unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="روش دریافت فروش کالا (در این بازه)" rows=collections.goods_methods unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- مانده و چک ---------- #}
+    <section id="receivables" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "clock" "w-4 h-4" %} مانده‌ها، سن بدهی و چک</h2>
+            <a href="{% url 'people:customers' %}?tab=debtors" class="btn btn-ghost btn-sm">فهرست بدهکاران {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی بدهی مشتریان پروژه" value=flows.receivable hook="receivable" %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی فروش کالا" value=flows.goods_receivable %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی پروژه‌های معلق و لغوشده" value=flows.held_receivable note="خارج از مانده‌ی بالا" %}
+            {% include "finance/partials/stats_card.html" with label="فاکتورهای سررسیدگذشته" value=receivables.overdue.total count=receivables.overdue.count count_unit="فاکتور" %}
+            {% include "finance/partials/stats_card.html" with label="پیش‌فاکتورهای تاییدنشده" value=receivables.unconfirmed.total count=receivables.unconfirmed.count count_unit="سند" note="بدهی حساب نمی‌شود" %}
+            {% include "finance/partials/stats_card.html" with label="پیش‌فاکتورهای مهلت‌گذشته" value=receivables.expired.total count=receivables.expired.count count_unit="سند" %}
+            {% include "finance/partials/stats_card.html" with label="چک‌های در جریان" value=receivables.cheques_active.total count=receivables.cheques_active.count count_unit="چک" %}
+            {% include "finance/partials/stats_card.html" with label="چک نزدیک یا گذشته از سررسید" value=receivables.cheques_soon.total count=receivables.cheques_soon.count count_unit="چک" %}
+            {% include "finance/partials/stats_card.html" with label="چک‌های برگشتی" value=receivables.cheques_bounced.total count=receivables.cheques_bounced.count count_unit="چک" %}
+        </div>
+        <p class="fb-hint">سررسیدگذشته یعنی بیش از {{ receivables.overdue_days|fa_digits }} روز از سررسید یا صدور گذشته؛ آمار چک همه‌ی پروژه‌ها را دارد</p>
+        {% include "finance/partials/customer_aging_breakdown.html" with aging_summary=receivables.aging %}
+        {% include "finance/partials/stats_ranked.html" with title="چک‌های در جریان بر پایه‌ی سررسید" rows=receivables.cheque_windows flat=True unit="تومان" %}
+    </section>
+
+    {# ---------- پروژه‌ها ---------- #}
+    <section id="projects" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "folder-kanban" "w-4 h-4" %} پروژه‌ها</h2>
+            <a href="{% url 'dashboard:suspended' %}" class="btn btn-ghost btn-sm">معلق و لغوشده {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش منهای هزینه‌های ثبت‌شده (بعد از تسویه)" value=flows.final_result note="دستمزد و هر هزینه‌ی ثبت‌نشده در آن نیست" %}
+            {% include "finance/partials/stats_card.html" with label="پروژه‌ی تسویه‌شده" value=flows.final_count %}
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش پروژه‌های در حال اجرا" value=projects.running.revenue count=projects.running.count count_unit="پروژه" %}
+            {% include "finance/partials/stats_card.html" with label="دریافتی پروژه‌های در حال اجرا" value=projects.running.paid %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی فاکتور در حال اجرا" value=projects.running.remaining note="شامل تاییدنشده‌ها" %}
+            {% include "finance/partials/stats_card.html" with label="هزینه‌ی ثبت‌شده‌ی در حال اجرا" value=projects.running.actual_cost note="کالای انبار و هزینه‌های دستی" %}
+            {% include "finance/partials/stats_card.html" with label="فروش منهای هزینه‌های ثبت‌شده (موقت)" value=projects.running.net_result note="هزینه‌ی ثبت‌نشده در آن نیست" %}
+            {% include "finance/partials/stats_card.html" with label="فروش پروژه‌های معلق" value=projects.suspended.revenue count=projects.suspended.count count_unit="پروژه" %}
+            {% include "finance/partials/stats_card.html" with label="دریافتی پروژه‌های لغوشده" value=projects.cancelled.paid count=projects.cancelled.count count_unit="پروژه" %}
+            {% include "finance/partials/stats_card.html" with label="منتظر پیش‌فاکتور" value=projects.proforma_waiting %}
+            {% include "finance/partials/stats_card.html" with label="منتظر بازبینی نهایی" value=projects.final_review_waiting %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="وضعیت پروژه‌ها" rows=projects.statuses flat=True unit="پروژه" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین مانده‌ی فاکتور" rows=projects.top_remaining unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- هزینه‌ها ---------- #}
+    <section id="costs" class="fb-stats-section">
+        <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "coins" "w-4 h-4" %} هزینه‌های ثبت‌شده</h2>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="جمع هزینه‌های دستی پروژه‌ها" value=costs.total count=costs.count count_unit="مورد" %}
+            <div class="lg:col-span-2 min-w-0">
+                {% include "finance/partials/stats_ranked.html" with title="به تفکیک نوع هزینه" rows=costs.kinds unit="تومان" %}
+            </div>
+        </div>
+    </section>
+
+    {# ---------- فروش کالا ---------- #}
+    <section id="goods" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "tag" "w-4 h-4" %} فروش کالا و سفارش‌ها</h2>
+            <span class="flex flex-wrap gap-2">
+                <a href="{% url 'finance:accounting_sales' %}" class="btn btn-ghost btn-sm">فروش‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+                <a href="{% url 'finance:orders_list' %}" class="btn btn-ghost btn-sm">سفارش‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+            </span>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش کالا" value=flows.goods_sales count=goods.count count_unit="فروش" %}
+            {% include "finance/partials/stats_card.html" with label="تحویل‌شده" value=goods.delivered %}
+            {% include "finance/partials/stats_card.html" with label="بهای انبار اقلام تحویل‌شده" value=goods.delivered_cost %}
+            {% include "finance/partials/stats_card.html" with label="فروش لغوشده" value=goods.cancelled %}
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="منتظر تحویل" value=goods.waiting_delivery %}
+            <div class="lg:col-span-2 min-w-0">
+                {% include "finance/partials/stats_ranked.html" with title="وضعیت سفارش‌های محصول" rows=goods.orders flat=True unit="سفارش" %}
+            </div>
+        </div>
+        {% include "finance/partials/stats_ranked.html" with title="پرفروش‌ترین کالاها (در این بازه)" rows=goods.top_items unit="تومان" %}
+    </section>
+
+    {# ---------- انبار ---------- #}
+    <section id="inventory" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "package" "w-4 h-4" %} انبار</h2>
+            <span class="flex flex-wrap items-center gap-2">
+                {% if integrity.diff != 0 or integrity.unclassified_in != 0 %}
+                <span class="fb-badge fb-badge-warning">موجودی ناهم‌خوان</span>
+                {% else %}
+                <span class="fb-badge fb-badge-success">موجودی هم‌خوان</span>
+                {% endif %}
+                <a href="{% url 'finance:accounting_stock' %}" class="btn btn-ghost btn-sm">حرکات انبار {% icon "chevron-left" "w-4 h-4" %}</a>
+            </span>
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="ارزش فعلی موجودی انبار" value=flows.stock_value hook="stock-value" %}
+            <a href="{% url 'finance:accounting_inventory' %}?st_f_low=1" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stats_card.html" with label="کالای رو به اتمام" value=inventory.low_stock %}
+            </a>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="ارزش به تفکیک انبار" rows=inventory.warehouses unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="ارزش به تفکیک دسته" rows=inventory.categories unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین سرمایه در کالا" rows=inventory.top_items unit="تومان" %}
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        {% include "finance/partials/stats_ranked.html" with title="ارزش حرکت‌های انبار" rows=inventory.movements flat=True unit="تومان" %}
+        <p class="fb-hint">از «مصرف و خروج»، <span class="font-technical">{{ flows.consumption_unlinked|intcomma_fa }}</span> تومان به هیچ پروژه‌ای وصل نیست</p>
+    </section>
+
+    {# ---------- خرید ---------- #}
+    <section id="purchases" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "file-text" "w-4 h-4" %} خرید</h2>
+            <a href="{% url 'finance:accounting_purchases' %}" class="btn btn-ghost btn-sm">همه‌ی خریدها {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="خرید کالا" value=flows.purchases %}
+            {% include "finance/partials/stats_card.html" with label="سند خرید" value=purchases.documents %}
+            {% include "finance/partials/stats_card.html" with label="ردیف خرید" value=purchases.lines %}
+            {% include "finance/partials/stats_card.html" with label="میانگین هر سند" value=purchases.average %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="بزرگ‌ترین تأمین‌کننده‌ها" rows=purchases.suppliers unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین خرید کالا" rows=purchases.top_items unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- مشتریان ---------- #}
+    <section id="customers" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "users" "w-4 h-4" %} مشتریان</h2>
+            <a href="{% url 'people:customers' %}" class="btn btn-ghost btn-sm">همه‌ی مشتریان {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی بدهکاران" value=customers.total_outstanding count=customers.debtors_count count_unit="مشتری" note="شامل پروژه‌های معلق، مثل مرکز مشتریان" %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی گذشته از موعد" value=customers.total_overdue count=customers.overdue_debtors_count count_unit="مشتری" %}
+            {% include "finance/partials/stats_card.html" with label="مشتری بالاتر از سقف اعتبار" value=customers.over_limit %}
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="مشتری دارای فاکتور" value=customers.billed_count %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="بزرگ‌ترین بدهکاران (تا این لحظه)" rows=customers.top_debtors unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین فاکتور (در این بازه)" rows=customers.top_billed unit="تومان" %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+```
+
+---
+
+## گام ۵ — استایل
+
+### ۵.۱ `static/src/input.css`
+بلافاصله **بعد از** بلوک «بنر باریک زیر هدر» و پیش از «ابزارهای قدیمی»:
+
+```css
+/* ---------- آمار مالی: پرش بخش‌ها، خط «بازه»، نمودار ستونی، رتبه‌بندی و کارت کلیک‌پذیر ---------- */
+@layer components {
+  .fb-stats-jump {
+    position: sticky; top: calc(3.5rem + 1px); z-index: 20;
+    display: flex; flex-wrap: nowrap; gap: .25rem; min-width: 0; overflow-x: auto;
+    padding-block: .5rem; background: var(--color-base-200); border-bottom: 1px solid var(--fb-line);
+    scrollbar-width: thin;
+  }
+  .fb-stats-section { display: flex; flex-direction: column; gap: .75rem; min-width: 0; scroll-margin-top: calc(7rem + 1px); }
+  .fb-scope {
+    display: flex; align-items: center; gap: .5rem; font-size: .75rem; font-weight: 600;
+    color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  }
+  .fb-scope::after { content: ""; flex: 1; height: 1px; background: var(--fb-line); }
+
+  .fb-legend { display: flex; gap: .75rem; font-size: .75rem; }
+  .fb-legend span { display: inline-flex; align-items: center; gap: .375rem; }
+  .fb-key { display: inline-block; width: .625rem; height: .625rem; border-radius: var(--radius-selector); }
+
+  .fb-bars { display: flex; align-items: flex-end; gap: .5rem; min-width: 0; }
+  .fb-bars-col { display: flex; flex-direction: column; gap: .375rem; flex: 1 1 0; min-width: 0; }
+  .fb-bars-pair {
+    display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 12rem;
+    border-top: 1px dashed var(--fb-line); border-bottom: 1px solid var(--fb-line);
+  }
+  .fb-bar { flex: 1 1 0; max-width: 1rem; border-radius: var(--radius-selector) var(--radius-selector) 0 0; }
+  .fb-bar-quiet, .fb-key-quiet { background: color-mix(in oklab, var(--color-base-content) 22%, transparent); }
+  .fb-bar-lead, .fb-key-lead { background: var(--color-primary); }
+  .fb-bars-label {
+    font-size: .6875rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  }
+  @media (max-width: 47.99rem) { .fb-bars-older { display: none; } }
+
+  .fb-rank { display: flex; flex-direction: column; gap: .625rem; list-style: none; margin: 0; padding: 0; }
+  .fb-meter {
+    height: .25rem; overflow: hidden; border-radius: var(--radius-selector);
+    background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  }
+  .fb-meter > span { display: block; height: 100%; background: color-mix(in oklab, var(--color-base-content) 32%, transparent); }
+  .fb-rank:not(.fb-rank--flat) > li:first-child .fb-meter > span { background: var(--color-primary); }
+
+  a.fb-card-link > .fb-card { height: 100%; transition: border-color .15s; }
+  a.fb-card-link:hover > .fb-card,
+  div.fb-card-link:hover { border-color: color-mix(in oklab, var(--color-primary) 35%, transparent); }
+  .fb-stretched { position: absolute; inset: 0; border-radius: var(--radius-box); }
+  a.fb-card-link:focus-visible, .fb-stretched:focus-visible {
+    outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-box);
+  }
+}
+```
+
+فایل JS تازه‌ای ساخته نمی‌شود، پس `@source` جدید لازم نیست. تمپلیت‌ها و فایل‌های پایتون از قبل پوشش دارند.
+
+```bash
+pnpm run build 2>&1 | tail -n 15
+```
+
+---
+
+## گام ۶ — ناوبری
+
+### ۶.۱ `utils/nav_menu.py`
+در گروه `"finance"`، بلافاصله **پیش از** ردیف «گزارش‌ها»:
+```python
+        Link("آمار مالی", "finance:accounting_stats", "accounting.access", "activity"),
+```
+
+### ۶.۲ `utils/navigation.py`
+هر چهار مورد لازم است.
+
+در `PAGE_PARENTS`، کنار `finance:accounting_reports`:
+```python
+    "finance:accounting_stats": ("finance:accounting_overview", [], {}),
+```
+در `MULTI_ENTRY` (ورود از منو و از کارت‌های داشبورد):
+```python
+    "finance:accounting_stats",
+```
+در `PAGE_LABELS`:
+```python
+    "finance:accounting_stats": "آمار مالی",
+```
+در `MENU_ROOTS`:
+```python
+    "finance:accounting_stats",
+```
+چیزی به `NON_PAGE`، `TOP_LEVEL` و `PARENT_CAPS` اضافه نمی‌شود.
+
+---
+
+## گام ۷ — داشبورد مدیر
+
+### ۷.۱ `templates/dashboard/overview.html`
+کل `<section>` با عنوان «مالی (این ماه)» را با بلوک زیر جایگزین کن. بقیه‌ی فایل تغییر نمی‌کند.
+
+```django
+    <section class="flex flex-col gap-3">
+        <h2 class="fb-section-title">مالی (این ماه)</h2>
+        {% nav_url 'finance:accounting_stats' as stats_url %}
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <a href="{{ stats_url }}&amp;period=this_month#sales" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="فروش (فاکتور صادرشده)" value=stats.sales tone="" hint="" %}
+            </a>
+            <a href="{{ stats_url }}&amp;period=this_month#collections" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تاییدشده)" value=stats.collected tone="text-success" hint="" %}
+            </a>
+            <div class="fb-card fb-card-link fb-pad relative min-w-0">
+                <a href="{{ stats_url }}&amp;period=this_month#receivables" class="fb-stretched" aria-label="آمار مانده‌ی بدهی مشتریان"></a>
+                <div class="fb-stat-value font-technical text-warning">{{ stats.receivable|intcomma_fa }}</div>
+                <div class="fb-stat-label">مانده‌ی بدهی مشتریان</div>
+                <div class="fb-hint mt-1">
+                    کل زمان؛ به بازه وابسته نیست.
+                    {% if stats.held_receivable %}
+                    <span class="block mt-0.5">به‌علاوه‌ی {{ stats.held_receivable|intcomma_fa }} تومان مانده‌ی پروژه‌های معلق و لغو‌شده (خارج از این عدد) — <a href="{% url 'dashboard:suspended' %}" class="link link-primary relative z-10">مشاهده</a></span>
+                    {% endif %}
+                </div>
+            </div>
+            <a href="{{ stats_url }}&amp;period=this_month#inventory" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="ارزش فعلی موجودی انبار" value=stats.stock_value tone="" hint="کل زمان." %}
+            </a>
+        </div>
+        <p class="text-xs fb-muted">پروژه‌های معلق و لغو‌شده در این اعداد نیستند؛ آمارشان در صفحه‌ی <a href="{% url 'dashboard:suspended' %}" class="link link-primary">پروژه‌های معلق</a> است.</p>
+    </section>
+```
+`nav_url` همیشه `?next=` می‌سازد، پس پارامتر بعدی با `&amp;` اضافه می‌شود.
+
+### ۷.۲ تست
+فایل `finance/tests_stats.py` را از §۸.۲ بساز.
+```bash
+python manage.py test finance.tests_stats dashboard utils 2>&1 | tail -n 40
+```
+
+---
+
+## §۸) تست‌های خودکار و Mutation
+
+### ۸.۱ `projects/tests_stage_upload.py`
+
 ```python
 import shutil
 import tempfile
-from datetime import timedelta
+from itertools import count
 
-from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from accounts.models import User
-from dashboard.services import active_stages_qs, stale_stages
-from projects.models import FileGroup, Project, ProjectFile, ProjectStage, StageEvent, StageKind
-from projects.services import FILE_DELETE_EVENT_PREFIX, suspend_stage, suspended_stage_reasons
-from projects.stage_ops import add_stage_file, create_group, delete_stage_file
-
-from .brief_testing import make_employee, make_manager, make_project, make_stage
+from core.capabilities import can
+from core.models import Party, Specialty
+from projects.models import (
+    Project, ProjectFile, ProjectStage, StageKind, WorkflowStepTemplate, WorkflowTemplate,
+)
+from projects.stage_ops import add_stage_file, create_group, delete_stage_file, set_group_cut_done
+from utils.test_helpers import make_accountant, make_image_file
 
 S = ProjectStage.Status
 
 
-class StageFileDeleteTests(TestCase):
+class AccountantStageUploadTests(TestCase):
     def setUp(self):
         media = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media, ignore_errors=True)
@@ -1588,482 +1346,563 @@ class StageFileDeleteTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
 
-        self.manager = make_manager("f_manager")
-        self.tech = make_employee("f_tech")
-        self.creator = make_employee("f_creator", "پذیرش")
-        self.candidate = make_employee("f_candidate")
-        self.outsider = make_employee("f_outsider")
-        self.project = make_project("پروژه‌ی فایل", created_by=self.creator)
-        self.stage = make_stage(self.project, title="طراحی", kind=StageKind.DESIGN_INITIAL,
-                                assigned_to=self.tech)
-        self.stage.candidate_users.add(self.candidate)
+        self.manager = self._user("u_manager", User.Role.ADMIN)
+        self.accountant = make_accountant("u_accountant")
+        self.tech = self._user("u_tech", User.Role.EMPLOYEE)
+        self.outsider = self._user("u_outsider", User.Role.EMPLOYEE)
+        self.warehouse = self._user("u_warehouse", User.Role.EMPLOYEE)
+        self.warehouse.specialties.add(Specialty.objects.get_or_create(name="انباردار")[0])
+        self.customer = self._user("u_client", User.Role.CLIENT)
+        partner = Party.objects.create(name="شریک آپلود", entity_type=Party.EntityType.COMPANY,
+                                       company_registration_number="901001", is_partner=True)
+        self.template = WorkflowTemplate.objects.create(name="قالب آپلود")
+        self.project = Project.objects.create(name="پروژه‌ی آپلود", partner=partner,
+                                              workflow_template=self.template,
+                                              status=Project.Status.IN_PROGRESS)
+        self._order = count(1)
 
     # --- کمکی‌ها ---
-    def _upload(self, stage=None, name="plan.dwg", **extra):
-        return add_stage_file(stage=stage or self.stage, uploaded=SimpleUploadedFile(name, b"data"),
-                              uploader=self.manager, **extra)
+    def _user(self, username, role):
+        return User.objects.create_user(username=username, password="pw", role=role)
 
-    def _delete(self, record, actor):
-        with self.captureOnCommitCallbacks(execute=True):
-            return delete_stage_file(file_id=record.pk, actor=actor)
+    def _stage(self, kind=StageKind.GENERIC, status=S.IN_PROGRESS, assigned=None):
+        order = next(self._order)
+        step = WorkflowStepTemplate.objects.create(template=self.template, order=order,
+                                                   title=f"مرحله {order}", kind=kind)
+        return ProjectStage.objects.create(project=self.project, step_template=step, order=order,
+                                           title=step.title, kind=kind, status=status,
+                                           assigned_to=assigned or self.tech)
 
-    def _set(self, status):
-        ProjectStage.objects.filter(pk=self.stage.pk).update(status=status)
+    def _file(self, name="plan.dwg"):
+        return SimpleUploadedFile(name, b"data")
 
-    def _delete_url(self, record):
-        return reverse("projects:stage_file_delete", args=[record.pk])
+    def _add(self, stage, user, name="plan.dwg", **extra):
+        return add_stage_file(stage=stage, uploaded=self._file(name), uploader=user, **extra)
 
-    def _page(self):
-        return reverse("projects:staff_project_overview", args=[self.project.pk])
+    def _upload_url(self, stage):
+        return reverse("projects:stage_file_upload", args=[stage.pk])
 
-    def _gcode(self):
-        return make_stage(self.project, order=2, title="جی‌کد", kind=StageKind.GCODE,
-                          assigned_to=self.tech)
+    # --- قابلیت ---
+    def test_capability_matrix(self):
+        for user, expected in ((self.manager, True), (self.accountant, True), (self.tech, False),
+                               (self.outsider, False), (self.warehouse, False), (self.customer, False)):
+            with self.subTest(user.username):
+                self.assertEqual(can(user, "stage_files.upload_any"), expected)
 
-    # --- دسترسی و فایل فیزیکی ---
-    def test_delete_removes_record_and_physical_file(self):
-        record = self._upload()
-        path = record.file.name
-        self.assertTrue(default_storage.exists(path))
-        self._delete(record, self.tech)
-        self.assertFalse(ProjectFile.objects.filter(pk=record.pk).exists())
-        self.assertFalse(default_storage.exists(path))
+    # --- افزودن ---
+    def test_accountant_uploads_in_every_in_progress_kind(self):
+        for kind in StageKind.values:
+            if kind == StageKind.GCODE:
+                continue
+            with self.subTest(kind):
+                record = self._add(self._stage(kind), self.accountant)
+                self.assertEqual(record.uploaded_by, self.accountant)
 
-    def test_file_stays_until_commit(self):
-        record = self._upload()
-        path = record.file.name
-        with self.captureOnCommitCallbacks(execute=False) as callbacks:
-            delete_stage_file(file_id=record.pk, actor=self.tech)
-        self.assertTrue(default_storage.exists(path))
-        self.assertEqual(len(callbacks), 1)
+    def test_accountant_uploads_photo(self):
+        record = add_stage_file(stage=self._stage(), uploaded=make_image_file("site.png"),
+                                uploader=self.accountant)
+        self.assertEqual(record.kind, ProjectFile.Kind.IMAGE)
 
-    def test_rollback_keeps_record_and_file(self):
-        record = self._upload()
-        path, pk = record.file.name, record.pk
-        with self.captureOnCommitCallbacks(execute=True):
-            with self.assertRaises(RuntimeError), transaction.atomic():
-                delete_stage_file(file_id=pk, actor=self.tech)
-                raise RuntimeError
-        self.assertTrue(ProjectFile.objects.filter(pk=pk).exists())
-        self.assertTrue(default_storage.exists(path))
+    def test_accountant_is_limited_to_in_progress(self):
+        for status in (S.PENDING, S.WAITING_APPROVAL, S.DONE, S.SUSPENDED, S.REJECTED):
+            with self.subTest(status):
+                with self.assertRaises(ValueError):
+                    self._add(self._stage(status=status), self.accountant)
 
-    def test_open_statuses_allow_stage_people(self):
-        for status in (S.PENDING, S.IN_PROGRESS, S.WAITING_APPROVAL, S.REJECTED, S.SUSPENDED):
-            for actor in (self.tech, self.creator, self.manager):
-                with self.subTest(status=status, actor=actor.username):
-                    self._set(S.IN_PROGRESS)
-                    record = self._upload()
-                    self._set(status)
-                    self._delete(record, actor)
-                    self.assertFalse(ProjectFile.objects.filter(stage=self.stage).exists())
-
-    def test_done_stage_is_manager_only(self):
-        record = self._upload()
-        self._set(S.DONE)
-        for actor in (self.tech, self.creator):
-            with self.assertRaises(ValueError):
-                delete_stage_file(file_id=record.pk, actor=actor)
-        self.assertTrue(default_storage.exists(record.file.name))
-        self._delete(record, self.manager)
-        self.assertFalse(ProjectFile.objects.filter(pk=record.pk).exists())
-
-    def test_cancelled_project_is_manager_only(self):
-        record = self._upload()
+    def test_cancelled_project_is_blocked(self):
+        stage = self._stage()
         Project.objects.filter(pk=self.project.pk).update(status=Project.Status.CANCELLED)
+        stage = ProjectStage.objects.get(pk=stage.pk)
         with self.assertRaises(ValueError):
-            delete_stage_file(file_id=record.pk, actor=self.tech)
-        self._delete(record, self.manager)
+            self._add(stage, self.accountant)
 
-    def test_second_delete_reports_missing_file(self):
-        record = self._upload()
-        pk = record.pk
-        self._delete(record, self.tech)
+    def test_accountant_creates_group_and_uploads_gcode(self):
+        stage = self._stage(StageKind.GCODE)
+        group = create_group(stage=stage, title="طبقه‌ی اول", actor=self.accountant)
+        record = self._add(stage, self.accountant, "a.nc", group_id=group.pk, cut_count_raw="2")
+        self.assertEqual(record.group_id, group.pk)
+
+    def test_upload_view_accepts_accountant(self):
+        self.client.force_login(self.accountant)
+        response = self.client.post(self._upload_url(self._stage()), {"file": self._file()})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["ok"])
+
+    def test_dropzone_is_rendered_only_for_open_stage(self):
+        open_stage = self._stage()
+        done_stage = self._stage(status=S.DONE)
+        self.client.force_login(self.accountant)
+        response = self.client.get(reverse("projects:staff_project_overview", args=[self.project.pk]))
+        self.assertContains(response, self._upload_url(open_stage))
+        self.assertNotContains(response, self._upload_url(done_stage))
+
+    # --- محدودیت‌هایی که نباید تغییر کنند ---
+    def test_other_roles_are_still_blocked(self):
+        stage = self._stage(StageKind.GCODE)
+        for user in (self.outsider, self.warehouse, self.customer):
+            with self.subTest(user.username):
+                self.client.force_login(user)
+                response = self.client.post(self._upload_url(stage), {"file": self._file()})
+                self.assertEqual(response.status_code, 403)
+                with self.assertRaises(ValueError):
+                    create_group(stage=stage, title=f"گروه {user.username}", actor=user)
+
+    def test_accountant_cannot_delete_even_own_upload(self):
+        record = self._add(self._stage(), self.accountant)
         with self.assertRaises(ValueError):
-            delete_stage_file(file_id=pk, actor=self.tech)
-
-    # --- ویو ---
-    def test_view_requires_post_and_returns_to_stage(self):
-        record = self._upload()
-        url = self._delete_url(record)
-        self.client.force_login(self.tech)
-        self.assertEqual(self.client.get(url).status_code, 405)
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(url)
-        self.assertRedirects(response, f"{self._page()}#stage-{self.stage.pk}",
-                             fetch_redirect_response=False)
-        self.assertFalse(ProjectFile.objects.filter(stage=self.stage).exists())
-
-    def test_unauthorized_users_cannot_delete(self):
-        record = self._upload()
-        url = self._delete_url(record)
-        self.assertEqual(self.client.post(url).status_code, 302)   # مهمان
-        customer = User.objects.create_user(username="f_client", password="x-Pass-12345",
-                                            role=User.Role.CLIENT)
-        for actor in (self.outsider, self.candidate, customer):
-            with self.subTest(actor.username):
-                self.client.force_login(actor)
-                self.assertEqual(self.client.post(url).status_code, 404)
+            delete_stage_file(file_id=record.pk, actor=self.accountant)
+        self.client.force_login(self.accountant)
+        response = self.client.post(reverse("projects:stage_file_delete", args=[record.pk]))
+        self.assertEqual(response.status_code, 404)
         self.assertTrue(ProjectFile.objects.filter(pk=record.pk).exists())
 
-    def test_button_follows_permission(self):
-        url = self._delete_url(self._upload())
-        self.client.force_login(self.tech)
-        self.assertContains(self.client.get(self._page()), url)
-        self._set(S.DONE)
-        self.assertNotContains(self.client.get(self._page()), url)
-        self.client.force_login(self.manager)
-        self.assertContains(self.client.get(self._page()), url)
+    def test_done_stage_delete_stays_manager_only(self):
+        stage = self._stage()
+        record = self._add(stage, self.manager)
+        ProjectStage.objects.filter(pk=stage.pk).update(status=S.DONE)
+        for user in (self.accountant, self.tech):
+            with self.subTest(user.username):
+                with self.assertRaises(ValueError):
+                    delete_stage_file(file_id=record.pk, actor=user)
+        with self.captureOnCommitCallbacks(execute=True):
+            delete_stage_file(file_id=record.pk, actor=self.manager)
+        self.assertFalse(ProjectFile.objects.filter(pk=record.pk).exists())
 
-    # --- گروه‌ها و نسخه‌ها ---
-    def test_group_cut_flag_follows_remaining_files(self):
-        gcode = self._gcode()
-        group = create_group(stage=gcode, title="طبقه‌ی اول", actor=self.tech)
-        first = self._upload(gcode, "a.nc", group_id=group.pk, cut_count_raw="2")
-        second = self._upload(gcode, "b.nc", group_id=group.pk, cut_count_raw="3")
-        FileGroup.objects.filter(pk=group.pk).update(cut_done=True)
-        self._delete(first, self.tech)
-        self.assertTrue(FileGroup.objects.get(pk=group.pk).cut_done)
-        self._delete(second, self.tech)
-        self.assertFalse(FileGroup.objects.get(pk=group.pk).cut_done)
-
-    def test_ungrouped_gcode_file_is_listed_and_deletable(self):
-        gcode = self._gcode()
-        record = ProjectFile.objects.create(
-            stage=gcode, file=SimpleUploadedFile("old.nc", b"G0"), kind=ProjectFile.Kind.GCODE,
-            original_name="old.nc", is_attachment=True)
-        self.client.force_login(self.tech)
-        response = self.client.get(self._page())
-        self.assertContains(response, "data-ungrouped-file")
-        self.assertContains(response, self._delete_url(record))
-
-    def test_previous_version_becomes_current(self):
-        def version():
-            return ProjectFile.objects.create(
-                stage=self.stage, file=SimpleUploadedFile("v.dwg", b"v"), kind=ProjectFile.Kind.DWG)
-
-        first, second = version(), version()
-        self._delete(second, self.tech)
-        first.refresh_from_db()
-        self.assertTrue(first.is_current)
-
-    # --- ردپا ---
-    def test_trail_does_not_move_dashboard_clock(self):
-        record = self._upload()
-        event = StageEvent.objects.create(stage=self.stage, actor=self.manager, comment="شروع طراحی",
-                                          from_status=S.IN_PROGRESS, to_status=S.IN_PROGRESS)
-        StageEvent.objects.filter(pk=event.pk).update(created_at=timezone.now() - timedelta(days=5))
-        before = active_stages_qs().get(pk=self.stage.pk).last_move
-        self._delete(record, self.tech)
-        self.assertTrue(self.stage.events.filter(
-            comment=f"{FILE_DELETE_EVENT_PREFIX}plan.dwg").exists())
-        self.assertEqual(active_stages_qs().get(pk=self.stage.pk).last_move, before)
-        self.assertIn(self.stage.pk, [s.pk for s in stale_stages(timezone.now())])
-
-    def test_suspend_reason_survives_delete(self):
-        record = self._upload()
-        suspend_stage(self.stage, actor=self.manager, comment="منتظر قطعه")
-        self._delete(record, self.tech)
-        self.assertIn("منتظر قطعه", suspended_stage_reasons(self.project)[0]["reason"])
+    def test_accountant_cannot_tick_cut(self):
+        gcode = self._stage(StageKind.GCODE)
+        group = create_group(stage=gcode, title="طبقه‌ی دوم", actor=self.manager)
+        self._add(gcode, self.manager, "b.nc", group_id=group.pk, cut_count_raw="1")
+        ProjectStage.objects.filter(pk=gcode.pk).update(status=S.DONE)
+        self._stage(StageKind.CUTTING)
+        with self.assertRaisesMessage(ValueError, "ثبت برش"):
+            set_group_cut_done(group=group, done=True, actor=self.accountant)
 ```
 
-### T6 — `projects/tests_brief_dates.py`
+### ۸.۲ `finance/tests_stats.py`
+
 ```python
+import html
+import re
 from datetime import timedelta
+from html.parser import HTMLParser
 
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from projects.models import Project, ProjectStage, StageEvent, VisitRequest
-from projects.services import CANCEL_EVENT_PREFIX
-
-from .brief_testing import jdate, make_manager, make_party, make_project, make_stage
-
-
-def _ago(days):
-    return timezone.now() - timedelta(days=days)
-
-
-class DateFilterTests(TestCase):
-    def setUp(self):
-        self.manager = make_manager("b_dates")
-        self.client.force_login(self.manager)
-        self.today = timezone.localdate()
-
-    def _project(self, name, *, age, status=Project.Status.IN_PROGRESS):
-        project = make_project(name, created_by=self.manager, status=status)
-        Project.objects.filter(pk=project.pk).update(created_at=_ago(age))
-        return project
-
-    def _check(self, url, params, *, shows, hides):
-        response = self.client.get(url, params)
-        self.assertContains(response, shows)
-        self.assertNotContains(response, hides)
-
-    def _from(self, prefix, key, days=5):
-        return {f"{prefix}ffrom_{key}": jdate(self.today - timedelta(days=days))}
-
-    def test_project_tables(self):
-        self._project("رکورد-تازه", age=1)
-        self._project("رکورد-کهنه", age=40)
-        for name, prefix in (("projects:list_table", "pj_"),
-                             ("finance:accounting_projects_table", "ap_"),
-                             ("projects:dashboard_my_projects_table", "pr_")):
-            with self.subTest(name):
-                url = reverse(name)
-                self._check(url, self._from(prefix, "date"), shows="رکورد-تازه", hides="رکورد-کهنه")
-                until = {f"{prefix}fto_date": jdate(self.today - timedelta(days=20))}
-                self._check(url, until, shows="رکورد-کهنه", hides="رکورد-تازه")
-
-    def _held(self, name, *, created_age, event_age, status, stage_status, comment):
-        project = self._project(name, age=created_age, status=status)
-        stage = make_stage(project, status=stage_status)
-        event = StageEvent.objects.create(stage=stage, from_status="in_progress",
-                                          to_status=stage_status, comment=comment)
-        StageEvent.objects.filter(pk=event.pk).update(created_at=_ago(event_age))
-
-    def test_suspended_table_both_ranges(self):
-        common = {"status": Project.Status.IN_PROGRESS,
-                  "stage_status": ProjectStage.Status.SUSPENDED, "comment": "تعلیق"}
-        self._held("معلق-الف", created_age=40, event_age=1, **common)
-        self._held("معلق-ب", created_age=1, event_age=40, **common)
-        url = reverse("dashboard:suspended_table")
-        self._check(url, self._from("hs_", "since"), shows="معلق-الف", hides="معلق-ب")
-        self._check(url, self._from("hs_", "created"), shows="معلق-ب", hides="معلق-الف")
-
-    def test_cancelled_table_both_ranges(self):
-        common = {"status": Project.Status.CANCELLED, "stage_status": ProjectStage.Status.DONE,
-                  "comment": f"{CANCEL_EVENT_PREFIX}: آزمایش"}
-        self._held("لغو-الف", created_age=40, event_age=1, **common)
-        self._held("لغو-ب", created_age=1, event_age=40, **common)
-        url = reverse("dashboard:cancelled_table")
-        self._check(url, self._from("hc_", "cancelled"), shows="لغو-الف", hides="لغو-ب")
-        self._check(url, self._from("hc_", "created"), shows="لغو-ب", hides="لغو-الف")
-
-    def test_visit_requests_filter_both_dates(self):
-        party = make_party("متقاضی")
-        for name, visit_in, age in (("بازدید-الف", 1, 40), ("بازدید-ب", 30, 1)):
-            visit = VisitRequest.objects.create(
-                party=party, project_name=name, visit_date=self.today + timedelta(days=visit_in))
-            VisitRequest.objects.filter(pk=visit.pk).update(created_at=_ago(age))
-        url = reverse("projects:visit_requests_table")
-        window = {"vr_ffrom_date": jdate(self.today),
-                  "vr_fto_date": jdate(self.today + timedelta(days=5))}
-        self._check(url, window, shows="بازدید-الف", hides="بازدید-ب")
-        self._check(url, self._from("vr_", "created"), shows="بازدید-ب", hides="بازدید-الف")
-        page = self.client.get(url)
-        self.assertContains(page, 'aria-label="تاریخ بازدید"')
-        self.assertContains(page, 'aria-label="تاریخ ثبت"')
-```
-
-### T7 — `projects/tests_brief_slip.py`
-```python
-from datetime import datetime, timedelta
-
-from django.template.loader import render_to_string
-from django.test import RequestFactory, TestCase
-from django.utils import timezone
-
-from projects.models import StageKind
-from projects.shipping_slip import render_pdf, slip_data
+from accounts.models import User
+from catalog.models import Item
+from core.models import Party, Specialty
+from finance import accounting
+from finance.models import Invoice, Payment
+from inventory.models import (
+    Purchase, PurchaseLine, Sale, SaleLine, SalePayment, StockLot, StockMovement, Warehouse,
+)
+from projects.models import Project, ProjectCost, ProjectStage, WorkflowStepTemplate, WorkflowTemplate
 from utils.jalali import jalali_str
+from utils.navigation import MENU_ROOTS, MULTI_ENTRY, PAGE_LABELS, PAGE_PARENTS
+from utils.test_helpers import make_accountant
 
-from .brief_testing import make_manager, make_project, make_stage
+NAME = "finance:accounting_stats"
+ANCHORS = ("summary", "trend", "sales", "collections", "receivables", "projects", "costs",
+           "goods", "inventory", "purchases", "customers")
 
 
-class ShippingSlipTests(TestCase):
-    def setUp(self):
-        project = make_project("پروژه‌ی حواله", created_by=make_manager("b_slip"))
-        self.moment = timezone.make_aware(datetime(2026, 12, 28, 14, 35))
-        self.stage = make_stage(project, title="حواله انبار", kind=StageKind.SHIPPING,
-                                slip_downloaded_at=self.moment)
+def _party(name, number, **roles):
+    return Party.objects.create(name=name, entity_type=Party.EntityType.COMPANY,
+                                company_registration_number=number, **roles)
 
-    def test_time_and_date_come_from_one_moment(self):
-        data = slip_data(self.stage)
-        self.assertEqual(data["time"], "۱۴:۳۵")
-        self.assertEqual(data["date"], jalali_str(self.moment, fmt="%Y/%m/%d"))
-        later = self.moment + timedelta(days=1, minutes=10)
-        data = slip_data(self.stage, when=later)
-        self.assertEqual(data["time"], "۱۴:۴۵")
-        self.assertEqual(data["date"], jalali_str(later, fmt="%Y/%m/%d"))
 
-    def test_templates_show_time_and_three_signatures(self):
-        context = {"slip": slip_data(self.stage)}
-        pdf_html = render_to_string("projects/shipping_slip_pdf.html", context)
-        self.assertIn("۱۴:۳۵", pdf_html)
-        positions = [pdf_html.index(f"امضای {who}")
-                     for who in ("انباردار", "راننده", "تحویل‌گیرنده")]
-        self.assertEqual(positions, sorted(positions))
-        form_html = render_to_string("projects/partials/shipping_slip_form.html", context)
-        self.assertIn("ساعت:", form_html)
-        self.assertIn("۱۴:۳۵", form_html)
+class _NestedAnchors(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.nested = 0
 
-    def test_pdf_is_generated(self):
-        request = RequestFactory().get("/")
-        self.assertTrue(render_pdf(request, self.stage).startswith(b"%PDF-"))
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.nested += int(self.depth > 0)
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.depth:
+            self.depth -= 1
+
+
+class StatsBase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        now = timezone.now()
+        today = timezone.localdate()
+        month_start = accounting.period_range("this_month")[0]
+
+        cls.manager = User.objects.create_user(username="s_manager", password="pw", role=User.Role.ADMIN)
+        cls.accountant = make_accountant("s_accountant")
+        cls.tech = User.objects.create_user(username="s_tech", password="pw", role=User.Role.EMPLOYEE)
+        cls.warehouse_user = User.objects.create_user(username="s_wh", password="pw", role=User.Role.EMPLOYEE)
+        cls.warehouse_user.specialties.add(Specialty.objects.get_or_create(name="انباردار")[0])
+        cls.customer = User.objects.create_user(username="s_client", password="pw", role=User.Role.CLIENT)
+
+        cls.partner = _party("شریک آمار", "902001", is_partner=True)
+        cls.supplier = _party("تأمین‌کننده‌ی آمار", "902002", is_supplier=True)
+
+        def project(name):
+            return Project.objects.create(name=name, partner=cls.partner, status=Project.Status.IN_PROGRESS)
+
+        def invoice(target, number, total, **extra):
+            extra.setdefault("issue_date", today)
+            return Invoice.objects.create(project=target, number=number, billed_party=cls.partner,
+                                          total_amount=total, **extra)
+
+        def approved(target, method, amount, **extra):
+            return Payment.objects.create(invoice=target, method=method, amount=amount,
+                                          status=Payment.Status.APPROVED, approved_at=now, paid_at=now, **extra)
+
+        # A: پروژه‌ی سالم
+        cls.project_a = project("پروژه‌ی الف")
+        invoice_a = invoice(cls.project_a, "ST-A", 1_000_000)
+        approved(invoice_a, Payment.Method.CARD_TO_CARD, 400_000)
+        approved(invoice_a, Payment.Method.CHEQUE, 100_000, cheque_status="received",
+                 cheque_due_date=today + timedelta(days=7), cheque_number="1234567890123456")
+        Payment.objects.create(invoice=invoice_a, method=Payment.Method.CARD_TO_CARD,
+                               amount=50_000, claimed_amount=50_000)
+        ProjectCost.objects.create(project=cls.project_a, kind=ProjectCost.Kind.LABOR,
+                                   title="دستمزد", amount=70_000)
+
+        # B: معلق؛ نباید در اعداد بیاید
+        project_b = project("پروژه‌ی معلق")
+        template = WorkflowTemplate.objects.create(name="قالب آمار")
+        step = WorkflowStepTemplate.objects.create(template=template, order=1, title="تایید")
+        ProjectStage.objects.create(project=project_b, step_template=step, order=1, title="تایید",
+                                    status=ProjectStage.Status.SUSPENDED)
+        invoice_b = invoice(project_b, "ST-B", 5_000_000)
+        approved(invoice_b, Payment.Method.CASH, 1_000_000)
+        ProjectCost.objects.create(project=project_b, kind=ProjectCost.Kind.OTHER, title="سایر", amount=999)
+
+        # C: فاکتور لغوشده   D: فاکتور ماه قبل
+        invoice(project("پروژه‌ی لغو فاکتور"), "ST-C", 777, status=Invoice.Status.CANCELLED)
+        invoice(project("پروژه‌ی ماه قبل"), "ST-D", 200_000, issue_date=month_start - timedelta(days=1))
+
+        # خرید و انبار
+        item = Item.objects.create(name="ورق آمار", item_type=Item.ItemType.MATERIAL, unit=Item.Unit.PIECE)
+        store = Warehouse.objects.create(name="انبار آمار")
+        purchase = Purchase.objects.create(supplier=cls.supplier, purchased_at=now)
+        line = PurchaseLine.objects.create(purchase=purchase, item=item, warehouse=store,
+                                           qty=10, unit_cost=1000)
+        lot = StockLot.objects.create(item=item, warehouse=store, purchase_line=line, qty_in=10,
+                                      qty_remaining=10, unit_cost=1000, received_at=now)
+        StockMovement.objects.create(item=item, lot=lot, movement_type=StockMovement.MovementType.IN,
+                                     direction=StockMovement.Direction.IN, qty=10, unit_cost=1000)
+
+        # فروش کالا: یکی زنده و یکی لغوشده
+        for number, status, total, paid in (("S-ST1", Sale.Status.REGISTERED, 100_000, 30_000),
+                                            ("S-ST2", Sale.Status.CANCELLED, 999_000, 888)):
+            sale = Sale.objects.create(number=number, sold_at=now, status=status)
+            SaleLine.objects.create(sale=sale, item=item, qty=1, unit_price=total, total=total,
+                                    warehouse=store)
+            SalePayment.objects.create(sale=sale, method=SalePayment.Method.CASH, amount=paid,
+                                       paid_date=today)
+
+    def _get(self, user=None, **params):
+        self.client.force_login(user or self.accountant)
+        return self.client.get(reverse(NAME), params)
+
+
+class StatsAccessTests(StatsBase):
+    def test_guest_is_sent_to_login(self):
+        self.assertEqual(self.client.get(reverse(NAME)).status_code, 302)
+
+    def test_only_manager_and_accountant(self):
+        for user, status in ((self.manager, 200), (self.accountant, 200), (self.tech, 404),
+                             (self.warehouse_user, 404), (self.customer, 404)):
+            with self.subTest(user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get(reverse(NAME)).status_code, status)
+
+
+class StatsNumberTests(StatsBase):
+    def test_flows_equal_dashboard_definitions(self):
+        flows = self._get().context["flows"]
+        dashboard = accounting.accounting_overview("this_month")
+        for key in ("sales", "collected", "receivable", "stock_value"):
+            self.assertEqual(flows[key], dashboard[key], key)
+        self.assertEqual(flows["sales"], 1_000_000)
+        self.assertEqual(flows["collected"], 500_000)
+        self.assertEqual(flows["receivable"], 500_000)
+        self.assertEqual(flows["held_receivable"], 4_000_000)
+        self.assertEqual(flows["goods_receivable"], 70_000)
+
+    def test_headline_totals_and_previous_period(self):
+        headline = {h["key"]: h for h in self._get().context["headline"]}
+        self.assertEqual(headline["sales"]["value"], 1_100_000)
+        self.assertEqual(headline["sales"]["previous"], 200_000)
+        self.assertEqual(headline["collected"]["value"], 530_000)
+        self.assertEqual(headline["purchases"]["value"], 10_000)
+        self.assertEqual(headline["costs"]["value"], 70_000)
+
+    def test_sales_and_collections(self):
+        context = self._get().context
+        self.assertEqual(context["sales"]["count"], 1)
+        self.assertEqual(context["sales"]["average"], 1_000_000)
+        self.assertEqual(context["sales"]["cancelled"], {"count": 1, "total": 777})
+        self.assertEqual(context["collections"]["pending"], {"count": 1, "total": 50_000})
+        methods = {r["key"]: r["value"] for r in context["collections"]["project_methods"]}
+        self.assertEqual(methods, {"card_to_card": 400_000, "cheque": 100_000})
+
+    def test_receivables_and_cheques(self):
+        data = self._get().context["receivables"]
+        self.assertEqual(data["aging"]["total_outstanding"], 500_000)
+        self.assertEqual(data["aging"]["invoice_count"], 1)
+        self.assertEqual(data["unconfirmed"], {"count": 1, "total": 200_000})
+        self.assertEqual(data["cheques_active"], {"count": 1, "total": 100_000})
+        self.assertEqual(data["cheques_soon"]["count"], 1)
+        self.assertEqual(data["cheque_windows"][1]["value"], 100_000)
+
+    def test_projects_and_costs(self):
+        context = self._get().context
+        projects = context["projects"]
+        self.assertEqual(projects["running"]["count"], 3)
+        self.assertEqual(projects["suspended"]["count"], 1)
+        self.assertEqual([r["value"] for r in projects["top_remaining"]], [500_000, 200_000])
+        self.assertEqual(context["costs"]["total"], 70_000)
+
+    def test_goods_inventory_and_purchases(self):
+        context = self._get().context
+        self.assertEqual(context["goods"]["count"], 1)
+        self.assertEqual(context["goods"]["cancelled"], 1)
+        self.assertEqual(context["goods"]["waiting_delivery"], 1)
+        self.assertEqual(context["goods"]["top_items"][0]["value"], 100_000)
+        self.assertEqual(context["inventory"]["warehouses"][0]["value"], 10_000)
+        self.assertEqual(context["purchases"]["documents"], 1)
+        self.assertEqual(context["purchases"]["suppliers"][0]["value"], 10_000)
+
+    def test_customers(self):
+        data = self._get().context["customers"]
+        self.assertEqual(data["total_outstanding"], 4_500_000)
+        self.assertEqual(data["debtors_count"], 1)
+        self.assertEqual(data["billed_count"], 1)
+        self.assertEqual(data["top_billed"][0]["value"], 1_000_000)
+        self.assertTrue(data["top_debtors"][0]["url"].startswith(
+            reverse("people:party_detail", args=[self.partner.pk])))
+
+    def test_trend(self):
+        months = self._get().context["trend"]["months"]
+        self.assertEqual(len(months), 12)
+        self.assertEqual(months[-1]["sales"], 1_100_000)
+        self.assertEqual(months[-1]["collected"], 530_000)
+        self.assertEqual(months[-1]["purchases"], 10_000)
+        self.assertEqual(months[-2]["sales"], 200_000)
+        self.assertEqual(sum(m["older"] for m in months), 6)
+
+
+class StatsPeriodTests(StatsBase):
+    def test_named_periods(self):
+        for period, sales in (("this_month", 1_000_000), ("last_month", 200_000), ("all", 1_200_000)):
+            with self.subTest(period):
+                self.assertEqual(self._get(period=period).context["flows"]["sales"], sales)
+
+    def test_unknown_period_falls_back(self):
+        self.assertEqual(self._get(period="nope").context["period"], "this_month")
+
+    def test_custom_range(self):
+        day = jalali_str(timezone.localdate(), fmt="%Y/%m/%d", persian=False)
+        response = self._get(period="custom", start_date=day, end_date=day)
+        self.assertEqual(response.context["flows"]["sales"], 1_000_000)
+
+    def test_bad_custom_range_shows_error_only(self):
+        response = self._get(period="custom", start_date="1405/01/01")
+        self.assertTrue(response.context["error_msg"])
+        self.assertNotContains(response, 'id="sales"')
+
+
+class StatsPageAndNavigationTests(StatsBase):
+    def test_all_sections_exist(self):
+        response = self._get()
+        for anchor in ANCHORS:
+            self.assertContains(response, f'id="{anchor}"')
+
+    def test_no_profit_or_loss_wording(self):
+        content = self._get().content.decode()
+        main = content.split("<main", 1)[1].split("</main>", 1)[0]
+        self.assertNotIn("سود", main)
+        self.assertNotIn("زیان", main)
+        self.assertIn("(موقت)", main)
+        self.assertIn("(بعد از تسویه)", main)
+
+    def test_navigation_registration(self):
+        self.assertIn(NAME, PAGE_PARENTS)
+        self.assertIn(NAME, PAGE_LABELS)
+        self.assertIn(NAME, MENU_ROOTS)
+        self.assertIn(NAME, MULTI_ENTRY)
+
+    def test_sidebar_link_visibility(self):
+        for user, visible in ((self.manager, True), (self.accountant, True), (self.tech, False)):
+            with self.subTest(user.username):
+                self.client.force_login(user)
+                menu = self.client.get(reverse("home")).context["nav_menu"]
+                names = [link["view_name"] for group in menu for link in group["links"]]
+                self.assertEqual(NAME in names, visible)
+
+
+class DashboardLinkTests(StatsBase):
+    def test_finance_cards_open_matching_sections(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("dashboard:overview"))
+        content = response.content.decode()
+        hrefs = [html.unescape(h) for h in re.findall(r'href="([^"]*period=this_month#\w+)"', content)]
+        self.assertEqual([h.split("#")[1] for h in hrefs],
+                         ["sales", "collections", "receivables", "inventory"])
+        for href in hrefs:
+            path, anchor = href.split("#")
+            with self.subTest(anchor):
+                self.assertTrue(path.startswith(reverse(NAME)))
+                self.assertContains(self.client.get(path), f'id="{anchor}"')
+
+    def test_no_nested_links_and_suspended_link_kept(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("dashboard:overview"))
+        parser = _NestedAnchors()
+        parser.feed(response.content.decode())
+        self.assertEqual(parser.nested, 0)
+        self.assertContains(response, f'href="{reverse("dashboard:suspended")}"')
 ```
 
-### T8 — `projects/tests_brief_banner.py`
-```python
-from pathlib import Path
-
-from django.conf import settings
-from django.test import TestCase
-from django.urls import reverse
-
-from .brief_testing import make_manager
-
-
-class BannerSizeGuideTests(TestCase):
-    def test_guide_on_list_and_form(self):
-        self.client.force_login(make_manager("b_banner"))
-        for name in ("banners:list", "banners:create"):
-            with self.subTest(name):
-                response = self.client.get(reverse(name))
-                self.assertContains(response, "data-banner-size-guide")
-                self.assertContains(response, "۱۶۰۰")
-
-    def test_guide_still_matches_css(self):
-        """اگر ابعاد جایگاه عوض شد، این تست یادآوری می‌کند که راهنما هم به‌روز شود."""
-        css = (Path(settings.BASE_DIR) / "static/src/input.css").read_text(encoding="utf-8")
-        self.assertIn("height: clamp(3.5rem, 12.5vw, 8rem)", css)
-        self.assertIn(".fb-banner-img { width: 100%; height: 100%; object-fit: cover; }", css)
-```
-
-### Mutation دستی
-هر بار **فقط یک** خرابکاری را اعمال کن، تست نام‌برده را اجرا کن و مطمئن شو **شکست می‌خورد**. بعد همان خط را دستی برگردان (استفاده از `git checkout` ممنوع است) و دوباره اجرا کن تا سبز شود. اگر تست با وجود خرابکاری سبز ماند، آن تست ضعیف است؛ اصلاحش کن و در §۱۱ بنویس.
+### ۸.۳ Mutation دستی
+هر بار **فقط یک** خرابکاری را اعمال کن و مطمئن شو تست نام‌برده **شکست می‌خورد**. خط را دستی برگردان (استفاده از `git checkout` و `restore` ممنوع) و دوباره اجرا کن تا سبز شود. پیش و پس از هر مورد `sha256sum` فایل را مقایسه کن.
 
 | # | خرابکاری | تستی که باید بشکند |
 |---|---|---|
-| M1 | در `_Facts`، `specialty_key(n)` را با `n` عوض کن | `tests_brief_intake` |
-| M2 | `"project__owner", "project__partner"` را از `STAGE_PARTY_RELATED` بردار | `test_party_column_adds_no_query_per_row` |
-| M3 | `*STAGE_PARTY_SEARCH` را از جدول «قابل برداشتن» بردار | `test_every_table_shows_the_party_and_searches_it` |
-| M4 | `issued_by=actor` را از `issue_proforma_early` بردار | `test_early_issue_records_actor_and_history` |
-| M5 | شرط `ProjectStage.Status.DONE` را از `stage_file_delete_problem` بردار | `test_done_stage_is_manager_only` |
-| M6 | `on_commit` را با فراخوانی مستقیم `_remove_from_storage(path)` عوض کن | `test_file_stays_until_commit` و `test_rollback_keeps_record_and_file` |
-| M7 | `exclude` پیشوند حذف را از `active_stages_qs` بردار | `test_trail_does_not_move_dashboard_clock` |
-| M8 | خط پاک‌کردن `cut_done` را بردار | `test_group_cut_flag_follows_remaining_files` |
-| M9 | `filter_key` تاریخ را از `list_views.py` بردار | `test_project_tables` |
-| M10 | `"time"` را از خروجی `slip_data` بردار | `tests_brief_slip` |
-| M11 | `include` راهنما را از `list.html` بردار | `test_guide_on_list_and_form` |
+| M1 | در `can_add_stage_file`، بخش `or can(user, "stage_files.upload_any")` را حذف کن | `test_accountant_uploads_in_every_in_progress_kind` |
+| M2 | قاعده‌ی `stage_files.upload_any` را `lambda f: f.manager or f.employee` کن | `test_other_roles_are_still_blocked` |
+| M3 | در `can_access_stage_files` از `can_add_stage_file` استفاده کن | `test_accountant_cannot_delete_even_own_upload` |
+| M4 | در `set_group_cut_done` از `can_add_stage_file` استفاده کن | `test_accountant_cannot_tick_cut` |
+| M5 | `s.can_upload` را به `can_upload_to_stage` برگردان (و موقتاً import کن) | `test_dropzone_is_rendered_only_for_open_stage` |
+| M6 | دکوراتور ویو را `cap_required("staff.nav")` کن | `test_only_manager_and_accountant` |
+| M7 | `exclude(invoice__project_id__in=held)` را از `effective_payments` بردار | `test_trend` |
+| M8 | در `receivables_section`، `exclude_project_ids=held` را بردار | `test_receivables_and_cheques` |
+| M9 | `exclude` فروش لغوشده را از `SaleLine` در `month_trend` بردار | `test_trend` |
+| M10 | در `receivables_section`، `timedelta(days=7)` را `days=6` کن | `test_receivables_and_cheques` |
+| M11 | `#collections` را در داشبورد به `#sales` تغییر بده | `test_finance_cards_open_matching_sections` |
+| M12 | ردیف «آمار مالی» را از `nav_menu.py` بردار | `test_sidebar_link_visibility` |
+
+اگر تستی با وجود خرابکاری سبز ماند، آن تست ضعیف است. تقویتش کن و در §۱۱ بنویس.
 
 ---
 
-## §۱۰) گام ۹ — دروازه‌ی کیفیت، تست دستی و مستندات
+## §۹) دروازه‌ی کیفیت و تست دستی
 
-### ۱۰.۱ دستورهای دروازه
+### ۹.۱ دستورها
 ```bash
 pnpm run build 2>&1 | tail -n 15
+for c in fb-stats-jump fb-scope fb-bars fb-meter fb-stretched fb-card-link; do
+  printf '%s: ' "$c"; grep -o "\.$c" static/dist/output.css | head -n 1 | wc -l
+done
 python manage.py makemigrations --check --dry-run
 python manage.py check 2>&1 | tail -n 10
 python manage.py test 2>&1 | tail -n 60
 ```
-- هیچ شکستی غیر از شکست‌های ثبت‌شده در خط پایه‌ی گام صفر پذیرفته نیست.
-- تعداد تست‌ها باید از خط پایه بیشتر شده باشد.
+- هر کلاس باید `1` باشد.
+- هیچ شکست تازه‌ای پذیرفته نیست و تعداد تست‌ها باید از خط پایه بیشتر باشد.
 
-### ۱۰.۲ نگهبان ناوبری
+### ۹.۲ نگهبان ناوبری
 ```bash
 python manage.py shell -c "
 from django.urls import reverse
-from utils.navigation import NON_PAGE
-print('projects:stage_file_delete' in NON_PAGE, reverse('projects:stage_file_delete', args=[1]))
+from utils.navigation import PAGE_PARENTS, PAGE_LABELS, MENU_ROOTS, MULTI_ENTRY
+n = 'finance:accounting_stats'
+print(n in PAGE_PARENTS, n in PAGE_LABELS, n in MENU_ROOTS, n in MULTI_ENTRY, reverse(n))
 "
 ```
-خروجی مورد انتظار: `True /staff/stage-files/1/delete/`
+خروجی مورد انتظار: `True True True True /accounting/stats/`
 
-### ۱۰.۳ نگهبان دیزاین و دسترسی
-فقط خط‌های تازه بررسی می‌شوند و خروجی باید **خالی** باشد:
+### ۹.۳ نگهبان دیزاین، دسترسی و `@source`
+خروجی باید **خالی** باشد:
 ```bash
-{ git diff -U0 | grep '^+';
-  git ls-files --others --exclude-standard | grep -vE 'brief\.md|tests_brief|brief_testing' | xargs -r cat; } \
-| grep -nE "hx-confirm|[^.a-zA-Z]confirm\(|alert\(|prompt\(|-bordered|form-control|label-text|rounded-(xl|2xl|3xl)|font-black|flex-shrink-0|flex-grow|is_staff|\.role ==|<script"
+{ git diff -U0 -- core projects finance utils templates static/src | grep '^+';
+  cat templates/finance/financial_stats.html templates/finance/partials/stats_*.html finance/stats.py finance/views_stats.py; } \
+| grep -nE "hx-confirm|[^._a-zA-Z]confirm\(|alert\(|prompt\(|-bordered|form-control|label-text|rounded-(xl|2xl|3xl)|font-black|flex-shrink-0|flex-grow|is_staff|\.role ==|<script|gradient\(|سود|زیان"
 ```
+```bash
+grep -nE '@source "../../templates|@source "../../\*\*/\*\.py' static/src/input.css
+git diff --stat -- package.json pnpm-lock.yaml
+```
+دستور اول باید دو خط موجود را نشان دهد و دومی باید خالی باشد.
 
-### ۱۰.۴ بازبینی diff
+### ۹.۴ بازبینی diff
 ```bash
 git status --short
 git diff --stat
 git diff --check
 ```
-- هر فایل تغییرکرده باید در جدول §۳ باشد.
-- اگر `static/dist/output.css` در git ردیابی می‌شود و تغییر کرده، خروجی build است و مجاز است؛ در گزارش بنویس.
-- هیچ فایل media، `.env` یا dump نباید در فهرست باشد.
+- هر فایل تغییرکرده باید در §۴ باشد (`dump.rdb` از قبل تغییر داشته و دست نمی‌خورد).
+- هیچ فایل media، `.env`، dump تازه یا `output.css` نباید اضافه شده باشد.
 
-### ۱۰.۵ چک‌لیست تست دستی
-اگر Claude Code مرورگر ندارد، این موارد را در گزارش پایانی با علامت «نیازمند تست کاربر» بیاورد و آن‌ها را انجام‌شده اعلام نکند. کار برای انجامشان متوقف نشود.
+### ۹.۵ چک‌لیست تست دستی
+اگر مرورگر نداری، این موارد را «نیازمند تست کاربر» اعلام کن، نه انجام‌شده.
 
-1. **پذیرش:** با کاربر تکنسینِ دارای تخصص «پذیرش» وارد شو. دکمه‌ی «پروژه جدید» و منوی «ثبت جدید» دیده شوند. طرف‌حساب را جستجو کن، موقعیت را روی نقشه بگذار تا آدرس پر شود، فایل پیوست کن و پروژه را ثبت کن.
-2. **داشبورد تکنسین:** هر چهار جدول و تب «کارهای من» ستون یا خط طرف‌حساب داشته باشند. در عرض ۳۶۰ پیکسل صفحه اسکرول افقی نخورد (جدول می‌تواند درون خودش اسکرول شود).
-3. **صفحه‌ی مراحل:** ثبت‌کننده و تاریخ ثبت در تم روشن و تاریک خوانا باشند.
-4. **صادرکننده:** از پیش از مرحله‌ی صدور، پیش‌فاکتور بساز. نام صادرکننده در ویرایشگر، صفحه‌ی مراحل و پرونده‌ی مالی دیده شود و در PDF و پرتال مشتری دیده نشود.
-5. **حذف فایل:** پنجره‌ی تأیید باز شود. با «انصراف» چیزی حذف نشود. با «حذف فایل» صفحه به همان مرحله برگردد و فایل از پوشه‌ی `media` پاک شود. پس از تکمیل مرحله دکمه فقط برای مدیر باشد. حذف داخل گروه برش هم بررسی شود.
-6. **فیلتر تاریخ:** در هر پنج جدول مدیریتی (همه‌ی پروژه‌ها، پروژه‌های مالی، معلق، لغوشده، بازدید) و «پروژه‌های من»، مودال باز شود و هر بازه برچسب خودش را داشته باشد. تقویم داخل مودال باز شود، «از» بزرگ‌تر از «تا» خطا بدهد و دکمه‌ی پاک‌کردن کار کند.
-7. **حواله:** PDF را دانلود کن. A5 بماند، ساعت درست باشد و سه جایگاه امضا کنار هم جا شوند. با فهرست بلند کالا، امضاها از هم جدا نشوند.
-8. **بنر:** راهنما در فهرست و فرم باز و بسته شود. یک تصویر ۱۶۰۰×۲۰۰ در موبایل و دسکتاپ بررسی شود.
+هر مورد را در **دسکتاپ (۱۴۴۰) و موبایل (۳۶۰)** و در **تم روشن و تاریک** بررسی کن.
 
-### ۱۰.۶ مستندات — `README.md`
-پیش از بخش «## قوانین طلایی طراحی» فقط این بخش را اضافه کن:
-
-```markdown
-## پیوست مرحله، صادرکننده و تخصص‌ها
-- حذف فایل مرحله تا پیش از تکمیل برای مسئول مرحله، ثبت‌کننده‌ی پروژه و مدیر باز است؛ بعد از تکمیل یا لغو پروژه فقط مدیر (`stage_files.delete_done`). منطق فقط در `projects/stage_ops.py` است و فایل فیزیکی بعد از commit پاک می‌شود.
-- صادرکننده‌ی هر فاکتور در `Invoice.issued_by` می‌ماند و فقط در صفحه‌های داخلی دیده می‌شود.
-- نام تخصص‌ها بدون حساسیت به «ي/ک» عربی و فاصله مقایسه می‌شود. برای یکدست‌کردن داده‌ی قدیمی: `python manage.py fix_specialty_names` (گزارش) و سپس `--apply`.
-```
-اگر `docs/DESIGN_SYSTEM.md` و `docs/ICONS.md` تغییری لازم ندارند، دست نخورند؛ این فاز قانون یا آیکون تازه‌ای اضافه نمی‌کند.
+1. **آپلود حسابدار:** حسابدارِ غیرمسئول وارد «همه‌ی پروژه‌ها» و یک پروژه شود. در مرحله‌ی در حال انجام عکس و فایل بفرستد. نوار پیشرفت دیده شود و صفحه به همان مرحله برگردد.
+2. **جی‌کد:** حسابدار گروه بسازد و فایل با تعداد برش بفرستد. تیک برش برای او کار نکند.
+3. **حذف:** دکمه‌ی حذف برای حسابدارِ غیرمسئول دیده نشود. در مرحله‌ی تکمیل‌شده فقط مدیر آن را ببیند.
+4. **منو:** «آمار مالی» در گروه «مالی» سایدبار (دسکتاپ) و کشو (موبایل) دیده و فعال شود. تکنسین و انباردار آن را نبینند. «گروه‌ها»ی دیگر منو تغییر نکرده باشند.
+5. **بازه‌ها:** هر چهار بازه و بازه‌ی دلخواه کار کنند. تقویم شمسی باز شود. تاریخ برعکس خطای فارسی بدهد.
+6. **پرش بخش‌ها:** نوار پرش زیر هدر بچسبد و عنوان بخش زیر آن پنهان نشود. در موبایل خودش افقی اسکرول شود و صفحه اسکرول افقی نخورد.
+7. **نمودار:** قدیمی‌ترین ماه سمت راست باشد. موبایل ۶ ماه و دسکتاپ ۱۲ ماه نشان دهد. دو سری در تم تاریک از هم قابل تشخیص باشند. جدول اعداد باز شود.
+8. **داشبورد:** هر چهار کارت به بخش متناظر بروند. «مشاهده» داخل کارت مانده به پروژه‌های معلق برود. دکمه‌ی بازگشت به داشبورد برگردد.
+9. **کیبورد:** با Tab فوکوس روی کارت‌های کلیک‌پذیر و لینک داخل کارت مانده دیده شود.
+10. **مبلغ‌های بزرگ:** عددهای چندمیلیاردی در کارت‌های دوستونه‌ی موبایل از کارت بیرون نزنند.
+11. **سرعت:** با داده‌ی `seed_demo_data` روی دیتابیس **محلی** صفحه بدون مکث محسوس باز شود. زمان را گزارش کن.
 
 ---
 
-## §۱۱) گزارش پیشرفت اجرا
+## §۱۰) مستندات
 
-> تنها بخشی از `brief.md` که Claude Code ویرایش می‌کند. علامت‌ها: `[ ]` شروع‌نشده، `[~]` در حال انجام، `[x]` تمام‌شده.
+### ۱۰.۱ `README.md`
+پیش از «## قوانین طلایی طراحی»:
+```markdown
+## آمار مالی و پیوست مرحله توسط حسابدار
+- «مالی ← آمار مالی» (`/accounting/stats/`، قابلیت `accounting.access`) آمار پروژه، دریافتی، مانده و چک، هزینه، فروش کالا، انبار، خرید و مشتریان را با بازه‌ی شمسی نشان می‌دهد. داده فقط از `finance/stats.py` می‌آید و تعریف‌هایش همان `finance/accounting.py` و `finance/aging.py` است. «گزارش‌ها» (با خروجی CSV) جدا می‌ماند.
+- کارت‌های «مالی (این ماه)» داشبورد مدیر به بخش متناظر همین صفحه می‌روند.
+- حسابدار مثل مدیر در هر مرحله‌ی «در حال انجام» فایل می‌فرستد و گروه جی‌کد می‌سازد (`stage_files.upload_any`، تابع `can_add_stage_file`). این قابلیت حذف فایل و تیک برش را باز نمی‌کند.
+```
 
-**شاخه:** `feature/intake-files-issuer-dates`
-**خط پایه‌ی تست:** 752 تست، 0 شکست از قبل (1 skipped)
+### ۱۰.۲ `docs/DESIGN_SYSTEM.md`
+در انتها:
+```markdown
+76. آمار و نمودار مالی با HTML/CSS سمت سرور ساخته می‌شود (`fb-bars`، `fb-rank`، `fb-meter`)، نه کتابخانه‌ی JS. هر گروه عدد زیر خط `fb-scope` («در این بازه» یا «تا این لحظه») می‌آید. کارت کلیک‌پذیری که لینک دوم دارد با `fb-stretched` ساخته می‌شود؛ `<a>` تودرتو ممنوع است.
+```
+`docs/ICONS.md` تغییر نمی‌کند.
 
-### [x] گام ۰ — راستی‌آزمایی
-- نام تخصص‌ها در دیتابیس محلی (خروجی unicode_escape):
-  - `1 \u0627\u067e\u0631\u0627\u062a\u0648\u0631 CNC (3)`, `2 \u0645\u0648\u0646\u062a\u0627\u0698\u06a9\u0627\u0631 (2)`, `3 \u0628\u0631\u0634\u06a9\u0627\u0631 (3)`, `4 \u0637\u0631\u0627\u062d \u0627\u062a\u0648\u06a9\u062f (4)`, `5 \u067e\u0630\u06cc\u0631\u0634 (4)`, `6 \u0646\u0635\u0627\u0628 (1)`, `7 \u0631\u0627\u0646\u0646\u062f\u0647 (1)`, `8 \u0627\u0646\u0628\u0627\u0631\u062f\u0627\u0631 (2)`, `9 \u0628\u0627\u0632\u062f\u06cc\u062f\u06a9\u0646\u0646\u062f\u0647 (3)`, `10 \u062d\u0633\u0627\u0628\u062f\u0627\u0631 (3)`, `11 \u06a9\u0627\u0646\u0627\u0644\u200c\u06a9\u0634 (0)`, `12 \u0641\u0631\u0648\u0634 (0)`
-- فرضیه‌ی «ي عربی»: رد محلی / نامشخص (در محلی «پذیرش» با `\u06cc` فارسی ذخیره شده، ولی سرور ممکن است با `\u064a` عربی باشد)
-- حالت تب «کارهای من» (الف / ب / ج): الف (`tasks/views.py:311-312` از `projects.views._my_tasks_table_context` و `_completed_table_context` استفاده می‌کند)
-- تست‌های وابسته به اندیس یا تعداد ستون: `utils/tests_ux_p3.py`، `utils/tests_ux_p4a.py`، `utils/tests_ux_p5.py` (هیچ‌کدام روی جدول‌های داشبورد تکنسین نیستند).
-- تعارض‌ها: موردی یافت نشد (پوشه‌ی `finance/migrations` تا `0020_remove_bankcardtab_is_public.py` موجود و در git است؛ آیکون‌های sprite همگی 1؛ `table_date_modal` include شده؛ `no_export` در `table_export.py` رعایت می‌شود؛ `issued_by` وجود ندارد؛ مصرف‌کننده‌ی جانبی برای `ProjectFile`/`StageEvent` نیست؛ `USE_ARVANCLOUD_MEDIA` در تست خاموش است؛ `reverse_geocode` با `@cap_required("projects.create")` محافظت می‌شود). یادداشت: `dump.rdb` از قبل modified بود و دست نخورده.
+---
 
-### [x] گام ۱ — پذیرش
-فایل‌ها: `core/capabilities.py`, `core/models.py`, `core/management/commands/fix_specialty_names.py`, `core/management/commands/setup_initial_data.py`, `projects/brief_testing.py`, `projects/tests_brief_intake.py` | مایگریشن: ندارد | تست: `projects.tests_brief_intake` (8/8 OK)
+## §۱۱) گزارش پیشرفت
 
-### [x] گام ۲ — طرف‌حساب در داشبورد
-فایل‌ها: `projects/views.py`, `projects/tests_brief_party.py` (تب «کارهای من» حالت الف بود، `tasks/` تغییر نکرد) | مایگریشن: ندارد | تست: `projects.tests_brief_party` (4/4 OK)
+> تنها بخشی که Claude Code در `brief.md` ویرایش می‌کند. `[ ]` شروع‌نشده، `[~]` در حال انجام، `[x]` تمام‌شده.
 
-### [x] گام ۳ — ثبت‌کننده و تاریخ ثبت
-فایل‌ها: `projects/views.py`, `templates/projects/staff_project_overview.html`, `projects/tests_brief_registrar.py` | مایگریشن: ندارد | تست: `projects.tests_brief_registrar` (2/2 OK)
+**شاخه:** `feature/accountant-upload-finance-stats`
+**خط پایه‌ی تست:** ۷۹۶ تست، ۱ skip (سبز؛ `check` و `makemigrations --check --dry-run` بدون خطا)
 
-### [x] گام ۴ — صادرکننده‌ی فاکتور
-فایل‌ها: `finance/models.py`, `finance/migrations/0021_invoice_issued_by.py`, `finance/services.py`, `projects/proforma.py`, `projects/services.py`, `templates/projects/partials/proforma_body.html`, `templates/finance/accounting_project.html`, `projects/views.py`, `templates/projects/staff_project_overview.html`, `projects/tests_brief_issuer.py` | مایگریشن: `finance.0021_invoice_issued_by` (اعمال شد؛ `makemigrations --check` تمیز) | تست: `projects.tests_brief_issuer` (6/6 OK)
-
-### [x] گام ۵ — حذف پیوست
-فایل‌ها: `core/capabilities.py`, `core/tests_capabilities.py`, `projects/services.py`, `dashboard/services.py`, `projects/stage_ops.py`, `projects/views.py`, `projects/urls.py`, `utils/navigation.py`, `templates/projects/partials/stage_file_delete.html`, `templates/projects/partials/stage_files.html`, `templates/projects/partials/stage_groups.html`, `projects/tests_brief_files.py` | مایگریشن: ندارد | تست: `projects.tests_brief_files core dashboard` (38/38 OK)
-
-### [x] گام ۶ — فیلتر تاریخ
-فایل‌ها: `projects/list_views.py`, `finance/views_accounting.py`, `dashboard/views.py`, `projects/views_visits.py`, `templates/utils/partials/table_date_modal.html`, `projects/tests_brief_dates.py` | مایگریشن: ندارد | تست: `projects.tests_brief_dates dashboard finance utils` (398/398 OK، 1 skipped)
-
-### [x] گام ۷ — حواله انبار
-فایل‌ها: `projects/shipping_slip.py`, `templates/projects/shipping_slip_pdf.html`, `templates/projects/partials/shipping_slip_form.html`, `projects/tests_brief_slip.py` | مایگریشن: ندارد | تست: `projects.tests_brief_slip projects.tests_shipping_slip_layout` (9/9 OK)
-
-### [x] گام ۸ — راهنمای بنر
-فایل‌ها: `templates/banners/partials/size_guide.html`, `templates/banners/list.html`, `templates/banners/form.html`, `projects/tests_brief_banner.py` | مایگریشن: ندارد | تست: `projects.tests_brief_banner banners` (9/9 OK) | build: OK (854ms)
-
-### [x] گام ۹ — دروازه‌ی کیفیت
-build: OK (451ms) | makemigrations: No changes detected | check: 0 issues | کل تست‌ها: 796/796 OK (1 skipped؛ خط پایه 752، +44 تست جدید) | Mutation (M1 تا M11): 11/11 caught و دقیقاً برگردانده شد | نگهبان‌ها: ناوبری `True /staff/stage-files/1/delete/`، دیزاین/دسترسی بدون خطا (خالی با حذف `brief.md`)
+- [x] گام صفر — راستی‌آزمایی | مصرف‌کننده‌های `can_upload_to_stage`: `projects/stage_ops.py` خطوط 30، 104 (`add_stage_file`)، 131 (`can_access_stage_files`)، 236 (`create_group`)، 263 (`set_group_cut_done`)؛ `projects/views.py` خطوط 27 (import)، 461 (`s.can_upload`)، 753 (`stage_file_upload`) | تعارض‌ها: ندارد (همه‌ی آیکون‌ها=1، `update.sh` شامل `pnpm run build` و `collectstatic`، تست نگهبان مسدودکننده ندارد)
+- [x] گام ۱ — آپلود حسابدار | فایل‌ها: `core/capabilities.py`, `core/tests_capabilities.py`, `projects/stage_ops.py`, `projects/views.py`, `projects/tests_stage_upload.py` | تست: `projects.tests_stage_upload core` ← Ran 25 tests OK
+- [x] گام ۲ — لایه‌ی داده | فایل‌ها: `finance/aging.py`, `finance/stats.py` | تست: با گام ۷ اجرا شد (همه‌ی تست‌های `finance.tests_stats` سبز)
+- [x] گام ۳ — ویو و URL | فایل‌ها: `finance/views_stats.py`, `finance/urls.py` | تست: با گام ۷ اجرا شد
+- [x] گام ۴ — تمپلیت‌ها | فایل‌ها: `templates/finance/partials/stats_card.html`, `stats_ranked.html`, `stats_trend.html`, `templates/finance/financial_stats.html` | تست: با گام ۷ اجرا شد
+- [x] گام ۵ — استایل | build: `pnpm run build` ← `Done in 546ms` (`static/src/input.css`)
+- [x] گام ۶ — ناوبری | فایل‌ها: `utils/nav_menu.py`, `utils/navigation.py` | تست: تداخل با `utils/tests_ux_p2.py` خط 19 (`OFFICE` در Edit Whitelist نیست)
+- [x] گام ۷ — داشبورد و تست‌ها | فایل‌ها: `templates/dashboard/overview.html`, `finance/tests_stats.py`, `utils/tests_ux_p2.py` (با تأیید کاربر) | تست: کل سوئیت ۸۲۸ تست OK (۱ skip)؛ Postgres (`finance projects`) ۳۸۹ تست OK
+- [x] گام ۸ — مستندات (§۱۰) | فایل‌ها: `README.md`, `docs/DESIGN_SYSTEM.md`
+- [x] گام ۹ — دروازه و Mutation (§۸.۳ و §۹) | نتیجه: همه‌ی ۱۲ مورد Mutation شکار شدند (12/12 با تطابق sha256)؛ build و هر ۶ کلاس CSS (`1`)، `makemigrations --check --dry-run`، `check`، نگهبان ناوبری (`True True True True /accounting/stats/`)، نگهبان دیزاین/دسترسی (`CLEAN`)، `@source` و `package.json`/`pnpm-lock.yaml` بدون تغییر.
 
 **یادداشت‌ها و انحراف‌ها:**
-- `static/dist/output.css` در git ردیابی نمی‌شود (gitignore)؛ پس از `pnpm run build` در `git status` ظاهر نمی‌شود.
-- `dump.rdb` از قبل modified بود و تغییری به آن ندادیم (توسط redis تغییر کرده).
-- در دیتابیس محلی تخصص «پذیرش» با `\u06cc` فارسی ذخیره شده بود؛ فرضیه `ي` عربی در دیتابیس محلی دیده نشد ولی روی سرور باید با دستور بخش ۱۲ بررسی شود.
-- در `git diff --check` به‌دلیل CRLF روی ویندوز خط‌ها با `\r` نشان داده می‌شوند؛ بررسی مستقل تایید کرد هیچ trailing space واقعی وجود ندارد (0 line).
-- در اجرای اولیه اسکریپت Mutation، به‌خاطر ارث‌بری `PYTHONPATH`/محیط wrapper هرمس، ایمپورت `PIL` خطا داد؛ با محیط تمیز (`clean_env` بدون `PYTHONPATH`/`PYTHONHOME`/`VIRTUAL_ENV`) هر ۱۱ مورد M1 تا M11 دوباره اجرا و همگی caught شدند و با SHA-256 hash دقیقاً به حالت قبل برگشتند.
-- هیچ `commit`، `push`، `merge` یا نصبی انجام نشده است.
-- موارد §۱۰.۵ (تست دستی در مرورگر) نیازمند بررسی کاربر هستند.
+- با تأیید صریح کاربر، `"finance:accounting_stats"` به مجموعه‌ی `OFFICE` در `utils/tests_ux_p2.py` اضافه شد تا `MenuTests.test_menu_per_role` با آیتم جدید `utils/nav_menu.py` هماهنگ شود.
+- `git diff --check` صرفاً چهار خط CRLF در `core/capabilities.py` و `projects/views.py` را به‌عنوان `trailing whitespace` (`\r`) گزارش کرد؛ هیچ فاصله‌ی اضافی واقعی وجود ندارد.
+- تست دستی مرورگر و زمان‌سنجی صفحه با `seed_demo_data` اجرا نشده و در فهرست نیازمند تست کاربر است.
+- هیچ `commit`، `push` یا `merge` انجام نشده است.
+
+**ازسرگیری سشن:** `grep -nE "^## |^### |^- \[" brief.md` را بزن. فقط §۱، §۵، §۱۱ و گام ناتمام را بخوان. `git status --short` را با §۱۱ تطبیق بده و کد موجود را دوباره درج نکن.
+
+**نکته‌ی ترتیب تست:** `finance/tests_stats.py` به ویو، تمپلیت، ناوبری و داشبورد وابسته است. تا پایان گام ۷ فقط `python manage.py check` را بعد از گام‌های ۲ تا ۶ اجرا کن.
 
 ---
 
@@ -2074,23 +1913,23 @@ build: OK (451ms) | makemigrations: No changes detected | check: 0 issues | کل
 شاخه: …
 وضعیت: کامل / ناقص (دلیل)
 
-خواسته‌ها (۱ تا ۹): برای هر کدام «انجام شد / نشد» و یک خط توضیح
+خواسته‌ها:
+1. آپلود حسابدار: انجام شد / نشد — …
+2. صفحه‌ی آمار مالی: انجام شد / نشد — …
+3. کارت‌های داشبورد: انجام شد / نشد — …
 
-ریشه‌ی مشکل «پذیرش»: چه چیزی دیده شد؛ قطعی است یا فرضیه
 فایل‌های تغییریافته و جدید: …
-مایگریشن‌ها: …
-تست‌ها: خط پایه ← نهایی؛ Mutation: …
-اصلاح‌های fixture یا انحراف از بریف: …
+مایگریشن: ندارد
+پکیج تازه: ندارد
+تست‌ها: خط پایه … ← نهایی … ؛ Mutation: …/12
+زمان بازشدن صفحه‌ی آمار با داده‌ی نمونه: …
+اصلاح fixture یا انحراف از بریف: …
 نیازمند تست دستی کاربر: …
+مشاهدات خارج از محدوده (بدون تغییر):
+- حسابدار فایلی را که خودش فرستاده نمی‌تواند حذف کند (مگر مسئول مرحله یا ثبت‌کننده باشد).
+- …
 
-اقدام‌های کاربر هنگام استقرار:
-1. پیش از deploy، روی سرور (فقط‌خواندنی) نام تخصص‌ها را ببینید:
-   python manage.py shell -c "from core.models import Specialty; [print(s.pk, s.name.encode('unicode_escape').decode()) for s in Specialty.objects.all()]"
-   حرف ي عربی به‌صورت \u064a دیده می‌شود. اگر نام «پذیرش» سالم بود، علت مشکل چیز دیگری است
-   و باید با نام کاربری نمونه و پیام یا صفحه‌ی خطا دوباره بررسی شود.
-2. مطمئن شوید migrate در استقرار اجرا می‌شود.
-3. بعد از deploy: python manage.py fix_specialty_names و سپس --apply.
-
+استقرار: فقط deploy/update.sh (build و collectstatic). مایگریشن و دستور دستی لازم نیست.
 هیچ commit یا push انجام نشده است.
 ```
 
@@ -2098,10 +1937,10 @@ build: OK (451ms) | makemigrations: No changes detected | check: 0 issues | کل
 
 ## §۱۳) دستور توقف نهایی
 
-پس از تمام‌شدن گام ۹:
+پس از پایان دروازه و Mutation:
 
 1. §۱۱ را کامل کن.
 2. گزارش پایانی را طبق §۱۲ بنویس.
 3. **متوقف شو.**
 
-کار تازه، refactor، بهبود پیشنهادی، `commit`، `push`، `merge` و استقرار انجام نده. اگر مشکلی خارج از محدوده دیدی، فقط در گزارش پایانی نام ببر و به آن دست نزن.
+کار تازه، refactor، بهبود پیشنهادی، `commit`، `push`، `merge` و استقرار انجام نده. مشکل خارج از محدوده را فقط در گزارش نام ببر و به آن دست نزن.
