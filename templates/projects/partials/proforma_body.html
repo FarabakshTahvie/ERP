@@ -77,6 +77,14 @@
                             <span class="fb-badge fb-badge-warning">هنوز صادر نشده</span>
                             {% endif %}
                         </div>
+                        {% if invoice %}
+                        <div data-invoice-issuer>
+                            <span class="fb-muted">صادرکننده:</span>
+                            <span class="font-semibold">{{ invoice.issued_by|person_name:"ثبت نشده" }}</span>
+                            <span class="fb-muted">—</span>
+                            <span class="font-technical">{{ invoice.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span>
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
 

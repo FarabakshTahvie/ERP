@@ -64,6 +64,7 @@ def _table_context(request):
                 {"type": "text", "value": obj.party.name},
                 {"type": "muted", "value": jalali_str(obj.visit_date, fmt="%Y/%m/%d")},
                 {"type": "badge", "value": obj.get_status_display(), "variant": obj.variant},
+                {"type": "muted", "value": jalali_str(obj.created_at, fmt="%Y/%m/%d")},
             ],
         }
 
@@ -76,6 +77,8 @@ def _table_context(request):
              "filter_type": "date_range", "filter_field": "visit_date", "date_only": True, "allow_future": True},
             {"label": "وضعیت", "filter_key": "status", "filter_type": "select",
              "choices": VisitRequest.Status.choices},
+            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "created",
+             "filter_type": "date_range", "filter_field": "created_at"},
         ],
         row_builder=row, container_id="table-visit-requests", param_prefix="vr_", export_enabled=False,
         empty_icon="calendar", empty_text="درخواست بازدیدی ثبت نشده است.",

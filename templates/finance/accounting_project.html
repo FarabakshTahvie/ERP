@@ -44,6 +44,8 @@
                 {% if invoice %}
                 <div class="flex justify-between gap-2"><span class="fb-muted">فاکتور</span><span>{{ invoice.get_document_type_display }} <span class="font-technical">{{ invoice.number|fa_digits }}</span></span></div>
                 <div class="flex justify-between gap-2"><span class="fb-muted">وضعیت فاکتور</span><span>{{ invoice.get_status_display }}</span></div>
+                <div class="flex justify-between gap-2" data-invoice-issuer><span class="fb-muted">صادرکننده</span><span>{{ invoice.issued_by|person_name:"ثبت نشده" }}</span></div>
+                <div class="flex justify-between gap-2"><span class="fb-muted">زمان صدور</span><span class="font-technical">{{ invoice.created_at|to_jalali:"%Y/%m/%d %H:%M" }}</span></div>
                 <a href="{% nav_url 'finance:portal_invoice_detail' invoice.uuid %}" class="btn btn-soft btn-sm self-start">{% icon "eye" "w-4 h-4" %} فاکتور (صفحه‌ی مشتری)</a>
                 <p class="fb-hint">پرداخت، سررسید، لغو فاکتور و ردیف دستی در تب «فاکتور و پرداخت» انجام می‌شود.</p>
                 {% else %}

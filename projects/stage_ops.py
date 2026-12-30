@@ -1,5 +1,7 @@
+import logging
 import os
 import uuid
+from django.core.files.storage import default_storage
 from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
@@ -7,11 +9,13 @@ from accounts.models import User
 from utils.image_utils import optimize_named
 from utils.utils import guess_file_kind
 from .models import FileGroup, Project, ProjectFile, ProjectService, ProjectStage, ServiceTick, StageEvent, StageKind
-from .services import advance_stage, user_is_accountant
+from .services import advance_stage, user_is_accountant, FILE_DELETE_EVENT_PREFIX
 from .confirmations import open_confirmation
 
 MAX_STAGE_FILES = 200
 MAX_FILE_BYTES = 25 * 1024 * 1024   # هم‌سقف nginx
+logger = logging.getLogger(__name__)
+FILE_GONE = "فایل پیدا نشد؛ شاید قبلاً حذف شده است."
 MAX_CUTS = 999
 GROUP_TITLE_MAX = 100
 MAX_GROUPS = 50
@@ -20,7 +24,7 @@ DELIVERY_FAIL_PREFIX = "تحویل نشد: "
 _FA_TO_EN = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 
-from core.capabilities import is_manager as _is_manager
+from core.capabilities import can, is_manager as _is_manager
 
 
 def can_upload_to_stage(user, stage):
@@ -120,6 +124,70 @@ def add_stage_file(*, stage, uploaded, uploader, cut_count_raw=None, group_id=No
         if group is not None and group.cut_done:   # فایل تازه آمد؛ تیک «انجام شد» گروه دیگر درست نیست
             FileGroup.objects.filter(pk=group.pk).update(cut_done=False, cut_done_by=None, cut_done_at=None)
         return created
+
+
+def can_access_stage_files(user, stage):
+    """همان کسانی که می‌توانند در این مرحله فایل بفرستند."""
+    return bool(can(user, "stage_files.delete") and can_upload_to_stage(user, stage))
+
+
+def stage_file_delete_problem(user, stage):
+    """پیام خطا یا None. تنها منبع شرط حذف پیوست مرحله."""
+    if not can_access_stage_files(user, stage):
+        return "شما اجازه‌ی حذف فایل این مرحله را ندارید."
+    if can(user, "stage_files.delete_done"):
+        return None
+    if stage.project.status == Project.Status.CANCELLED:
+        return "پروژه لغو شده است؛ حذف فایل فقط با مدیر است."
+    if stage.status == ProjectStage.Status.DONE:
+        return "این مرحله تکمیل شده است؛ حذف فایل فقط با مدیر است."
+    return None
+
+
+def can_delete_stage_file(user, stage):
+    return stage_file_delete_problem(user, stage) is None
+
+
+def _remove_from_storage(path):
+    """فقط بعد از commit. شکست ذخیره‌ساز حذفِ ثبت‌شده را برنمی‌گرداند؛ در لاگ می‌ماند."""
+    if not path or ProjectFile.objects.filter(file=path).exists():
+        return
+    try:
+        default_storage.delete(path)
+    except Exception:
+        logger.exception("حذف فایل از ذخیره‌ساز ناموفق بود: %s", path)
+
+
+@transaction.atomic
+def delete_stage_file(*, file_id, actor):
+    """رکورد و فایل فیزیکی را حذف می‌کند؛ خروجی: نام فایل. ترتیب قفل مثل ارسال: اول مرحله، بعد فایل."""
+    stage_id = ProjectFile.objects.filter(pk=file_id).values_list("stage_id", flat=True).first()
+    if stage_id is None:
+        raise ValueError(FILE_GONE)
+    stage = ProjectStage.objects.select_for_update(of=("self",)).select_related("project").get(pk=stage_id)
+    record = ProjectFile.objects.select_for_update(of=("self",)).filter(pk=file_id, stage_id=stage_id).first()
+    if record is None:
+        raise ValueError(FILE_GONE)
+    problem = stage_file_delete_problem(actor, stage)
+    if problem:
+        raise ValueError(problem)
+
+    name, path, kind, group_id = record.display_name, record.file.name, record.kind, record.group_id
+    promote = record.is_current and not record.is_attachment
+    record.delete()
+
+    if promote:   # مسیر قدیمی نسخه‌دار: نسخه‌ی قبلی دوباره «آخرین» می‌شود
+        previous = (ProjectFile.objects.filter(stage=stage, kind=kind, is_attachment=False)
+                    .order_by("-version").first())
+        if previous:
+            ProjectFile.objects.filter(pk=previous.pk).update(is_current=True)
+    if group_id and not ProjectFile.objects.filter(group_id=group_id, cut_count__gt=0).exists():
+        FileGroup.objects.filter(pk=group_id).update(cut_done=False, cut_done_by=None, cut_done_at=None)
+
+    StageEvent.objects.create(stage=stage, actor=actor, from_status=stage.status, to_status=stage.status,
+                              comment=f"{FILE_DELETE_EVENT_PREFIX}{name}")
+    transaction.on_commit(lambda: _remove_from_storage(path))
+    return name
 
 
 def upload_requirement(stage):

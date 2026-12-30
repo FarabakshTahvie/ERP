@@ -27,6 +27,7 @@ urlpatterns = [
     path("staff/projects/<int:project_id>/proforma/preview.pdf", views.proforma_preview_pdf, name="proforma_preview_pdf"),
     path("staff/projects/<int:project_id>/overview/", views.staff_project_overview, name="staff_project_overview"),
     path("staff/stages/<int:stage_id>/files/", views.stage_file_upload, name="stage_file_upload"),
+    path("staff/stage-files/<int:file_id>/delete/", views.stage_file_delete, name="stage_file_delete"),
     path("staff/groups/<int:group_id>/cut/", views.group_cut_set, name="group_cut_set"),
     path("staff/stages/<int:stage_id>/groups/", views.group_create, name="group_create"),
     path("portal/approvals/<int:approval_id>/", views.portal_stage_approval, name="portal_stage_approval"),

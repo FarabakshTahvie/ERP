@@ -45,8 +45,8 @@
         .items .nm { font-weight: 700; }
 
         .note { margin: 0; font-size: 8.5pt; color: #6b7280; }
-        .sign { margin-top: 6mm; page-break-inside: avoid; }
-        .sign td { width: 50%; padding: 0 7mm; }
+        .sign { margin-top: 6mm; page-break-inside: avoid; table-layout: fixed; }
+        .sign td { width: 33.33%; padding: 0 3mm; }
         .sign .line { height: 14mm; }
         .sign .cap { text-align: center; font-size: 9pt; color: #4b5563; }
     </style>
@@ -56,7 +56,10 @@
     <tr>
         <td class="hd-code"><span class="lbl">کد پروژه:</span> <span dir="ltr">{{ slip.project_code|fa_digits }}</span></td>
         <td class="hd-title">حواله انبار</td>
-        <td class="hd-date"><span class="lbl">تاریخ:</span> {{ slip.date }}</td>
+        <td class="hd-date">
+            <div><span class="lbl">تاریخ:</span> {{ slip.date }}</div>
+            <div><span class="lbl">ساعت:</span> <span dir="ltr">{{ slip.time }}</span></div>
+        </td>
     </tr>
 </table>
 
@@ -97,6 +100,7 @@
 <table class="sign">
     <tr>
         <td><div class="line"></div><div class="cap">امضای انباردار</div></td>
+        <td><div class="line"></div><div class="cap">امضای راننده</div></td>
         <td><div class="line"></div><div class="cap">امضای تحویل‌گیرنده</div></td>
     </tr>
 </table>

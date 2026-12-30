@@ -213,7 +213,7 @@ def issue_proforma(*, project, actor, send_sms=False, deadline_days=None):
         raise ValueError("فقط مسئول این مرحله می‌تواند پیش‌فاکتور صادر کند.")
     _assert_lines_ready(project)
 
-    invoice = generate_invoice_for_project(project)
+    invoice = generate_invoice_for_project(project, issued_by=actor)
     if invoice.total_amount <= 0:
         raise ValueError("جمع پیش‌فاکتور باید بیشتر از صفر باشد.")
     from finance.models import Invoice
@@ -241,7 +241,7 @@ def issue_proforma_early(*, project, actor, send_sms=False, deadline_days=None):
     if issue_mode(project, actor) != "early":
         raise ValueError("الان نمی‌شود پیش‌فاکتور را زودتر صادر کرد؛ قبلاً صادر شده، مرحله‌ی صدور شروع شده، یا قیمت‌ها قفل‌اند.")
     _assert_lines_ready(project)
-    invoice = generate_invoice_for_project(project)
+    invoice = generate_invoice_for_project(project, issued_by=actor)
     if invoice.total_amount <= 0:
         raise ValueError("جمع پیش‌فاکتور باید بیشتر از صفر باشد.")
     invoice.status = Invoice.Status.SENT

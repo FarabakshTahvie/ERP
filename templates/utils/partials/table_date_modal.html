@@ -16,7 +16,8 @@
             {% for name, value in date_preserved_params %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
             <input type="hidden" name="{{ page_param }}" value="1">
             {% for col in columns %}{% if col.filter_key and col.filter_type == "date_range" %}
-            <div class="flex flex-col gap-2" data-date-range>
+            <div class="flex flex-col gap-2" data-date-range role="group" aria-label="{{ col.label }}">
+                <span class="fb-label">{{ col.label }}</span>
                 <input type="text" name="{{ param_prefix }}ffrom_{{ col.filter_key }}" value="{{ col.filter_value_from }}"
                        data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off"
                        placeholder="{{ col.date_from_hint }}" aria-label="از تاریخ" class="input input-sm w-full font-technical">

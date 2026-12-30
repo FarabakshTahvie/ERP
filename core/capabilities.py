@@ -13,6 +13,28 @@ SPECIALTY_WAREHOUSE = "انباردار"
 SPECIALTY_INTAKE = "پذیرش"
 SPECIALTY_SALES = "فروش"
 
+# نام تخصص را ممکن است کسی با کیبورد عربی (ي، ك) یا با نویسه‌ی نامرئی نوشته باشد.
+_SPECIALTY_CHARS = str.maketrans({
+    "\u064a": "\u06cc",   # ي عربی ← ی
+    "\u0649": "\u06cc",   # ى ← ی
+    "\u0643": "\u06a9",   # ك عربی ← ک
+    "\u0640": None,       # کشیده
+    "\u200d": None, "\u200e": None, "\u200f": None,
+    "\u202a": None, "\u202b": None, "\u202c": None, "\ufeff": None,
+    "\u00a0": " ",
+})
+
+
+def normalize_specialty_name(name):
+    """شکل استاندارد برای ذخیره: حروف فارسی و بدون فاصله‌ی اضافه. نیم‌فاصله‌ی میان کلمه می‌ماند."""
+    text = str(name or "").translate(_SPECIALTY_CHARS)
+    return " ".join(text.split()).strip("\u200c ")
+
+
+def specialty_key(name):
+    """فقط برای مقایسه: فاصله و نیم‌فاصله هم اثری ندارند."""
+    return normalize_specialty_name(name).replace("\u200c", "").replace(" ", "")
+
 
 class _Facts:
     """حقایق یک کاربر؛ با یک کوئری (فقط برای تکنسین) ساخته می‌شود."""
@@ -23,8 +45,9 @@ class _Facts:
         role = getattr(user, "role", None) if auth else None
         self.manager = bool(auth and (user.is_superuser or role == "manager"))
         self.employee = bool(auth and role == "employee")
-        self.names = set(user.specialties.values_list("name", flat=True)) if self.employee else set()
-        self.accountant = SPECIALTY_ACCOUNTANT in self.names
+        self.names = ({specialty_key(n) for n in user.specialties.values_list("name", flat=True)}
+                      if self.employee else set())
+        self.accountant = specialty_key(SPECIALTY_ACCOUNTANT) in self.names
 
 
 def _manager(f):
@@ -85,6 +108,9 @@ CAPABILITIES = {
     # --- پیام‌رسان ---
     "messenger.use": lambda f: f.manager or f.employee,
     "messenger.reach_all": _manager_or_accountant,   # با همه‌ی کارکنان چت خصوصی دارد؛ بقیه فقط با اینان
+    # --- فایل مرحله ---
+    "stage_files.delete": lambda f: f.manager or f.employee,   # دروازه‌ی کلی؛ شرط خودِ مرحله در projects/stage_ops
+    "stage_files.delete_done": _manager,                       # حذف از مرحله‌ی تکمیل‌شده یا پروژه‌ی لغوشده
     # --- پوسته‌ی کارکنان (منو، کشو و «ثبت جدید») ---
     "staff.nav": lambda f: f.manager or f.employee,
 }

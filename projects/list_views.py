@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from core.capabilities import cap_required
 from utils.generic_table import build_table_context, render_table
-from utils.jalali import to_fa_digits
+from utils.jalali import jalali_str, to_fa_digits
 from utils.navigation import nav_reverse
 
 from .models import Project, ProjectStage, StageKind
@@ -65,6 +65,7 @@ def project_list_context(request):
             {"type": "muted", "value": who},
             {"type": "muted", "value": to_fa_digits(f"{percent}٪")},
             badge,
+            {"type": "muted", "value": jalali_str(p.created_at, fmt="%Y/%m/%d")},
         ]}
 
     return build_table_context(
@@ -80,6 +81,8 @@ def project_list_context(request):
             {"label": "مسئول"},
             {"label": "پیشرفت"},
             {"label": "وضعیت مرحله"},
+            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date",
+             "filter_type": "date_range", "filter_field": "created_at"},
         ],
         row_builder=row_builder, container_id="table-projects", param_prefix="pj_",
         empty_icon="folder-kanban", empty_text="پروژه‌ای ثبت نشده.",

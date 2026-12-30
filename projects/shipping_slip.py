@@ -33,10 +33,17 @@ def mark_downloaded(stage, user, when=None):
             slip_downloaded_at=when or timezone.now())
 
 
+def _slip_moment(stage, when=None):
+    """لحظه‌ی حواله: همین دانلود (when)، وگرنه آخرین دانلود، وگرنه زمان تکمیل مرحله، وگرنه الان."""
+    return when or stage.slip_downloaded_at or stage.completed_at or timezone.now()
+
+
 def slip_date(stage, when=None):
-    """تاریخ حواله: لحظه‌ی همین دانلود (when)، وگرنه آخرین دانلود تکنسین، وگرنه زمان تکمیل مرحله، وگرنه الان."""
-    value = when or stage.slip_downloaded_at or stage.completed_at or timezone.now()
-    return jalali_str(value, fmt="%Y/%m/%d")
+    return jalali_str(_slip_moment(stage, when), fmt="%Y/%m/%d")
+
+
+def slip_time(stage, when=None):
+    return jalali_str(_slip_moment(stage, when), fmt="%H:%M")
 
 
 def shipping_stage(project):
@@ -52,8 +59,9 @@ def slip_data(stage, when=None):
     address = (location.address_text or "").strip() if location else ""
     rows = [{"name": u.item.name, "qty": u.qty, "unit": u.item.get_unit_display()}
             for u in StageUsage.objects.filter(stage=stage).select_related("item").order_by("item__name", "pk")]
+    moment = _slip_moment(stage, when)   # تاریخ و ساعت از یک لحظه
     return {"party_name": party.name if party else BLANK, "project_code": project.code,
-            "address": address or BLANK, "rows": rows, "date": slip_date(stage, when),
+            "address": address or BLANK, "rows": rows, "date": slip_date(stage, moment), "time": slip_time(stage, moment),
             "warehouse": stage.warehouse.name if stage.warehouse_id else BLANK,
             "carrier": carrier_label(stage) or BLANK}
 

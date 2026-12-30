@@ -27,6 +27,16 @@ class Specialty(models.Model):
     def __str__(self):
         return self.name
 
+    def clean(self):
+        from core.capabilities import normalize_specialty_name
+        super().clean()
+        self.name = normalize_specialty_name(self.name)   # پیش از validate_unique در فرم ادمین
+
+    def save(self, *args, **kwargs):
+        from core.capabilities import normalize_specialty_name
+        self.name = normalize_specialty_name(self.name)
+        super().save(*args, **kwargs)
+
 
 class Location(TimeStampedModel):
     title = models.CharField(max_length=255, blank=True, verbose_name="عنوان مکان")

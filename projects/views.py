@@ -26,6 +26,9 @@ from .usage import stage_has_progress
 from .stage_ops import (
     can_upload_to_stage,
     add_stage_file,
+    can_access_stage_files,
+    can_delete_stage_file,
+    delete_stage_file,
     upload_requirement,
     complete_stage,
     cut_groups,
@@ -113,11 +116,21 @@ def _duration_hint(hours):
     return "ممکن است چند روز طول بکشد."
 
 
+def _party_name(project):
+    """طرف‌حساب نمایشی پروژه؛ همان قاعده‌ی «همه‌ی پروژه‌ها»."""
+    party = project.owner or project.partner
+    return party.name if party else "—"
+
+
+STAGE_PARTY_RELATED = ("project", "project__owner", "project__partner", "step_template")
+STAGE_PARTY_SEARCH = ["project__owner__name", "project__partner__name"]
+
+
 def _my_tasks_base_qs(request):
     return (ProjectStage.objects
             .filter(status=ProjectStage.Status.IN_PROGRESS, assigned_to=request.user)
             .exclude(project__status=Project.Status.CANCELLED)
-            .select_related("project", "step_template").order_by("project__name", "order"))
+            .select_related(*STAGE_PARTY_RELATED).order_by("project__name", "order"))
 
 
 def _my_tasks_table_context(request):
@@ -126,6 +139,7 @@ def _my_tasks_table_context(request):
             "url": reverse("projects:my_task_detail", args=[stage.id]),
             "cells": [
                 {"type": "text", "value": stage.project.name},
+                {"type": "muted", "value": _party_name(stage.project)},
                 {"type": "text", "value": stage.client_label or stage.title},
                 {"type": "badge", "value": "در حال انجام", "variant": "info"},
             ],
@@ -135,6 +149,7 @@ def _my_tasks_table_context(request):
         request, _my_tasks_base_qs(request),
         columns=[
             {"label": "پروژه", "sort_field": "project__name"},
+            {"label": "طرف‌حساب"},
             {"label": "مرحله", "sort_field": "title"},
             {"label": "وضعیت"},
         ],
@@ -144,7 +159,8 @@ def _my_tasks_table_context(request):
         param_prefix="mt_",
         empty_icon="check-circle", empty_text="فعلاً کار فعالی برای شما ثبت نشده.",
         list_url=reverse("projects:dashboard_my_tasks_table"),
-        search_fields=["project__name", "title", "client_label"],
+        search_fields=["project__name", "title", "client_label", *STAGE_PARTY_SEARCH],
+        search_placeholder="جستجو در پروژه، طرف‌حساب یا مرحله...",
     )
 
 
@@ -159,7 +175,7 @@ def _claimable_base_qs(request):
             .filter(status=ProjectStage.Status.IN_PROGRESS, candidate_users=request.user)
             .exclude(assigned_to=request.user)
             .exclude(project__status=Project.Status.CANCELLED)
-            .select_related("project", "step_template").distinct().order_by("project__name", "order"))
+            .select_related(*STAGE_PARTY_RELATED).distinct().order_by("project__name", "order"))
 
 
 def _claimable_table_context(request):
@@ -168,6 +184,7 @@ def _claimable_table_context(request):
             "url": reverse("projects:my_task_detail", args=[stage.id]),
             "cells": [
                 {"type": "text", "value": stage.project.name},
+                {"type": "muted", "value": _party_name(stage.project)},
                 {"type": "text", "value": stage.client_label or stage.title},
                 {"type": "muted", "value": jalali_str(stage.started_at, fmt="%Y/%m/%d %H:%M") if stage.started_at else "—"},
                 {"type": "badge", "value": "بدون مسئول ثابت", "variant": "warning"},
@@ -178,6 +195,7 @@ def _claimable_table_context(request):
         request, _claimable_base_qs(request),
         columns=[
             {"label": "پروژه", "sort_field": "project__name"},
+            {"label": "طرف‌حساب"},
             {"label": "مرحله", "sort_field": "title"},
             {"label": "تاریخ شروع", "sort_field": "started_at", "filter_key": "date",
              "filter_type": "date_range", "filter_field": "started_at"},
@@ -189,7 +207,8 @@ def _claimable_table_context(request):
         param_prefix="cl_",
         empty_icon="folder-kanban", empty_text="فعلاً کاری در استخر قابل‌برداشتن نیست.",
         list_url=reverse("projects:dashboard_claimable_table"),
-        search_fields=["project__name", "title", "client_label"],
+        search_fields=["project__name", "title", "client_label", *STAGE_PARTY_SEARCH],
+        search_placeholder="جستجو در پروژه، طرف‌حساب یا مرحله...",
     )
 
 
@@ -202,7 +221,7 @@ def dashboard_claimable_table(request):
 def _completed_base_qs(request):
     return ProjectStage.objects.filter(
         status=ProjectStage.Status.DONE, completed_by=request.user
-    ).select_related("project", "step_template").order_by("-completed_at")
+    ).select_related(*STAGE_PARTY_RELATED).order_by("-completed_at")
 
 
 def _completed_table_context(request):
@@ -211,6 +230,7 @@ def _completed_table_context(request):
             "url": reverse("projects:my_task_detail", args=[stage.id]) if stage.assigned_to_id == request.user.id else None,
             "cells": [
                 {"type": "text", "value": stage.project.name},
+                {"type": "muted", "value": _party_name(stage.project)},
                 {"type": "text", "value": stage.client_label or stage.title},
                 {"type": "muted", "value": jalali_str(stage.completed_at, fmt="%Y/%m/%d %H:%M")},
                 {"type": "badge", "value": "تکمیل شد", "variant": "success"},
@@ -221,6 +241,7 @@ def _completed_table_context(request):
         request, _completed_base_qs(request),
         columns=[
             {"label": "پروژه", "sort_field": "project__name"},
+            {"label": "طرف‌حساب"},
             {"label": "مرحله", "sort_field": "title"},
             {"label": "تاریخ تکمیل", "sort_field": "completed_at"},
             {"label": "وضعیت"},
@@ -231,7 +252,8 @@ def _completed_table_context(request):
         param_prefix="dn_",
         empty_icon="check-circle", empty_text="هنوز هیچ کاری را تکمیل نکرده‌اید.",
         list_url=reverse("projects:dashboard_completed_table"),
-        search_fields=["project__name", "title"],
+        search_fields=["project__name", "title", *STAGE_PARTY_SEARCH],
+        search_placeholder="جستجو در پروژه، طرف‌حساب یا مرحله...",
     )
 
 
@@ -242,7 +264,8 @@ def dashboard_completed_table(request):
 
 
 def _my_projects_base_qs(request):
-    return Project.objects.filter(created_by=request.user).order_by("-created_at")
+    return (Project.objects.filter(created_by=request.user)
+            .select_related("owner", "partner").order_by("-created_at"))
 
 
 def _my_projects_table_context(request):
@@ -255,9 +278,11 @@ def _my_projects_table_context(request):
             "url": reverse("projects:staff_project_overview", args=[project.id]),
             "cells": [
                 {"type": "text", "value": project.name},
+                {"type": "muted", "value": _party_name(project)},
                 {"type": "muted", "value": to_fa_digits(project.code)},
                 {"type": "muted", "value": to_fa_digits(f"{percent}٪")},
                 {"type": "badge", "value": project.get_status_display(), "variant": status_variant},
+                {"type": "muted", "value": jalali_str(project.created_at, fmt="%Y/%m/%d")},
             ],
         }
 
@@ -265,10 +290,13 @@ def _my_projects_table_context(request):
         request, _my_projects_base_qs(request),
         columns=[
             {"label": "پروژه", "sort_field": "name"},
+            {"label": "طرف‌حساب"},
             {"label": "کد", "sort_field": "code"},
             {"label": "پیشرفت"},
             {"label": "وضعیت", "sort_field": "status", "filter_key": "status", "filter_type": "select",
              "choices": Project.Status.choices},
+            {"label": "تاریخ ثبت", "sort_field": "created_at", "filter_key": "date",
+             "filter_type": "date_range", "filter_field": "created_at"},
         ],
         row_builder=row_builder,
         container_id="table-my-projects",
@@ -276,7 +304,8 @@ def _my_projects_table_context(request):
         param_prefix="pr_",
         empty_icon="folder-kanban", empty_text="هنوز پروژه‌ای ثبت نکرده‌اید.",
         list_url=reverse("projects:dashboard_my_projects_table"),
-        search_fields=["name", "code"],
+        search_fields=["name", "code", "owner__name", "partner__name"],
+        search_placeholder="جستجو در نام پروژه، کد یا طرف‌حساب...",
     )
 
 
@@ -402,7 +431,8 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
     )
     my_stage_ids = set()
     can_claim_any = can(user, "stages.assign")
-    invoice_exists = getattr(project, "invoice", None) is not None
+    stage_invoice = getattr(project, "invoice", None)
+    invoice_exists = stage_invoice is not None
     early_waiting = set(StageApproval.objects.filter(
         stage__project=project, stage__status=ProjectStage.Status.PENDING,
         decision=StageApproval.Decision.PENDING).values_list("stage_id", flat=True))
@@ -429,6 +459,8 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         s.transfer_locked = bool(s.is_mine and stage_has_progress(s))
         s.transfer_candidates = get_transfer_candidates(s) if (s.is_mine and not s.transfer_locked) else None
         s.can_upload = s.status == ProjectStage.Status.IN_PROGRESS and can_upload_to_stage(user, s)
+        s.can_delete_files = (bool(s.file_list or s.kind == StageKind.GCODE)
+                              and can_delete_stage_file(user, s))
         s.upload_req = upload_requirement(s)
         s.file_upload_url = reverse("projects:stage_file_upload", args=[s.id])
         s.is_gcode = s.kind == StageKind.GCODE
@@ -474,13 +506,15 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
         "schedule": delivery_schedule.staff_context(user, project, stages),
         "move_current": move_current,
         "move_options": move_options,
+        "stage_invoice": stage_invoice,
         **_management_context(project, stages),
     })
 
 
 @login_required
 def staff_project_overview(request, project_id):
-    project = get_object_or_404(Project, id=project_id)
+    project = get_object_or_404(
+        Project.objects.select_related("created_by", "owner", "partner", "location"), id=project_id)
     return _render_staff_project_view(request, project)
 
 
@@ -724,6 +758,23 @@ def stage_file_upload(request, stage_id):
     except ValueError as e:
         return JsonResponse({"ok": False, "error": str(e)}, status=400)
     return JsonResponse({"ok": True, "id": f.id, "name": f.display_name})
+
+
+@login_required
+@require_POST
+def stage_file_delete(request, file_id):
+    record = get_object_or_404(ProjectFile.objects.select_related("stage__project"), pk=file_id)
+    stage = record.stage
+    if not can_access_stage_files(request.user, stage):
+        raise Http404
+    back = reverse("projects:staff_project_overview", args=[stage.project_id]) + f"#stage-{stage.pk}"
+    try:
+        name = delete_stage_file(file_id=record.pk, actor=request.user)
+    except ValueError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, f"فایل «{name}» حذف شد.")
+    return redirect_next(request, back)
 
 
 @login_required

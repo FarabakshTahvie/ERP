@@ -21,6 +21,7 @@ class Command(BaseCommand):
         parser.add_argument("--margin", default="", help="درصد سود سراسری؛ فقط اگر قانون سراسری فعالی نباشد ساخته می‌شود")
 
     def handle(self, *args, **opts):
+        call_command("fix_specialty_names", apply=True, stdout=self.stdout)   # پیش از get_or_create تا تکراری ساخته نشود
         for name in SPECIALTIES:
             Specialty.objects.get_or_create(name=name)
 
