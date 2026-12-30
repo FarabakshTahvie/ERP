@@ -77,7 +77,7 @@ SMS_PATTERNS = {
     },
     # قالب هنوز در sms.ir ساخته نشده. فقط کد عددی را در pattern_code بگذارید.
     "delivery_schedule_request": {
-        "pattern_code": "",
+        "pattern_code": "194604",
         "parameters": ["PROJECT", "LINK"],
         "reference_text": (
             "مونتاژ پروژه %PROJECT% تمام شد.\n"
