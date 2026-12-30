@@ -639,6 +639,57 @@
   .fb-banner-dot:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 0; }
 }
 
+/* ---------- آمار مالی: پرش بخش‌ها، خط «بازه»، نمودار ستونی، رتبه‌بندی و کارت کلیک‌پذیر ---------- */
+@layer components {
+  .fb-stats-jump {
+    position: sticky; top: calc(3.5rem + 1px); z-index: 20;
+    display: flex; flex-wrap: nowrap; gap: .25rem; min-width: 0; overflow-x: auto;
+    padding-block: .5rem; background: var(--color-base-200); border-bottom: 1px solid var(--fb-line);
+    scrollbar-width: thin;
+  }
+  .fb-stats-section { display: flex; flex-direction: column; gap: .75rem; min-width: 0; scroll-margin-top: calc(7rem + 1px); }
+  .fb-scope {
+    display: flex; align-items: center; gap: .5rem; font-size: .75rem; font-weight: 600;
+    color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  }
+  .fb-scope::after { content: ""; flex: 1; height: 1px; background: var(--fb-line); }
+
+  .fb-legend { display: flex; gap: .75rem; font-size: .75rem; }
+  .fb-legend span { display: inline-flex; align-items: center; gap: .375rem; }
+  .fb-key { display: inline-block; width: .625rem; height: .625rem; border-radius: var(--radius-selector); }
+
+  .fb-bars { display: flex; align-items: flex-end; gap: .5rem; min-width: 0; }
+  .fb-bars-col { display: flex; flex-direction: column; gap: .375rem; flex: 1 1 0; min-width: 0; }
+  .fb-bars-pair {
+    display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 12rem;
+    border-top: 1px dashed var(--fb-line); border-bottom: 1px solid var(--fb-line);
+  }
+  .fb-bar { flex: 1 1 0; max-width: 1rem; border-radius: var(--radius-selector) var(--radius-selector) 0 0; }
+  .fb-bar-quiet, .fb-key-quiet { background: color-mix(in oklab, var(--color-base-content) 22%, transparent); }
+  .fb-bar-lead, .fb-key-lead { background: var(--color-primary); }
+  .fb-bars-label {
+    font-size: .6875rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: color-mix(in oklab, var(--color-base-content) 60%, transparent);
+  }
+  @media (max-width: 47.99rem) { .fb-bars-older { display: none; } }
+
+  .fb-rank { display: flex; flex-direction: column; gap: .625rem; list-style: none; margin: 0; padding: 0; }
+  .fb-meter {
+    height: .25rem; overflow: hidden; border-radius: var(--radius-selector);
+    background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  }
+  .fb-meter > span { display: block; height: 100%; background: color-mix(in oklab, var(--color-base-content) 32%, transparent); }
+  .fb-rank:not(.fb-rank--flat) > li:first-child .fb-meter > span { background: var(--color-primary); }
+
+  a.fb-card-link > .fb-card { height: 100%; transition: border-color .15s; }
+  a.fb-card-link:hover > .fb-card,
+  div.fb-card-link:hover { border-color: color-mix(in oklab, var(--color-primary) 35%, transparent); }
+  .fb-stretched { position: absolute; inset: 0; border-radius: var(--radius-box); }
+  a.fb-card-link:focus-visible, .fb-stretched:focus-visible {
+    outline: 2px solid var(--color-primary); outline-offset: 2px; border-radius: var(--radius-box);
+  }
+}
+
 /* ------------------------------------------------------------
    ابزارهای قدیمی (رفتارشان حفظ شده)
    ------------------------------------------------------------ */

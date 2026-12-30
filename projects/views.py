@@ -24,7 +24,7 @@ from catalog.models import Service, Item, ServiceBOM
 from .models import Project, ProjectStage, StageApproval, StageKind, ProjectFile, FileGroup, StageConfirmation
 from .usage import stage_has_progress
 from .stage_ops import (
-    can_upload_to_stage,
+    can_add_stage_file,
     add_stage_file,
     can_access_stage_files,
     can_delete_stage_file,
@@ -458,7 +458,7 @@ def _render_staff_project_view(request, project, highlight_stage_id=None):
             my_stage_ids.add(s.id)
         s.transfer_locked = bool(s.is_mine and stage_has_progress(s))
         s.transfer_candidates = get_transfer_candidates(s) if (s.is_mine and not s.transfer_locked) else None
-        s.can_upload = s.status == ProjectStage.Status.IN_PROGRESS and can_upload_to_stage(user, s)
+        s.can_upload = s.status == ProjectStage.Status.IN_PROGRESS and can_add_stage_file(user, s)
         s.can_delete_files = (bool(s.file_list or s.kind == StageKind.GCODE)
                               and can_delete_stage_file(user, s))
         s.upload_req = upload_requirement(s)
@@ -750,7 +750,7 @@ def my_task_claim(request, stage_id):
 @require_POST
 def stage_file_upload(request, stage_id):
     stage = get_object_or_404(ProjectStage.objects.select_related("project", "step_template"), pk=stage_id)
-    if not can_upload_to_stage(request.user, stage):
+    if not can_add_stage_file(request.user, stage):
         return JsonResponse({"ok": False, "error": "شما اجازه‌ی ارسال فایل در این مرحله را ندارید."}, status=403)
     try:
         f = add_stage_file(stage=stage, uploaded=request.FILES.get("file"), uploader=request.user,

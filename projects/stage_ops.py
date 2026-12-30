@@ -34,6 +34,14 @@ def can_upload_to_stage(user, stage):
     )
 
 
+def can_add_stage_file(user, stage):
+    """فقط «افزودن» فایل و گروه جی‌کد: افراد can_upload_to_stage به‌علاوه‌ی دارنده‌ی stage_files.upload_any.
+    حذف فایل و تیک برش عمداً روی can_upload_to_stage می‌مانند."""
+    if not user.is_authenticated:
+        return False
+    return bool(can_upload_to_stage(user, stage) or can(user, "stage_files.upload_any"))
+
+
 def parse_cut_count(raw):
     text = str(raw if raw is not None else "").strip().translate(_FA_TO_EN)
     if not text.isdigit() or not (1 <= int(text) <= MAX_CUTS):
@@ -101,7 +109,7 @@ def _group_for(stage, raw):
 def add_stage_file(*, stage, uploaded, uploader, cut_count_raw=None, group_id=None):
     if stage.project.status == Project.Status.CANCELLED:
         raise ValueError("این پروژه لغو شده است.")
-    if not can_upload_to_stage(uploader, stage):
+    if not can_add_stage_file(uploader, stage):
         raise ValueError("شما اجازه‌ی ارسال فایل در این مرحله را ندارید.")
     if uploaded is None:
         raise ValueError("فایلی ارسال نشده است.")
@@ -233,7 +241,7 @@ def create_group(*, stage, title, actor):
         raise ValueError("گروه‌بندی فقط برای مرحله‌ی جی‌کدگیری است.")
     if locked.project.status == Project.Status.CANCELLED:
         raise ValueError("این پروژه لغو شده است.")
-    if not can_upload_to_stage(actor, locked):
+    if not can_add_stage_file(actor, locked):
         raise ValueError("شما اجازه‌ی ساخت گروه در این مرحله را ندارید.")
     if locked.status != ProjectStage.Status.IN_PROGRESS:
         raise ValueError("گروه فقط در مرحله‌ی «در حال انجام» ساخته می‌شود.")

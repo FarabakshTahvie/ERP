@@ -1,0 +1,20 @@
+{% load custom_tags %}
+<div class="fb-card fb-pad flex flex-col gap-3 min-w-0">
+    <h3 class="fb-section-title">{{ title }}</h3>
+    {% if rows %}
+    <ul class="fb-rank{% if flat %} fb-rank--flat{% endif %}">
+        {% for r in rows %}
+        <li class="flex flex-col gap-1 min-w-0">
+            <div class="flex items-baseline justify-between gap-2 min-w-0">
+                {% if r.url %}<a href="{{ r.url }}" class="link link-hover text-sm min-w-0 break-words">{{ r.label }}</a>
+                {% else %}<span class="text-sm min-w-0 break-words">{{ r.label }}</span>{% endif %}
+                <span class="text-xs fb-muted shrink-0"><span class="font-technical font-semibold text-base-content">{{ r.value|intcomma_fa }}</span> {{ unit }}</span>
+            </div>
+            <div class="fb-meter" aria-hidden="true"><span style="width: {{ r.percent }}%"></span></div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="fb-empty">داده‌ای برای نمایش نیست</p>
+    {% endif %}
+</div>

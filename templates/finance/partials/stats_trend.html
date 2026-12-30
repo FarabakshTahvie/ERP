@@ -1,0 +1,53 @@
+{% load custom_tags %}
+<figure class="fb-card fb-pad flex flex-col gap-3 min-w-0">
+    <figcaption class="flex items-center justify-between gap-3 flex-wrap">
+        <span class="fb-legend">
+            <span><i class="fb-key fb-key-quiet" aria-hidden="true"></i>فروش</span>
+            <span><i class="fb-key fb-key-lead" aria-hidden="true"></i>دریافت</span>
+        </span>
+        <span class="text-xs fb-muted">سقف نمودار: <span class="font-technical">{{ trend.peak|intcomma_fa }}</span> تومان</span>
+    </figcaption>
+
+    {% if trend.peak %}
+    <div class="fb-bars" role="img" aria-label="فروش و دریافت ماهانه؛ اعداد دقیق در جدول زیر نمودار">
+        {% for m in trend.months %}
+        <div class="fb-bars-col{% if m.older %} fb-bars-older{% endif %}"
+             title="{{ m.label }} {{ m.year_label }}: فروش {{ m.sales|intcomma_fa }}، دریافت {{ m.collected|intcomma_fa }} تومان">
+            <div class="fb-bars-pair">
+                <span class="fb-bar fb-bar-quiet" style="height: {{ m.sales_pct }}%"></span>
+                <span class="fb-bar fb-bar-lead" style="height: {{ m.collected_pct }}%"></span>
+            </div>
+            <span class="fb-bars-label">{{ m.label }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="fb-empty">در ۱۲ ماه اخیر فروش یا دریافتی ثبت نشده</p>
+    {% endif %}
+
+    <details class="fb-more">
+        <summary>جدول اعداد ۱۲ ماه</summary>
+        <div class="overflow-x-auto">
+            <table class="table table-sm">
+                <thead>
+                    <tr class="text-xs fb-muted">
+                        <th class="font-medium">ماه</th>
+                        <th class="font-medium">فروش</th>
+                        <th class="font-medium">دریافت</th>
+                        <th class="font-medium">خرید</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for m in trend.rows %}
+                    <tr>
+                        <td class="whitespace-nowrap">{{ m.label }} {{ m.year_label }}</td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ m.sales|intcomma_fa }}</span></td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ m.collected|intcomma_fa }}</span></td>
+                        <td class="whitespace-nowrap"><span class="font-technical">{{ m.purchases|intcomma_fa }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+</figure>
