@@ -1,0 +1,7 @@
+{% load custom_tags %}
+<div class="fb-card fb-pad min-w-0">
+    <div class="fb-stat-value font-technical"{% if hook %} data-stat="{{ hook }}"{% endif %}>{{ value|intcomma_fa }}</div>
+    <div class="fb-stat-label">{{ label }}</div>
+    {% if count is not None %}<div class="fb-hint mt-1">{{ count|intcomma_fa }} {{ count_unit }}</div>{% endif %}
+    {% if note %}<div class="fb-hint mt-1">{{ note }}</div>{% endif %}
+</div>

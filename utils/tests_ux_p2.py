@@ -17,6 +17,7 @@ OFFICE = COMMON | {
     "finance:accounting_overview", "projects:visit_requests", "projects:list", "dashboard:suspended",
     "finance:orders_list", "finance:payments_review", "people:customers", "finance:accounting_sales",
     "finance:accounting_reports", "finance:accounting_periods", "finance:accounting_inventory",
+    "finance:accounting_stats",
     "finance:accounting_purchases", "tasks:list", "people:staff", "notifications:broadcast_form",
     "finance:bank_cards", "locations:list", "filemanager:list",
 }

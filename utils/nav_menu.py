@@ -47,6 +47,7 @@ NAV_GROUPS = (
         Link("پرداخت‌ها و چک‌ها", "finance:payments_review", "payments.review", "credit-card", badge="payments"),
         Link("مشتریان", "people:customers", "people.view", "briefcase"),
         Link("فروش کالا", "finance:accounting_sales", "accounting.access", "tag"),
+        Link("آمار مالی", "finance:accounting_stats", "accounting.access", "activity"),
         Link("گزارش‌ها", "finance:accounting_reports", "accounting.access", "bar-chart-3"),
         Link("قفل ماه‌ها", "finance:accounting_periods", "periods.lock", "lock"),
     )),

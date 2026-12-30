@@ -111,6 +111,7 @@ CAPABILITIES = {
     # --- فایل مرحله ---
     "stage_files.delete": lambda f: f.manager or f.employee,   # دروازه‌ی کلی؛ شرط خودِ مرحله در projects/stage_ops
     "stage_files.delete_done": _manager,                       # حذف از مرحله‌ی تکمیل‌شده یا پروژه‌ی لغوشده
+    "stage_files.upload_any": _manager_or_accountant,          # افزودن فایل و گروه در هر مرحله‌ی «در حال انجام»؛ حذف را باز نمی‌کند
     # --- پوسته‌ی کارکنان (منو، کشو و «ثبت جدید») ---
     "staff.nav": lambda f: f.manager or f.employee,
 }

@@ -27,20 +27,28 @@
 
     <section class="flex flex-col gap-3">
         <h2 class="fb-section-title">مالی (این ماه)</h2>
+        {% nav_url 'finance:accounting_stats' as stats_url %}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {% include "finance/partials/stat_card.html" with label="فروش (فاکتور صادرشده)" value=stats.sales tone="" hint="" %}
-            {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تاییدشده)" value=stats.collected tone="text-success" hint="" %}
-            <div class="fb-card fb-pad min-w-0">
+            <a href="{{ stats_url }}&amp;period=this_month#sales" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="فروش (فاکتور صادرشده)" value=stats.sales tone="" hint="" %}
+            </a>
+            <a href="{{ stats_url }}&amp;period=this_month#collections" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="دریافت‌شده (تاییدشده)" value=stats.collected tone="text-success" hint="" %}
+            </a>
+            <div class="fb-card fb-card-link fb-pad relative min-w-0">
+                <a href="{{ stats_url }}&amp;period=this_month#receivables" class="fb-stretched" aria-label="آمار مانده‌ی بدهی مشتریان"></a>
                 <div class="fb-stat-value font-technical text-warning">{{ stats.receivable|intcomma_fa }}</div>
                 <div class="fb-stat-label">مانده‌ی بدهی مشتریان</div>
                 <div class="fb-hint mt-1">
                     کل زمان؛ به بازه وابسته نیست.
                     {% if stats.held_receivable %}
-                    <span class="block mt-0.5">به‌علاوه‌ی {{ stats.held_receivable|intcomma_fa }} تومان مانده‌ی پروژه‌های معلق و لغو‌شده (خارج از این عدد) — <a href="{% url 'dashboard:suspended' %}" class="link link-primary">مشاهده</a></span>
+                    <span class="block mt-0.5">به‌علاوه‌ی {{ stats.held_receivable|intcomma_fa }} تومان مانده‌ی پروژه‌های معلق و لغو‌شده (خارج از این عدد) — <a href="{% url 'dashboard:suspended' %}" class="link link-primary relative z-10">مشاهده</a></span>
                     {% endif %}
                 </div>
             </div>
-            {% include "finance/partials/stat_card.html" with label="ارزش فعلی موجودی انبار" value=stats.stock_value tone="" hint="کل زمان." %}
+            <a href="{{ stats_url }}&amp;period=this_month#inventory" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stat_card.html" with label="ارزش فعلی موجودی انبار" value=stats.stock_value tone="" hint="کل زمان." %}
+            </a>
         </div>
         <p class="text-xs fb-muted">پروژه‌های معلق و لغو‌شده در این اعداد نیستند؛ آمارشان در صفحه‌ی <a href="{% url 'dashboard:suspended' %}" class="link link-primary">پروژه‌های معلق</a> است.</p>
     </section>

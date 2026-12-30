@@ -188,6 +188,53 @@ def get_customer_aging_data(party, today=None):
     return summary, rows
 
 
+def company_aging_summary(*, exclude_project_ids=(), today=None):
+    """سن بدهی کل شرکت؛ همان قاعده‌ی get_customer_aging_data روی همه‌ی طرف‌حساب‌ها.
+    خروجی هم‌شکل summary همان تابع است تا partial سن بدهی دوباره استفاده شود."""
+    today = today or timezone.localdate()
+    rows = (
+        debt_invoices(Invoice.objects.all())
+        .exclude(status=Invoice.Status.PAID)
+        .exclude(project_id__in=list(exclude_project_ids))
+        .values_list("total_amount", "paid_amount", "due_date", "issue_date")
+    )
+    amounts = {k: ZERO for k in BUCKET_ORDER}
+    counts = {k: 0 for k in BUCKET_ORDER}
+    overdue_count = 0
+    for total, paid, due_date, issue_date in rows:
+        remaining = total - paid
+        if remaining <= 0:
+            continue
+        base = due_date or issue_date
+        delta = (today - base).days if base else 0
+        bucket = _bucket_for_delta(delta)
+        amounts[bucket] += remaining
+        counts[bucket] += 1
+        overdue_count += int(delta > 0)
+
+    total_outstanding = sum(amounts.values(), ZERO)
+    percents = _bucket_percents(amounts, total_outstanding)
+    return {
+        "total_outstanding": total_outstanding,
+        "overdue": total_outstanding - amounts["current"],
+        "invoice_count": sum(counts.values()),
+        "overdue_count": overdue_count,
+        "buckets": [
+            {
+                "key": k,
+                "label": BUCKET_LABELS[k],
+                "amount": amounts[k],
+                "percent": percents[k],
+                "count": counts[k],
+                "variant": BUCKET_VARIANTS[k],
+                "bar_class": BUCKET_BAR_CLASSES[k],
+                "has_amount": amounts[k] > 0,
+            }
+            for k in BUCKET_ORDER
+        ],
+    }
+
+
 def customer_financial_snapshot(party, today=None):
     """تصویر واحد مالی مشتری برای مرکز مشتریان، پرونده طرف‌حساب و صورت‌حساب PDF."""
     live_invoices = party.invoices.exclude(status=Invoice.Status.CANCELLED)

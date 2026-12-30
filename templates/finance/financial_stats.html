@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% load custom_tags %}
+{% block title %}آمار مالی | فرابخش{% endblock %}
+{% block content %}
+<div class="fb-page fb-page--lg">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <h1 class="fb-page-title">آمار مالی</h1>
+            <p class="fb-page-sub">{% if error_msg %}بازه‌ی نامعتبر{% elif range_label %}{{ range_label }}{% else %}همه‌ی زمان‌ها{% endif %}؛ مبلغ‌ها به تومان</p>
+        </div>
+        <a href="{% url 'finance:accounting_reports' %}" class="btn btn-soft btn-sm">{% icon "file-text" "w-4 h-4" %} گزارش‌ها و خروجی</a>
+    </div>
+
+    <div class="fb-card fb-pad flex flex-col gap-3">
+        <div class="flex flex-wrap gap-2" role="group" aria-label="بازه‌ی آمار">
+            {% for p in period_links %}
+            <a href="{{ p.url }}" class="btn btn-sm {% if period == p.key %}btn-primary{% else %}btn-soft{% endif %}"{% if period == p.key %} aria-current="true"{% endif %}>{{ p.label }}</a>
+            {% endfor %}
+        </div>
+        <form method="get" class="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="period" value="custom">
+            {% next_field %}
+            <div class="fb-field">
+                <label class="fb-label" for="st-start">از تاریخ</label>
+                <input type="text" id="st-start" name="start_date" value="{{ start_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
+            </div>
+            <div class="fb-field">
+                <label class="fb-label" for="st-end">تا تاریخ</label>
+                <input type="text" id="st-end" name="end_date" value="{{ end_date }}" data-jalali-date data-clearable dir="ltr" inputmode="none" autocomplete="off" class="input input-sm w-36 font-technical">
+            </div>
+            <button type="submit" class="btn btn-soft btn-sm">نمایش بازه</button>
+        </form>
+    </div>
+
+    {% if error_msg %}
+    <div role="alert" class="alert alert-soft alert-error">
+        {% icon "alert-triangle" "w-4 h-4 shrink-0" %}<span class="text-sm">{{ error_msg }}</span>
+    </div>
+    {% else %}
+
+    {% include "finance/partials/integrity_alert.html" %}
+
+    <nav class="fb-stats-jump" aria-label="بخش‌های آمار">
+        {% for anchor, label in sections %}
+        <a href="#{{ anchor }}" class="btn btn-ghost btn-sm shrink-0">{{ label }}</a>
+        {% endfor %}
+    </nav>
+
+    {# ---------- خلاصه ---------- #}
+    <section id="summary" class="fb-stats-section">
+        <h2 class="fb-section-title">خلاصه</h2>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% for h in headline %}
+            <a href="#{{ h.anchor }}" class="fb-card-link block min-w-0">
+                <div class="fb-card fb-pad min-w-0">
+                    <div class="fb-stat-value font-technical" data-stat="total-{{ h.key }}">{{ h.value|intcomma_fa }}</div>
+                    <div class="fb-stat-label">{{ h.label }}</div>
+                    {% if h.previous is not None %}<div class="fb-hint mt-1">دوره‌ی قبل: <span class="font-technical">{{ h.previous|intcomma_fa }}</span></div>{% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        <p class="fb-hint">پروژه‌های معلق و لغوشده در فروش، دریافت، مانده‌ی پروژه و هزینه‌ها حساب نمی‌شوند</p>
+    </section>
+
+    {# ---------- روند ---------- #}
+    <section id="trend" class="fb-stats-section">
+        <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "activity" "w-4 h-4" %} روند ۱۲ ماه اخیر</h2>
+        {% include "finance/partials/stats_trend.html" %}
+    </section>
+
+    {# ---------- فروش پروژه ---------- #}
+    <section id="sales" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "receipt" "w-4 h-4" %} فروش پروژه‌ها</h2>
+            <a href="{% url 'finance:accounting_projects' %}" class="btn btn-ghost btn-sm">وضعیت مالی پروژه‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش پروژه (فاکتور صادرشده)" value=flows.sales hook="project-sales" %}
+            {% include "finance/partials/stats_card.html" with label="تعداد فاکتور صادرشده" value=sales.count %}
+            {% include "finance/partials/stats_card.html" with label="میانگین هر فاکتور" value=sales.average %}
+            {% include "finance/partials/stats_card.html" with label="جمع تخفیف‌ها" value=sales.discounts %}
+            {% include "finance/partials/stats_card.html" with label="مبلغ فاکتورهای لغوشده" value=sales.cancelled.total count=sales.cancelled.count count_unit="فاکتور" %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="پیش‌فاکتور و قطعی" rows=sales.documents flat=True unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="به تفکیک نوع ردیف" rows=sales.by_type unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="پرفروش‌ترین خدمات" rows=sales.top_services unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- دریافتی ---------- #}
+    <section id="collections" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "banknote" "w-4 h-4" %} دریافتی‌ها</h2>
+            <a href="{% url 'finance:payments_review' %}" class="btn btn-ghost btn-sm">پرداخت‌ها و چک‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="دریافت پروژه (تاییدشده)" value=flows.collected hook="project-collected" %}
+            {% include "finance/partials/stats_card.html" with label="دریافت فروش کالا" value=flows.goods_collected %}
+            {% include "finance/partials/stats_card.html" with label="پرداخت‌های ردشده" value=collections.rejected.total count=collections.rejected.count count_unit="پرداخت" %}
+            {% include "finance/partials/stats_card.html" with label="اعتباری تاییدشده" value=collections.credit.total count=collections.credit.count count_unit="مورد" note="در دریافتی حساب نمی‌شود" %}
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="پرداخت پروژه منتظر تأیید" value=collections.pending.total count=collections.pending.count count_unit="پرداخت" %}
+            {% include "finance/partials/stats_card.html" with label="اعلام پرداخت کالا منتظر تأیید" value=collections.claims.total count=collections.claims.count count_unit="اعلام" %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="روش دریافت پروژه (در این بازه)" rows=collections.project_methods unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="روش دریافت فروش کالا (در این بازه)" rows=collections.goods_methods unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- مانده و چک ---------- #}
+    <section id="receivables" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "clock" "w-4 h-4" %} مانده‌ها، سن بدهی و چک</h2>
+            <a href="{% url 'people:customers' %}?tab=debtors" class="btn btn-ghost btn-sm">فهرست بدهکاران {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی بدهی مشتریان پروژه" value=flows.receivable hook="receivable" %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی فروش کالا" value=flows.goods_receivable %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی پروژه‌های معلق و لغوشده" value=flows.held_receivable note="خارج از مانده‌ی بالا" %}
+            {% include "finance/partials/stats_card.html" with label="فاکتورهای سررسیدگذشته" value=receivables.overdue.total count=receivables.overdue.count count_unit="فاکتور" %}
+            {% include "finance/partials/stats_card.html" with label="پیش‌فاکتورهای تاییدنشده" value=receivables.unconfirmed.total count=receivables.unconfirmed.count count_unit="سند" note="بدهی حساب نمی‌شود" %}
+            {% include "finance/partials/stats_card.html" with label="پیش‌فاکتورهای مهلت‌گذشته" value=receivables.expired.total count=receivables.expired.count count_unit="سند" %}
+            {% include "finance/partials/stats_card.html" with label="چک‌های در جریان" value=receivables.cheques_active.total count=receivables.cheques_active.count count_unit="چک" %}
+            {% include "finance/partials/stats_card.html" with label="چک نزدیک یا گذشته از سررسید" value=receivables.cheques_soon.total count=receivables.cheques_soon.count count_unit="چک" %}
+            {% include "finance/partials/stats_card.html" with label="چک‌های برگشتی" value=receivables.cheques_bounced.total count=receivables.cheques_bounced.count count_unit="چک" %}
+        </div>
+        <p class="fb-hint">سررسیدگذشته یعنی بیش از {{ receivables.overdue_days|fa_digits }} روز از سررسید یا صدور گذشته؛ آمار چک همه‌ی پروژه‌ها را دارد</p>
+        {% include "finance/partials/customer_aging_breakdown.html" with aging_summary=receivables.aging %}
+        {% include "finance/partials/stats_ranked.html" with title="چک‌های در جریان بر پایه‌ی سررسید" rows=receivables.cheque_windows flat=True unit="تومان" %}
+    </section>
+
+    {# ---------- پروژه‌ها ---------- #}
+    <section id="projects" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "folder-kanban" "w-4 h-4" %} پروژه‌ها</h2>
+            <a href="{% url 'dashboard:suspended' %}" class="btn btn-ghost btn-sm">معلق و لغوشده {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش منهای هزینه‌های ثبت‌شده (بعد از تسویه)" value=flows.final_result note="دستمزد و هر هزینه‌ی ثبت‌نشده در آن نیست" %}
+            {% include "finance/partials/stats_card.html" with label="پروژه‌ی تسویه‌شده" value=flows.final_count %}
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش پروژه‌های در حال اجرا" value=projects.running.revenue count=projects.running.count count_unit="پروژه" %}
+            {% include "finance/partials/stats_card.html" with label="دریافتی پروژه‌های در حال اجرا" value=projects.running.paid %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی فاکتور در حال اجرا" value=projects.running.remaining note="شامل تاییدنشده‌ها" %}
+            {% include "finance/partials/stats_card.html" with label="هزینه‌ی ثبت‌شده‌ی در حال اجرا" value=projects.running.actual_cost note="کالای انبار و هزینه‌های دستی" %}
+            {% include "finance/partials/stats_card.html" with label="فروش منهای هزینه‌های ثبت‌شده (موقت)" value=projects.running.net_result note="هزینه‌ی ثبت‌نشده در آن نیست" %}
+            {% include "finance/partials/stats_card.html" with label="فروش پروژه‌های معلق" value=projects.suspended.revenue count=projects.suspended.count count_unit="پروژه" %}
+            {% include "finance/partials/stats_card.html" with label="دریافتی پروژه‌های لغوشده" value=projects.cancelled.paid count=projects.cancelled.count count_unit="پروژه" %}
+            {% include "finance/partials/stats_card.html" with label="منتظر پیش‌فاکتور" value=projects.proforma_waiting %}
+            {% include "finance/partials/stats_card.html" with label="منتظر بازبینی نهایی" value=projects.final_review_waiting %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="وضعیت پروژه‌ها" rows=projects.statuses flat=True unit="پروژه" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین مانده‌ی فاکتور" rows=projects.top_remaining unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- هزینه‌ها ---------- #}
+    <section id="costs" class="fb-stats-section">
+        <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "coins" "w-4 h-4" %} هزینه‌های ثبت‌شده</h2>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="جمع هزینه‌های دستی پروژه‌ها" value=costs.total count=costs.count count_unit="مورد" %}
+            <div class="lg:col-span-2 min-w-0">
+                {% include "finance/partials/stats_ranked.html" with title="به تفکیک نوع هزینه" rows=costs.kinds unit="تومان" %}
+            </div>
+        </div>
+    </section>
+
+    {# ---------- فروش کالا ---------- #}
+    <section id="goods" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "tag" "w-4 h-4" %} فروش کالا و سفارش‌ها</h2>
+            <span class="flex flex-wrap gap-2">
+                <a href="{% url 'finance:accounting_sales' %}" class="btn btn-ghost btn-sm">فروش‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+                <a href="{% url 'finance:orders_list' %}" class="btn btn-ghost btn-sm">سفارش‌ها {% icon "chevron-left" "w-4 h-4" %}</a>
+            </span>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="فروش کالا" value=flows.goods_sales count=goods.count count_unit="فروش" %}
+            {% include "finance/partials/stats_card.html" with label="تحویل‌شده" value=goods.delivered %}
+            {% include "finance/partials/stats_card.html" with label="بهای انبار اقلام تحویل‌شده" value=goods.delivered_cost %}
+            {% include "finance/partials/stats_card.html" with label="فروش لغوشده" value=goods.cancelled %}
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="منتظر تحویل" value=goods.waiting_delivery %}
+            <div class="lg:col-span-2 min-w-0">
+                {% include "finance/partials/stats_ranked.html" with title="وضعیت سفارش‌های محصول" rows=goods.orders flat=True unit="سفارش" %}
+            </div>
+        </div>
+        {% include "finance/partials/stats_ranked.html" with title="پرفروش‌ترین کالاها (در این بازه)" rows=goods.top_items unit="تومان" %}
+    </section>
+
+    {# ---------- انبار ---------- #}
+    <section id="inventory" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "package" "w-4 h-4" %} انبار</h2>
+            <span class="flex flex-wrap items-center gap-2">
+                {% if integrity.diff != 0 or integrity.unclassified_in != 0 %}
+                <span class="fb-badge fb-badge-warning">موجودی ناهم‌خوان</span>
+                {% else %}
+                <span class="fb-badge fb-badge-success">موجودی هم‌خوان</span>
+                {% endif %}
+                <a href="{% url 'finance:accounting_stock' %}" class="btn btn-ghost btn-sm">حرکات انبار {% icon "chevron-left" "w-4 h-4" %}</a>
+            </span>
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="ارزش فعلی موجودی انبار" value=flows.stock_value hook="stock-value" %}
+            <a href="{% url 'finance:accounting_inventory' %}?st_f_low=1" class="fb-card-link block min-w-0">
+                {% include "finance/partials/stats_card.html" with label="کالای رو به اتمام" value=inventory.low_stock %}
+            </a>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="ارزش به تفکیک انبار" rows=inventory.warehouses unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="ارزش به تفکیک دسته" rows=inventory.categories unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین سرمایه در کالا" rows=inventory.top_items unit="تومان" %}
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        {% include "finance/partials/stats_ranked.html" with title="ارزش حرکت‌های انبار" rows=inventory.movements flat=True unit="تومان" %}
+        <p class="fb-hint">از «مصرف و خروج»، <span class="font-technical">{{ flows.consumption_unlinked|intcomma_fa }}</span> تومان به هیچ پروژه‌ای وصل نیست</p>
+    </section>
+
+    {# ---------- خرید ---------- #}
+    <section id="purchases" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "file-text" "w-4 h-4" %} خرید</h2>
+            <a href="{% url 'finance:accounting_purchases' %}" class="btn btn-ghost btn-sm">همه‌ی خریدها {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {% include "finance/partials/stats_card.html" with label="خرید کالا" value=flows.purchases %}
+            {% include "finance/partials/stats_card.html" with label="سند خرید" value=purchases.documents %}
+            {% include "finance/partials/stats_card.html" with label="ردیف خرید" value=purchases.lines %}
+            {% include "finance/partials/stats_card.html" with label="میانگین هر سند" value=purchases.average %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="بزرگ‌ترین تأمین‌کننده‌ها" rows=purchases.suppliers unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین خرید کالا" rows=purchases.top_items unit="تومان" %}
+        </div>
+    </section>
+
+    {# ---------- مشتریان ---------- #}
+    <section id="customers" class="fb-stats-section">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="fb-section-title inline-flex items-center gap-2">{% icon "users" "w-4 h-4" %} مشتریان</h2>
+            <a href="{% url 'people:customers' %}" class="btn btn-ghost btn-sm">همه‌ی مشتریان {% icon "chevron-left" "w-4 h-4" %}</a>
+        </div>
+        <h3 class="fb-scope">تا این لحظه</h3>
+        <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی بدهکاران" value=customers.total_outstanding count=customers.debtors_count count_unit="مشتری" note="شامل پروژه‌های معلق، مثل مرکز مشتریان" %}
+            {% include "finance/partials/stats_card.html" with label="مانده‌ی گذشته از موعد" value=customers.total_overdue count=customers.overdue_debtors_count count_unit="مشتری" %}
+            {% include "finance/partials/stats_card.html" with label="مشتری بالاتر از سقف اعتبار" value=customers.over_limit %}
+        </div>
+        <h3 class="fb-scope">در این بازه</h3>
+        <div class="grid grid-cols-2 gap-3">
+            {% include "finance/partials/stats_card.html" with label="مشتری دارای فاکتور" value=customers.billed_count %}
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {% include "finance/partials/stats_ranked.html" with title="بزرگ‌ترین بدهکاران (تا این لحظه)" rows=customers.top_debtors unit="تومان" %}
+            {% include "finance/partials/stats_ranked.html" with title="بیشترین فاکتور (در این بازه)" rows=customers.top_billed unit="تومان" %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

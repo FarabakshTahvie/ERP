@@ -35,6 +35,7 @@ EXPECTED = {
     "messenger.reach_all": MGR_ACC,
     "stage_files.delete": MGR | {"accountant", "reception", "warehouse", "installer", "sales"},
     "stage_files.delete_done": MGR,
+    "stage_files.upload_any": MGR_ACC,
     "staff.nav": MGR | {"accountant", "reception", "warehouse", "installer", "sales"},
 }
 

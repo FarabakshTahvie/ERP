@@ -79,6 +79,7 @@ PAGE_PARENTS = {
     "finance:accounting_sale_edit": ("finance:accounting_sale", ["sale_id"], {}),
     "finance:accounting_sale_customer": ("people:customers", [], {"tab": "leads"}),
     "finance:accounting_reports": ("finance:accounting_overview", [], {}),
+    "finance:accounting_stats": ("finance:accounting_overview", [], {}),
     "finance:payments_review": ("home", [], {}),
     "finance:payment_detail": ("finance:payments_review", [], {}),
     "finance:portal_invoice_detail": ("home", [], {}),
@@ -115,6 +116,7 @@ MULTI_ENTRY = {
     "finance:order_detail",
     "catalog:manage",
     "catalog:service_detail", "catalog:item_detail",
+    "finance:accounting_stats",
 }
 
 # هر نام URL پروژه که نه صفحه است و نه ریشه (POST، JSON، جزء htmx، فایل، ریدایرکت)
@@ -329,6 +331,7 @@ PAGE_LABELS = {
     "finance:accounting_sale_edit": "ویرایش فروش",
     "finance:accounting_sale_customer": "مشتری فروش",
     "finance:accounting_reports": "گزارش‌ها",
+    "finance:accounting_stats": "آمار مالی",
     "finance:payments_review": "پرداخت‌ها",
     "finance:payment_detail": "بررسی پرداخت",
     "finance:portal_invoice_detail": "فاکتور",
@@ -356,7 +359,7 @@ PAGE_LABELS = {
 MENU_ROOTS = {
     "home", "finance:accounting_overview", "projects:list", "projects:visit_requests",
     "dashboard:stages", "dashboard:suspended", "finance:payments_review", "people:customers",
-    "finance:accounting_sales", "finance:orders_list", "finance:accounting_reports", "finance:accounting_periods",
+    "finance:accounting_sales", "finance:orders_list", "finance:accounting_stats", "finance:accounting_reports", "finance:accounting_periods",
     "finance:accounting_inventory", "finance:accounting_purchases", "tasks:list", "people:staff",
     "messenger:inbox", "notifications:broadcast_form", "finance:bank_cards", "locations:list",
     "filemanager:list", "banners:list", "catalog:service_list", "catalog:item_list", "dashboard:notifications",
