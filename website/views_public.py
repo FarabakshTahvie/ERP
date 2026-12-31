@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.utils.cache import patch_cache_control
 from django.views.decorators.http import condition, require_GET
 
+from banners import services as banner_services
+from banners.models import Banner
 from catalog.models import Item, Service
 from . import cache as website_cache
 from . import landing as landing_mod
@@ -160,6 +162,7 @@ def article_detail(request, slug):
 
 def _render_landing(request, doc: dict, *, preview: bool = False):
     ctx = landing_mod.build_context(doc, request)
+    ctx["large_banners"] = banner_services.active_banners(size=Banner.Size.LARGE)
     ctx["is_preview"] = preview
     resp = render(request, "website/landing.html", ctx)
     if preview:

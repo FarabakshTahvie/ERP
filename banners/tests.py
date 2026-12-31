@@ -120,3 +120,66 @@ class BannerRulesTests(Base):
         os.utime(path, (old, old))
         call_command("prune_public_media", days=14)
         self.assertTrue(path.is_file())
+
+    def test_large_banner_requires_both_images(self):
+        with self.assertRaises(ValueError):
+            services.save_banner(actor=self.manager, data=self.data(size="large"))
+        with self.assertRaises(ValueError):
+            services.save_banner(
+                actor=self.manager, data=self.data(size="large"), uploaded=make_image_file()
+            )
+        with self.assertRaises(ValueError):
+            services.save_banner(
+                actor=self.manager, data=self.data(size="large"), uploaded_mobile=make_image_file()
+            )
+        self.assertFalse(Banner.objects.exists())
+
+    def test_large_banner_only_on_home_and_replaces_strip(self):
+        # Only a strip banner active: home renders it as before
+        strip_b = self.banner("نوار باریک", -1, 1, size=Banner.Size.STRIP)
+        home_strip = self.client.get("/")
+        self.assertContains(home_strip, strip_b.title)
+        self.assertNotContains(home_strip, "fb-banner--large")
+
+        desk = make_image_file("desk.png", size=(192, 72))
+        mob = make_image_file("mob.png", size=(108, 135))
+        large_b = services.save_banner(
+            actor=self.manager,
+            data=self.data(title="بنر بزرگ", size="large"),
+            uploaded=desk,
+            uploaded_mobile=mob,
+        )
+        self.assertTrue(large_b.image and large_b.mobile_image)
+        now = timezone.now()
+        Banner.objects.filter(pk=large_b.pk).update(
+            starts_at=now - timedelta(hours=1), ends_at=now + timedelta(hours=1)
+        )
+        large_b.refresh_from_db()
+
+        home_large = self.client.get("/")
+        self.assertContains(home_large, "fb-banner--large")
+        self.assertContains(home_large, large_b.image_url)
+        self.assertContains(home_large, large_b.mobile_image_url)
+        self.assertContains(home_large, "(max-width: 640px)")
+        self.assertNotContains(home_large, strip_b.title)
+
+        articles = self.client.get(reverse("website:articles"))
+        self.assertNotContains(articles, "fb-banner--large")
+        self.assertNotContains(articles, large_b.title)
+        self.assertContains(articles, strip_b.title)
+
+        refs = services.referenced_public_names()
+        self.assertIn(large_b.image, refs)
+        self.assertIn(large_b.mobile_image, refs)
+        self.assertEqual([b.pk for b in services.active_banners(size=Banner.Size.LARGE)], [large_b.pk])
+        self.assertEqual([b.pk for b in services.active_banners()], [strip_b.pk])
+
+        # Switching back to strip clears mobile_image and the home page falls back
+        updated = services.save_banner(
+            actor=self.manager,
+            banner=large_b,
+            data=self.data(title="تبدیل به باریک", size="strip"),
+        )
+        self.assertEqual(updated.mobile_image, "")
+        self.assertEqual(services.active_banners(size=Banner.Size.LARGE), [])
+        self.assertNotContains(self.client.get("/"), "fb-banner--large")

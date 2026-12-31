@@ -18,9 +18,15 @@ class Banner(TimeStampedModel):
         SUCCESS = "success", "سبز"
         WARNING = "warning", "هشدار"
 
+    class Size(models.TextChoices):
+        STRIP = "strip", "نوار باریک (همه‌ی صفحه‌ها)"
+        LARGE = "large", "بزرگ (فقط صفحه‌ی اصلی)"
+
     title = models.CharField(max_length=120, verbose_name="متن بنر")
+    size = models.CharField(max_length=10, choices=Size.choices, default=Size.STRIP, verbose_name="اندازه")
     tone = models.CharField(max_length=10, choices=Tone.choices, default=Tone.PRIMARY, verbose_name="رنگ")
     image = models.CharField(max_length=80, blank=True, editable=False, verbose_name="نام فایل تصویر")
+    mobile_image = models.CharField(max_length=80, blank=True, editable=False, verbose_name="تصویر موبایل")
     link_url = models.CharField(max_length=300, blank=True, verbose_name="لینک")
     starts_at = models.DateTimeField(verbose_name="شروع")
     ends_at = models.DateTimeField(verbose_name="پایان")
@@ -47,6 +53,10 @@ class Banner(TimeStampedModel):
     @property
     def image_url(self):
         return f"{settings.PUBLIC_MEDIA_URL}{self.image}" if self.image else ""
+
+    @property
+    def mobile_image_url(self):
+        return f"{settings.PUBLIC_MEDIA_URL}{self.mobile_image}" if self.mobile_image else ""
 
     @property
     def state(self):

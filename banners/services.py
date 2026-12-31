@@ -30,15 +30,16 @@ MAX_IMAGE_BYTES = 8 * 1024 * 1024
 IMAGE_EXT = {"JPEG": "jpg", "PNG": "png", "WEBP": "webp"}
 
 
-def active_banners(now=None):
+def active_banners(now=None, *, size=Banner.Size.STRIP):
     now = now or timezone.now()
-    return list(Banner.objects.filter(is_active=True, starts_at__lte=now, ends_at__gt=now)
+    return list(Banner.objects.filter(is_active=True, size=size, starts_at__lte=now, ends_at__gt=now)
                 .order_by("-priority", "starts_at", "pk")[:MAX_SLIDES])
 
 
 def referenced_public_names():
     """نام فایل‌هایی که پاک‌سازی رسانه‌ی عمومی نباید حذف کند."""
-    return set(Banner.objects.exclude(image="").values_list("image", flat=True))
+    rows = Banner.objects.values_list("image", "mobile_image")
+    return {name for row in rows for name in row if name}
 
 
 def _int(raw, label, low, high):
@@ -122,7 +123,7 @@ def _store_image(uploaded):
 
 
 @transaction.atomic
-def save_banner(*, actor, data, uploaded=None, banner=None):
+def save_banner(*, actor, data, uploaded=None, uploaded_mobile=None, banner=None):
     if not can(actor, "banners.manage"):
         raise ValueError("اجازه‌ی مدیریت بنرها را ندارید.")
     title = " ".join((data.get("title") or "").split())
@@ -130,6 +131,9 @@ def save_banner(*, actor, data, uploaded=None, banner=None):
         raise ValueError("متن بنر را بنویسید.")
     if len(title) > TITLE_MAX:
         raise ValueError("متن بنر بیش از حد طولانی است.")
+    size = data.get("size") or Banner.Size.STRIP
+    if size not in Banner.Size.values:
+        raise ValueError("اندازه‌ی بنر نامعتبر است.")
     tone = data.get("tone") or Banner.Tone.PRIMARY
     if tone not in Banner.Tone.values:
         raise ValueError("رنگ بنر نامعتبر است.")
@@ -148,7 +152,7 @@ def save_banner(*, actor, data, uploaded=None, banner=None):
         raise ValueError("زمان پایان باید بعد از زمان شروع باشد.")
 
     obj = Banner.objects.select_for_update().get(pk=banner.pk) if banner else Banner(created_by=actor)
-    obj.title, obj.tone, obj.link_url = title, tone, link
+    obj.title, obj.size, obj.tone, obj.link_url = title, size, tone, link
     obj.hijri_offset, obj.priority = offset, priority
     obj.is_active = data.get("is_active") == "1"
     obj.start_calendar, obj.starts_at = window["start"]
@@ -157,5 +161,13 @@ def save_banner(*, actor, data, uploaded=None, banner=None):
         obj.image = _store_image(uploaded)
     elif data.get("remove_image") == "1":
         obj.image = ""
+    if size == Banner.Size.STRIP:
+        obj.mobile_image = ""
+    elif uploaded_mobile:
+        obj.mobile_image = _store_image(uploaded_mobile)
+    elif data.get("remove_mobile_image") == "1":
+        obj.mobile_image = ""
+    if size == Banner.Size.LARGE and not (obj.image and obj.mobile_image):
+        raise ValueError("بنر بزرگ دو تصویر می‌خواهد: دسکتاپ و موبایل.")
     obj.save()
     return obj

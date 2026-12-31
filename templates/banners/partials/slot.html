@@ -1,11 +1,11 @@
 {% load static custom_tags %}
 {% if active_banners %}
-<section class="fb-banner" aria-label="بنرها" data-banner>
+<section class="fb-banner{% if large %} fb-banner--large fb-site-wrap{% endif %}" aria-label="بنرها" data-banner>
     <div class="fb-banner-track" data-banner-track>
         {% for b in active_banners %}
         <div class="fb-banner-slide fb-banner-slide--{{ b.tone }}" data-banner-slide>
             {% if b.link_url %}<a href="{{ b.link_url }}" class="fb-banner-body">{% else %}<div class="fb-banner-body">{% endif %}
-                {% if b.image %}<img src="{{ b.image_url }}" alt="{{ b.title }}" class="fb-banner-img"{% if not forloop.first %} loading="lazy"{% endif %}>
+                {% if b.image %}<picture>{% if b.mobile_image %}<source media="(max-width: 640px)" srcset="{{ b.mobile_image_url }}">{% endif %}<img src="{{ b.image_url }}" alt="{{ b.title }}" class="fb-banner-img"{% if not forloop.first %} loading="lazy"{% endif %}></picture>
                 {% else %}<span class="fb-banner-text">{{ b.title }}</span>{% endif %}
             {% if b.link_url %}</a>{% else %}</div>{% endif %}
         </div>
