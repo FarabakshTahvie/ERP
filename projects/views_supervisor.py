@@ -40,14 +40,3 @@ def supervisor_remove(request, project_id, link_id):
     except ValueError as e:
         return form_response.fail(request, url, e)
     return form_response.done(request, url, "ناظر از این پروژه حذف شد.")
-
-
-@login_required
-@require_POST
-def supervisor_resend(request, project_id, link_id):
-    project, url = _owned_project(request, project_id)
-    try:
-        text = supervisors.resend_invite(project=project, actor=request.user, link_id=link_id)
-    except ValueError as e:
-        return form_response.fail(request, url, e)
-    return form_response.done(request, url, text)

@@ -204,13 +204,6 @@ def remove_supervisor(*, project, actor, link_id):
     _owned_link(project, actor, link_id).delete()
 
 
-def resend_invite(*, project, actor, link_id):
-    link = _owned_link(project, actor, link_id)
-    if project.status == Project.Status.CANCELLED:
-        raise ValueError("این پروژه لغو شده است.")
-    return SENT_TEXT if _send_invite(link) else PENDING_TEXT
-
-
 def notify_supervisors(project, *, event, title, body, url, since=None):
     """فقط پوش/داخل برنامه؛ هر رویداد برای هر ناظر یک‌بار."""
     from notifications.models import Notification, NotificationType

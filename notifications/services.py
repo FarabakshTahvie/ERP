@@ -198,7 +198,7 @@ def resend_notification(notification, *, actor):
     if notification.notification_type == NotificationType.SALE_INVOICE_ISSUED:
         raise ValueError("پیامک فاکتور فروش حاوی رمز است؛ از «ارسال پیامک فاکتور» در صفحه‌ی فروش یا سفارش اقدام کنید.")
     if notification.notification_type == NotificationType.SUPERVISOR_INVITED:
-        raise ValueError("پیامک ناظر حاوی رمز است؛ طرف‌حساب آن را از صفحه‌ی پروژه دوباره می‌فرستد.")
+        raise ValueError("پیامک ناظر حاوی رمز است و دوباره فرستاده نمی‌شود؛ ناظر می‌تواند از «ورود با کد» وارد شود یا از «بازنشانی رمز» در بخش افراد استفاده کنید.")
     if notification.notification_type == NotificationType.BROADCAST:
         raise ValueError("ارسال دوباره‌ی پیام همگانی از این بخش مجاز نیست؛ از صفحه‌ی جزئیات پیام همگانی اقدام کنید.")
     Notification.objects.filter(pk=notification.pk).update(status=Notification.Status.PENDING)

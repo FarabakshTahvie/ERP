@@ -168,7 +168,7 @@ NON_PAGE = {
     "projects:stage_file_upload", "projects:stage_file_delete", "protected_media",
     "projects:voice_transcript", "projects:voice_transcript_retry",
     "projects:delivery_schedule_set",
-    "projects:supervisor_add", "projects:supervisor_remove", "projects:supervisor_resend",
+    "projects:supervisor_add", "projects:supervisor_remove",
     "projects:portal_reverse_geocode", "projects:visit_requests_table",
     "projects:visit_request_convert", "projects:visit_request_reject",
     "tasks:attachment_delete", "tasks:attachment_upload", "tasks:check",

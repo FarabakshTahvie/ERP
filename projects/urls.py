@@ -52,7 +52,6 @@ urlpatterns = [
     path("dashboard/my-projects-table/", views.dashboard_my_projects_table, name="dashboard_my_projects_table"),
     path("portal/<int:project_id>/supervisors/add/", views_supervisor.supervisor_add, name="supervisor_add"),
     path("portal/<int:project_id>/supervisors/<int:link_id>/remove/", views_supervisor.supervisor_remove, name="supervisor_remove"),
-    path("portal/<int:project_id>/supervisors/<int:link_id>/resend/", views_supervisor.supervisor_resend, name="supervisor_resend"),
     path("portal/visit-requests/new/", views_visits.portal_visit_request, name="portal_visit_request"),
     path("portal/visit-requests/reverse-geocode/", views_visits.portal_reverse_geocode, name="portal_reverse_geocode"),
     path("staff/visit-requests/", views_visits.visit_request_list, name="visit_requests"),

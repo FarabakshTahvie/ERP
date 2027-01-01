@@ -94,7 +94,7 @@
             <button type="button" class="btn btn-soft btn-sm" data-fb-open="supervisor-dialog">{% icon "plus" "w-4 h-4" %} افزودن ناظر</button>
             {% endif %}
         </div>
-        <p class="fb-hint">ناظر روند پروژه را می‌بیند و زمان ارسال، دریافت اقلام و نصب را ثبت می‌کند. مبالغ و فاکتورها را نمی‌بیند. حداکثر ۳ نفر.</p>
+        <p class="fb-hint">ناظر روند پروژه را می‌بیند و زمان ارسال، دریافت اقلام و نصب را ثبت می‌کند. مبالغ و فاکتورها را نمی‌بیند. حداکثر ۳ نفر. پیامک ورود فقط هنگام افزودن ارسال می‌شود؛ ناظر همیشه می‌تواند با شماره‌ی خودش از «ورود با کد» وارد شود.</p>
         {% for link in supervisor_links %}
         <div class="fb-inset flex items-center justify-between gap-2 flex-wrap">
             <div class="min-w-0">
@@ -102,10 +102,6 @@
                 <span dir="ltr" class="text-xs fb-muted font-technical">{{ link.supervisor.phone_number|fa_digits }}</span>
             </div>
             <div class="flex flex-wrap gap-2">
-                <form method="post" action="{% url 'projects:supervisor_resend' project.id link.id %}" data-fb-once>
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-ghost btn-xs">{% icon "send" "w-4 h-4" %} ارسال پیامک ورود</button>
-                </form>
                 <form method="post" action="{% url 'projects:supervisor_remove' project.id link.id %}" data-fb-once
                       data-fb-confirm="دسترسی این ناظر به پروژه قطع می‌شود." data-fb-confirm-title="حذف ناظر"
                       data-fb-confirm-label="حذف" data-fb-confirm-danger>

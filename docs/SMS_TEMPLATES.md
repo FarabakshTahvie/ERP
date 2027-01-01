@@ -28,7 +28,7 @@
 | `invoice_updated` | ویرایش فاکتور (بازتولید پیش‌فاکتور یا ردیف دستی حسابدار)؛ به مشتری دارای حساب | name، number، total، LINK |
 | `sale_invoice_issued` | تبدیل سفارش به فاکتور فروش، یا دکمه‌ی «ارسال پیامک فاکتور» | number، username، password، LINK |
 | `delivery_schedule_request` | تکمیل «مونتاژ» و فعال‌شدن «تعیین زمان ارسال»؛ به حساب طرف‌حساب صورت‌حساب | PROJECT، LINK |
-| `project_supervisor_invite` | طرف‌حساب شخصی را ناظر پروژه می‌کند، یا «ارسال پیامک ورود» را می‌زند | PROJECT، username، password، LINK |
+| `project_supervisor_invite` | طرف‌حساب شخصی را ناظر پروژه می‌کند (فقط هنگام افزودن) | PROJECT، username، password، LINK |
 
 `project_supervisor_invite`: کد و اتصال آماده است. بعد از تأیید قالب فقط کد عددی را در `pattern_code` داخل
 `notifications/sms_patterns.py` بگذارید و برنامه را ری‌استارت کنید. نام پارامترها عیناً همین‌ها باشد.
