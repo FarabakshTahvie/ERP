@@ -6,6 +6,7 @@ import tempfile
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.cache import cache
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -43,6 +44,7 @@ def _sha(data: bytes) -> str:
 
 class WebsiteSyncTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.tmp = Path(tempfile.mkdtemp(prefix="fb_pub_"))
         self.override = override_settings(
             CONTENT_SYNC_TOKEN=TOKEN,

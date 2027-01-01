@@ -152,6 +152,9 @@ def save_banner(*, actor, data, uploaded=None, uploaded_mobile=None, banner=None
         raise ValueError("زمان پایان باید بعد از زمان شروع باشد.")
 
     obj = Banner.objects.select_for_update().get(pk=banner.pk) if banner else Banner(created_by=actor)
+    prev_size = obj.size if banner else None
+    if prev_size == Banner.Size.STRIP and size == Banner.Size.LARGE and not uploaded:
+        raise ValueError("برای تبدیل به بنر بزرگ، تصویر دسکتاپ تازه بارگذاری کنید.")
     obj.title, obj.size, obj.tone, obj.link_url = title, size, tone, link
     obj.hijri_offset, obj.priority = offset, priority
     obj.is_active = data.get("is_active") == "1"
