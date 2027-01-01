@@ -183,3 +183,28 @@ class BannerRulesTests(Base):
         self.assertEqual(updated.mobile_image, "")
         self.assertEqual(services.active_banners(size=Banner.Size.LARGE), [])
         self.assertNotContains(self.client.get("/"), "fb-banner--large")
+
+    def test_strip_to_large_requires_fresh_desktop_upload(self):
+        strip_with_img = services.save_banner(
+            actor=self.manager,
+            data=self.data(title="باریک تصویردار", size="strip"),
+            uploaded=make_image_file("strip.png", size=(300, 60)),
+        )
+        with self.assertRaises(ValueError) as cm:
+            services.save_banner(
+                actor=self.manager,
+                banner=strip_with_img,
+                data=self.data(title="تبدیل به بزرگ", size="large"),
+                uploaded_mobile=make_image_file("mob.png", size=(108, 135)),
+            )
+        self.assertEqual(str(cm.exception), "برای تبدیل به بنر بزرگ، تصویر دسکتاپ تازه بارگذاری کنید.")
+
+        converted = services.save_banner(
+            actor=self.manager,
+            banner=strip_with_img,
+            data=self.data(title="تبدیل به بزرگ", size="large"),
+            uploaded=make_image_file("desk.png", size=(192, 72)),
+            uploaded_mobile=make_image_file("mob2.png", size=(108, 135)),
+        )
+        self.assertEqual(converted.size, Banner.Size.LARGE)
+        self.assertTrue(converted.image and converted.mobile_image)

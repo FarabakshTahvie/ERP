@@ -87,3 +87,5 @@
 ```
 
 قرارداد placeholder: هر رسانه‌ی داخل HTML به شکل `media/<sha256>.<ext>` نوشته می‌شود و فرابخش پس از پاک‌سازی آن را به `/pub/<sha[:2]>/<sha>.<ext>` تبدیل می‌کند.
+- `ol[start]`، تراز ستون جدول (`style="text-align:…"` روی th/td) و لینک‌های http/https/mailto/tel و مسیر داخلی `/…` حفظ می‌شوند.
+- `content_sha` = sha256 متن Markdown به‌همراه هش فایل‌های محلی ارجاع‌شده.

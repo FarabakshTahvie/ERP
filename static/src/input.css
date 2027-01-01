@@ -628,9 +628,10 @@
   }
   a.fb-banner-body:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
   .fb-banner-img { width: 100%; height: 100%; object-fit: cover; }
+  .fb-banner picture { display: block; width: 100%; height: 100%; }
   .fb-banner--large .fb-banner-slide { height: auto; }
   .fb-banner--large .fb-banner-body { height: auto; }
-  .fb-banner--large picture { display: block; width: 100%; }
+  .fb-banner--large picture { display: block; width: 100%; height: auto; }
   .fb-banner--large .fb-banner-img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 3; object-fit: contain; }
   @media (max-width: 640px) { .fb-banner--large .fb-banner-img { aspect-ratio: 4 / 5; } }
   .fb-banner-text {
